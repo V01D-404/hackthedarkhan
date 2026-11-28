@@ -1,0 +1,870 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   HACK THE DARKHAN — motion system (see MOTION_SYSTEM.md)
+   One vocabulary for the whole product. Only opacity / transform / clip-path are
+   animated. Hidden "before" states exist ONLY under html.motion, which a tiny
+   boot script adds when JavaScript runs and the user has not asked for reduced
+   motion — so content is always readable without JS or with reduced motion.
+   ───────────────────────────────────────────────────────────────────────────── */
+:root {
+  /* easing */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1); /* expo-out: entrances, reveals */
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1); /* page/menu wipes */
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1); /* small confirmations */
+  /* durations */
+  --dur-instant: 110ms; /* press, hover colour */
+  --dur-fast: 200ms; /* micro-interactions */
+  --dur-base: 380ms; /* panels, dialogs, page enter */
+  --dur-slow: 760ms; /* editorial reveals */
+  --dur-epic: 1100ms; /* hero headline */
+  --stagger: 70ms;
+}
+
+/* ── Reveal: section / block entrance (IntersectionObserver adds data-in) ── */
+html.motion .reveal {
+  opacity: 0;
+  transform: translate3d(0, var(--reveal-y, 28px), 0);
+  transition:
+    opacity var(--dur-slow) var(--ease-out) var(--reveal-delay, 0ms),
+    transform var(--dur-slow) var(--ease-out) var(--reveal-delay, 0ms);
+  will-change: opacity, transform;
+}
+html.motion .reveal[data-in] {
+  opacity: 1;
+  transform: none;
+  will-change: auto;
+}
+/* children of a [data-stagger] reveal enter one after another */
+html.motion .reveal[data-stagger] > * {
+  opacity: 0;
+  transform: translate3d(0, 22px, 0);
+  transition:
+    opacity var(--dur-slow) var(--ease-out),
+    transform var(--dur-slow) var(--ease-out);
+  transition-delay: calc(var(--reveal-delay, 0ms) + var(--i, 0) * var(--stagger));
+}
+html.motion .reveal[data-stagger] {
+  opacity: 1;
+  transform: none;
+}
+html.motion .reveal[data-stagger][data-in] > * {
+  opacity: 1;
+  transform: none;
+}
+
+/* ── Split text: lines/words rise from behind a mask ── */
+.split-line {
+  display: block;
+  overflow: clip;
+  overflow-clip-margin: 0.12em;
+  padding-bottom: 0.04em;
+}
+.split-word {
+  display: inline-block;
+  overflow: clip;
+  overflow-clip-margin: 0.12em;
+  vertical-align: top;
+}
+.split-inner {
+  display: inline-block;
+}
+html.motion .split:not([data-in]) .split-inner {
+  transform: translate3d(0, 108%, 0) rotate(2.5deg);
+}
+html.motion .split .split-inner {
+  transform-origin: 0 100%;
+  transition: transform var(--split-dur, var(--dur-epic)) var(--ease-out);
+  transition-delay: calc(var(--split-delay, 0ms) + var(--i, 0) * var(--split-stagger, 90ms));
+}
+
+/* ── Image reveal: clip wipe + slow settle ── */
+html.motion .wipe {
+  overflow: clip; /* the scaled inner layer must not create scrollable overflow */
+  clip-path: inset(0 0 100% 0);
+  transition: clip-path var(--dur-epic) var(--ease-in-out) var(--reveal-delay, 0ms);
+}
+html.motion .wipe > img,
+html.motion .wipe > .wipe-inner {
+  transform: scale(1.12);
+  transition: transform 1600ms var(--ease-out) var(--reveal-delay, 0ms);
+}
+html.motion .wipe[data-in] {
+  clip-path: inset(0 0 0 0);
+}
+html.motion .wipe[data-in] > img,
+html.motion .wipe[data-in] > .wipe-inner {
+  transform: none;
+}
+
+/* ── Scroll-linked motion (CSS scroll timelines; static where unsupported) ── */
+@supports (animation-timeline: view()) {
+  @keyframes htd-parallax {
+    from {
+      transform: translate3d(0, calc(var(--parallax, 40px) * -1), 0);
+    }
+    to {
+      transform: translate3d(0, var(--parallax, 40px), 0);
+    }
+  }
+  html.motion .parallax {
+    animation: htd-parallax linear both;
+    animation-timeline: view();
+    animation-range: entry 0% exit 100%;
+  }
+  @keyframes htd-draw-x {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: scaleX(1);
+    }
+  }
+  html.motion .draw-x {
+    transform-origin: 0 50%;
+    animation: htd-draw-x linear both;
+    animation-timeline: view();
+    animation-range: entry 10% cover 55%;
+  }
+  /* reading progress under the header */
+  html.motion .scroll-progress {
+    transform-origin: 0 50%;
+    animation: htd-draw-x linear both;
+    animation-timeline: scroll(root);
+  }
+  /* manifesto: words light up as they pass the middle of the screen */
+  @keyframes htd-ink {
+    from {
+      opacity: 0.18;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  html.motion .ink-word {
+    animation: htd-ink linear both;
+    animation-timeline: view();
+    animation-range: entry 35% cover 48%;
+  }
+}
+.scroll-progress {
+  transform: scaleX(0);
+}
+@supports not (animation-timeline: view()) {
+  .scroll-progress {
+    display: none;
+  }
+}
+
+/* ── Marquee ── */
+@keyframes htd-marquee {
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+.marquee {
+  overflow: clip;
+}
+.marquee-track {
+  display: flex;
+  width: max-content;
+  animation: htd-marquee var(--marquee-dur, 38s) linear infinite;
+}
+.marquee:hover .marquee-track,
+.marquee:focus-within .marquee-track {
+  animation-play-state: paused;
+}
+
+/* ── Page enter (template re-mounts on navigation) ── */
+@keyframes htd-page-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+html.motion .page-enter {
+  animation: htd-page-in var(--dur-base) var(--ease-out) both;
+}
+/* route-change curtain line */
+@keyframes htd-route-bar {
+  0% {
+    transform: scaleX(0);
+    opacity: 1;
+  }
+  70% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scaleX(1);
+    opacity: 0;
+  }
+}
+.route-bar {
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 3px;
+  z-index: 90;
+  background: var(--color-orange);
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+  pointer-events: none;
+}
+html.motion .route-bar[data-run] {
+  animation: htd-route-bar 620ms var(--ease-in-out) both;
+}
+
+/* ── Hero choreography ── */
+@keyframes htd-poster-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 60px, 0) rotate(7deg) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(var(--poster-tilt, -2deg));
+  }
+}
+@keyframes htd-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6) rotate(-14deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes htd-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -8px, 0);
+  }
+}
+.poster {
+  transform: rotate(var(--poster-tilt, -2deg));
+}
+html.motion .poster {
+  animation: htd-poster-in var(--dur-epic) var(--ease-out) 260ms both;
+}
+html.motion .poster-pop {
+  animation: htd-pop 700ms var(--ease-spring) both;
+  animation-delay: var(--pop-delay, 700ms);
+}
+html.motion .poster-float {
+  animation: htd-float 6s ease-in-out 1.6s infinite;
+}
+/* pointer parallax layers (desktop, fine pointers) — values set by <PointerParallax> */
+.depth {
+  transform: translate3d(calc(var(--px, 0) * var(--depth, 10px)), calc(var(--py, 0) * var(--depth, 10px)), 0);
+  transition: transform 500ms var(--ease-out);
+}
+
+/* ── Navigation ── */
+.nav-pill {
+  position: absolute;
+  bottom: 6px;
+  left: 0;
+  height: 3px;
+  width: 1px;
+  background: var(--color-orange);
+  transform-origin: 0 50%;
+  transform: translate3d(var(--pill-x, 0px), 0, 0) scaleX(var(--pill-w, 0));
+  transition:
+    transform var(--dur-base) var(--ease-out),
+    opacity var(--dur-fast) ease;
+  pointer-events: none;
+}
+.burger i {
+  display: block;
+  width: 20px;
+  height: 2px;
+  background: currentColor;
+  transition: transform var(--dur-base) var(--ease-out);
+}
+.burger[aria-expanded='true'] i:first-child {
+  transform: translate3d(0, 4px, 0) rotate(45deg);
+}
+.burger[aria-expanded='true'] i:last-child {
+  transform: translate3d(0, -4px, 0) rotate(-45deg);
+}
+/* full-screen mobile menu: curtain wipe + staggered links */
+.menu-sheet {
+  clip-path: inset(0 0 100% 0);
+  visibility: hidden;
+  transition:
+    clip-path 620ms var(--ease-in-out),
+    visibility 0s linear 620ms;
+}
+.menu-sheet[data-open] {
+  clip-path: inset(0 0 0 0);
+  visibility: visible;
+  transition:
+    clip-path 620ms var(--ease-in-out),
+    visibility 0s;
+}
+.menu-sheet .menu-item {
+  opacity: 0;
+  transform: translate3d(0, 46px, 0);
+  transition:
+    opacity 300ms ease,
+    transform var(--dur-slow) var(--ease-out);
+}
+.menu-sheet[data-open] .menu-item {
+  opacity: 1;
+  transform: none;
+  transition-delay: calc(180ms + var(--i, 0) * 55ms);
+}
+
+/* ── Micro-interactions ── */
+.btn {
+  position: relative;
+  transition:
+    background-color var(--dur-fast) ease,
+    color var(--dur-fast) ease,
+    border-color var(--dur-fast) ease,
+    transform var(--dur-instant) ease,
+    box-shadow var(--dur-fast) ease;
+}
+.btn:active:not(:disabled):not([aria-disabled='true']) {
+  transform: scale(0.97);
+}
+.btn > svg {
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+.btn:hover:not(:disabled) > svg:last-child:not(:first-child) {
+  transform: translate3d(3px, 0, 0);
+}
+.btn-lg.btn-primary:hover:not(:disabled),
+.btn-lg.btn-dark:hover:not(:disabled) {
+  box-shadow: 4px 4px 0 0 var(--color-charcoal);
+  transform: translate3d(-2px, -2px, 0);
+}
+.btn-lg.btn-dark:hover:not(:disabled) {
+  box-shadow: 4px 4px 0 0 var(--color-orange);
+}
+.btn-lg.btn-primary:active:not(:disabled),
+.btn-lg.btn-dark:active:not(:disabled) {
+  box-shadow: 0 0 0 0 var(--color-charcoal);
+  transform: none;
+}
+/* busy: an indeterminate bar along the bottom edge */
+@keyframes htd-busy {
+  from {
+    transform: translate3d(-100%, 0, 0);
+  }
+  to {
+    transform: translate3d(250%, 0, 0);
+  }
+}
+.btn[data-busy] {
+  overflow: hidden;
+  cursor: progress;
+}
+.btn[data-busy]::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  width: 40%;
+  background: currentColor;
+  opacity: 0.55;
+  animation: htd-busy 900ms var(--ease-in-out) infinite;
+}
+
+.link-underline {
+  background: linear-gradient(currentColor, currentColor) 0 100% / 100% 1px no-repeat;
+  transition: background-size var(--dur-base) var(--ease-out);
+  padding-bottom: 2px;
+}
+.link-underline:hover {
+  background-size: 0% 1px;
+  background-position: 100% 100%;
+}
+
+.input {
+  transition:
+    border-color var(--dur-fast) ease,
+    box-shadow var(--dur-fast) ease,
+    background-color var(--dur-fast) ease;
+}
+.choice {
+  transition:
+    border-color var(--dur-fast) ease,
+    background-color var(--dur-fast) ease,
+    transform var(--dur-instant) ease;
+}
+.choice:active {
+  transform: scale(0.99);
+}
+
+@keyframes htd-shake {
+  20% {
+    transform: translate3d(-5px, 0, 0);
+  }
+  40% {
+    transform: translate3d(4px, 0, 0);
+  }
+  60% {
+    transform: translate3d(-3px, 0, 0);
+  }
+  80% {
+    transform: translate3d(2px, 0, 0);
+  }
+}
+.anim-shake {
+  animation: htd-shake 380ms ease both;
+}
+@keyframes htd-stamp {
+  0% {
+    opacity: 0;
+    transform: scale(1.18) rotate(-2.5deg);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(0.985) rotate(0.4deg);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+.anim-stamp {
+  animation: htd-stamp 420ms var(--ease-out) both;
+}
+@keyframes htd-tick {
+  0% {
+    transform: translate3d(0, 0.35em, 0);
+    opacity: 0;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+/* a number that just changed */
+.num-tick {
+  display: inline-block;
+  animation: htd-tick 320ms var(--ease-out) both;
+}
+
+/* dialogs: scale + fade in, backdrop fades */
+dialog[open] {
+  animation: htd-dialog-in var(--dur-base) var(--ease-out) both;
+}
+dialog[open]::backdrop {
+  animation: htd-fade-in var(--dur-fast) ease both;
+}
+@keyframes htd-dialog-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes htd-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* accordion content */
+details[open] > :not(summary) {
+  animation: htd-rise var(--dur-base) var(--ease-out) both;
+}
+
+/* track rows: colour sweep on hover/focus */
+.track-row {
+  position: relative;
+  isolation: isolate;
+}
+.track-row::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--row-color, var(--color-charcoal));
+  transform: scaleY(0);
+  transform-origin: 50% 100%;
+  transition: transform var(--dur-base) var(--ease-in-out);
+}
+.track-row:hover::before,
+.track-row:focus-visible::before,
+.track-row:focus-within::before {
+  transform: scaleY(1);
+}
+.track-row .track-shift {
+  transition: transform var(--dur-base) var(--ease-out);
+}
+.track-row:hover .track-shift,
+.track-row:focus-within .track-shift {
+  transform: translate3d(18px, 0, 0);
+}
+
+/* sidebar / tabs: the active marker slides in */
+.nav-item {
+  position: relative;
+  transition:
+    background-color var(--dur-fast) ease,
+    color var(--dur-fast) ease;
+}
+.nav-item::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 20%;
+  bottom: 20%;
+  width: 3px;
+  background: var(--color-orange);
+  transform: scaleY(0);
+  transition: transform var(--dur-base) var(--ease-out);
+}
+.nav-item[aria-current='page']::before {
+  transform: scaleY(1);
+}
+.nav-item > svg {
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+.nav-item:hover > svg {
+  transform: translate3d(2px, 0, 0);
+}
+
+/* table rows and list items that were just added */
+@keyframes htd-row-in {
+  from {
+    opacity: 0;
+    transform: translate3d(-8px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.anim-row {
+  animation: htd-row-in var(--dur-base) var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 24ms);
+}
+
+/* skeleton shimmer */
+@keyframes htd-shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+.skeleton {
+  background: linear-gradient(90deg, var(--color-cream-deep) 25%, var(--color-paper) 50%, var(--color-cream-deep) 75%) 0 0 / 200% 100%;
+  animation: htd-shimmer 1.4s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marquee-track {
+    animation: none;
+  }
+  .depth {
+    transform: none;
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   THE FIRST SIGNAL — signature motion language (assembly · separation ·
+   convergence · expansion · soft settling). One persistent WebGL canvas sits
+   between section backgrounds (below) and content marked .z-over (above).
+   ══════════════════════════════════════════════════════════════════════════ */
+.signal-canvas {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100lvh;
+  z-index: 1;
+  pointer-events: none;
+}
+/* in the components layer so that position utilities (absolute, sticky) still win */
+@layer components {
+  .z-over {
+    position: relative;
+    z-index: 2;
+  }
+}
+/* The still mark is the fallback: shown without motion, without JS, or when WebGL fails. */
+html.motion:not(.signal-off) .signal-fallback {
+  visibility: hidden;
+}
+
+/* Headline letters converge while a mask opens — the type assembles with the sculpture. */
+.conv {
+  display: block;
+  white-space: nowrap;
+}
+.conv-c {
+  display: inline-block;
+}
+@keyframes htd-conv {
+  0% {
+    opacity: 0;
+    transform: translate3d(calc(var(--o) * 0.2em), 0, 0);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes htd-conv-mask {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    clip-path: inset(-20% -20% -20% -20%);
+  }
+}
+html.motion .conv {
+  animation: htd-conv-mask 820ms var(--ease-in-out) var(--conv-delay, 0ms) both;
+}
+html.motion .conv-c {
+  animation: htd-conv 1150ms var(--ease-out) var(--conv-delay, 0ms) both;
+}
+
+@supports (animation-timeline: scroll()) {
+  /* Deconstruction: the two headline lines pull apart as the hero scrolls away. */
+  @keyframes htd-drift {
+    to {
+      transform: translate3d(var(--drift, -8vw), 0, 0);
+    }
+  }
+  html.motion .drift {
+    animation: htd-drift linear both;
+    animation-timeline: scroll(root block);
+    animation-range: 0 90vh;
+  }
+  /* Pinned scene: words ink in against the scene's own progress. */
+  html.motion .scene-pin {
+    view-timeline: --pin block;
+  }
+  html.motion .pin-word {
+    animation: htd-ink linear both;
+    animation-timeline: --pin;
+    animation-range: contain calc(4% + var(--i) * 9%) contain calc(18% + var(--i) * 9%);
+  }
+}
+
+/* ── Ray burst: three rays grow from a corner until they cover the screen ── */
+.burst {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  overflow: clip;
+  pointer-events: none;
+  visibility: hidden;
+  color: var(--color-orange);
+}
+.burst[data-origin='tr'] {
+  transform: rotate(180deg);
+}
+.burst-fill {
+  position: absolute;
+  inset: 0;
+  background: currentColor;
+  opacity: 0;
+}
+.burst-ray {
+  position: absolute;
+  left: 0;
+  bottom: -47vmax;
+  width: 260vmax;
+  height: 94vmax;
+  transform-origin: 0 50%;
+  transform: rotate(var(--a)) scale(0);
+}
+.burst[data-phase='cover'],
+.burst[data-phase='reveal'] {
+  visibility: visible;
+}
+.burst[data-phase='cover'] .burst-ray {
+  transform: rotate(var(--a)) scale(1);
+  transition: transform 440ms var(--ease-in-out) calc(var(--i) * 45ms);
+}
+.burst[data-phase='cover'] .burst-fill {
+  opacity: 1;
+  transition: opacity 140ms linear 260ms;
+}
+.burst[data-phase='reveal'] .burst-ray {
+  transform: rotate(var(--a)) translate3d(175vmax, 0, 0) scale(1);
+  transition: transform 520ms var(--ease-in-out) calc((2 - var(--i)) * 45ms);
+}
+/* menu variant: lives inside the overlay and reverses when it closes */
+.burst-menu {
+  position: absolute;
+  z-index: 0;
+  color: var(--color-charcoal);
+}
+.burst-menu[data-phase='idle'] {
+  visibility: hidden;
+  transition: visibility 0s linear 420ms;
+}
+.burst-menu[data-phase='idle'] .burst-ray {
+  transition: transform 400ms var(--ease-in-out) calc((2 - var(--i)) * 30ms);
+}
+
+/* ── Full-screen menu ── */
+.site-menu {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  visibility: hidden;
+  transition: visibility 0s linear 440ms;
+}
+.site-menu[data-open] {
+  visibility: visible;
+  transition: visibility 0s;
+}
+.sm-surface {
+  position: absolute;
+  inset: 0;
+  background: var(--color-charcoal);
+  opacity: 0;
+  transition: opacity 160ms linear;
+}
+.site-menu[data-open] .sm-surface {
+  opacity: 1;
+  transition: opacity 160ms linear 330ms;
+}
+.sm-item {
+  opacity: 0;
+  transform: translate3d(3.5rem, 0, 0);
+  transition:
+    opacity 140ms ease,
+    transform 140ms ease;
+}
+.site-menu[data-open] .sm-item {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 300ms ease calc(230ms + var(--i, 0) * 45ms),
+    transform 640ms var(--ease-out) calc(230ms + var(--i, 0) * 45ms);
+}
+.sm-link .sm-label {
+  display: inline-block;
+  transition:
+    transform var(--dur-base) var(--ease-out),
+    color var(--dur-fast) ease,
+    opacity var(--dur-fast) ease;
+}
+.sm-list:hover .sm-link:not(:hover) .sm-label,
+.sm-list:has(.sm-link:focus-visible) .sm-link:not(:focus-visible) .sm-label {
+  opacity: 0.38;
+}
+.sm-link:hover .sm-label,
+.sm-link:focus-visible .sm-label,
+.sm-link[aria-current='page'] .sm-label {
+  color: var(--color-orange);
+}
+.sm-link:hover .sm-label,
+.sm-link:focus-visible .sm-label {
+  transform: translate3d(0.16em, 0, 0);
+}
+.mini-ray {
+  transition: transform 640ms var(--ease-out) calc(var(--i, 0) * 55ms);
+}
+.sm-word {
+  transition:
+    opacity 200ms ease,
+    transform 420ms var(--ease-out);
+}
+
+/* ── Track exhibition ── */
+.track-pick {
+  transition:
+    opacity var(--dur-base) ease,
+    transform var(--dur-base) var(--ease-out);
+}
+.track-pick[aria-pressed='false'] {
+  opacity: 0.34;
+}
+.track-pick[aria-pressed='true'] {
+  transform: translate3d(0.12em, 0, 0);
+}
+@keyframes htd-swap {
+  from {
+    opacity: 0;
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    opacity: 1;
+    clip-path: inset(0 0 0 0);
+  }
+}
+html.motion .swap-in {
+  animation: htd-swap 520ms var(--ease-out) both;
+}
+.track-numeral {
+  -webkit-text-stroke: 2px var(--color-line-strong);
+  color: transparent;
+}
+
+/* ── Inner pages ── */
+.next-link .display-xl {
+  transition:
+    color var(--dur-fast) ease,
+    transform var(--dur-slow) var(--ease-out);
+}
+.next-arrow {
+  transition: transform var(--dur-slow) var(--ease-out);
+}
+.next-link:hover .display-xl,
+.next-link:focus-visible .display-xl {
+  color: var(--color-orange);
+  transform: translate3d(0.06em, 0, 0);
+}
+.next-link:hover .next-arrow,
+.next-link:focus-visible .next-arrow {
+  transform: translate3d(0.12em, -0.12em, 0);
+}
+/* editorial rows: the row under the pointer steps forward, its neighbours step back */
+.rows:hover > .row:not(:hover) {
+  opacity: 0.45;
+}
+.row {
+  transition: opacity var(--dur-base) ease;
+}
+/* bars that grow when their list scrolls into view */
+html.motion .reveal .grow-x {
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform 900ms var(--ease-out) calc(var(--reveal-delay, 0ms) + var(--i, 0) * 80ms + 120ms);
+}
+html.motion .reveal[data-in] .grow-x {
+  transform: none;
+}
+/* FAQ: the answer opens with a short wipe */
+@keyframes htd-answer {
+  from {
+    opacity: 0;
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    opacity: 1;
+    clip-path: inset(0 0 0 0);
+  }
+}
+html.motion details[open] > .answer {
+  animation: htd-answer 420ms var(--ease-out) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .burst {
+    display: none;
+  }
+}

@@ -1,0 +1,94 @@
+// Server-side sessions: random token in an HTTP-only cookie, only its SHA-256 hash in the database.
+import { and, eq, gt } from 'drizzle-orm';
+import { cookies } from 'next/headers';
+import { getDb, schema } from '../db/client';
+import type { Role } from '../db/schema';
+import { env } from '../env';
+import { forbidden, unauthorized } from '../http';
+import { hashToken, newToken } from './password';
+
+export const SESSION_COOKIE = 'htd_session';
+
+export interface SessionUser {
+  id: string;
+  email: string;
+  displayName: string;
+  emailVerified: boolean;
+  roles: Role[];
+  isFixture: boolean;
+}
+
+const cookieOptions = (expires: Date) => ({
+  httpOnly: true,
+  sameSite: 'lax' as const,
+  secure: env().APP_URL.startsWith('https://'),
+  path: '/',
+  expires,
+});
+
+export async function createSession(userId: string, userAgent: string | null) {
+  const db = await getDb();
+  const token = newToken();
+  const expiresAt = new Date(Date.now() + env().SESSION_DAYS * 86_400_000);
+  await db.insert(schema.sessions).values({ tokenHash: hashToken(token), userId, expiresAt, userAgent: userAgent?.slice(0, 200) ?? null });
+  (await cookies()).set(SESSION_COOKIE, token, cookieOptions(expiresAt));
+}
+
+export async function destroySession() {
+  const jar = await cookies();
+  const token = jar.get(SESSION_COOKIE)?.value;
+  if (token) {
+    const db = await getDb();
+    await db.delete(schema.sessions).where(eq(schema.sessions.tokenHash, hashToken(token)));
+  }
+  jar.delete(SESSION_COOKIE);
+}
+
+export async function destroyAllSessions(userId: string) {
+  const db = await getDb();
+  await db.delete(schema.sessions).where(eq(schema.sessions.userId, userId));
+}
+
+export async function loadUser(userId: string): Promise<SessionUser | null> {
+  const db = await getDb();
+  const [u] = await db
+    .select({
+      id: schema.users.id,
+      email: schema.users.email,
+      verified: schema.users.emailVerifiedAt,
+      disabled: schema.users.disabledAt,
+      isFixture: schema.users.isFixture,
+      displayName: schema.userProfiles.displayName,
+    })
+    .from(schema.users)
+    .leftJoin(schema.userProfiles, eq(schema.userProfiles.userId, schema.users.id))
+    .where(eq(schema.users.id, userId));
+  if (!u || u.disabled) return null;
+  const roles = await db.select({ role: schema.userRoles.role }).from(schema.userRoles).where(eq(schema.userRoles.userId, userId));
+  return { id: u.id, email: u.email, displayName: u.displayName ?? u.email.split('@')[0], emailVerified: !!u.verified, roles: roles.map((r) => r.role), isFixture: u.isFixture };
+}
+
+/** The signed-in user, or null. Roles are read from the database on every request — never from the client. */
+export async function currentUser(): Promise<SessionUser | null> {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  if (!token) return null;
+  const db = await getDb();
+  const [s] = await db
+    .select({ id: schema.sessions.id, userId: schema.sessions.userId })
+    .from(schema.sessions)
+    .where(and(eq(schema.sessions.tokenHash, hashToken(token)), gt(schema.sessions.expiresAt, new Date())));
+  if (!s) return null;
+  return loadUser(s.userId);
+}
+
+export async function requireUser(): Promise<SessionUser> {
+  const u = await currentUser();
+  if (!u) throw unauthorized();
+  return u;
+}
+
+export const hasRole = (u: SessionUser, ...roles: Role[]) => u.roles.includes('admin') || roles.some((r) => u.roles.includes(r));
+
+export function requireRole(u: SessionUser, ...roles: Role[]) {
+  if (!hasRole(u, ...roles)) throw forbidden();
+}

@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "htd-dev", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev", "--", "-p", "3027"], "port": 3027 }
+  ]
+}

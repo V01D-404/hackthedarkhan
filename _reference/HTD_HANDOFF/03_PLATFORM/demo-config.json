@@ -1,0 +1,8 @@
+{
+  "mode": "DEMO_ONLY", "event": {"name": "HACK THE DARKHAN", "organizer": "ZEVQORA", "month": "2027-01", "dateConfirmed": false, "venueConfirmed": false, "format": "onsite", "maxTeamSize": 4, "targetMin": 50, "targetBase": 80, "targetStretch": 120, "durationHoursProposed": 12, "fundingConfirmed": false},
+  "categories": [{"id":"digital","name":"Digital & AI","proposedSeats":36},{"id":"engineering","name":"Invention & Engineering","proposedSeats":24},{"id":"open","name":"Open Innovation","proposedSeats":20}],
+  "ageBands": ["Junior","Youth","Open"], "demoApplicant": {"id":"demo-001","displayName":"Builder A","ageBand":"Youth","skills":["Frontend","Design"],"category":"digital","ticketToken":"HTD-DEMO-A7F2"},
+  "matchExamples":[{"id":"demo-002","displayName":"Builder B","ageBand":"Youth","skills":["Backend","Testing"],"category":"digital"},{"id":"demo-003","displayName":"Builder C","ageBand":"Youth","skills":["AI","Data"],"category":"digital"},{"id":"demo-004","displayName":"Builder D","ageBand":"Youth","skills":["Pitch","Research"],"category":"digital"},{"id":"demo-005","displayName":"Builder E","ageBand":"Open","skills":["Backend"],"category":"digital"}],
+  "rubric": [{"id":"prototype","max":30},{"id":"innovation","max":25},{"id":"value","max":20},{"id":"feasibility","max":15},{"id":"demo","max":10}],
+  "prizeTargetMnt":2000000,"status":"Illustrative only, no actual accepted participants, funding or partnerships."
+}

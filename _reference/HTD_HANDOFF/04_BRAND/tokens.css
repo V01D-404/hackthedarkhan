@@ -1,0 +1,27 @@
+/* Proposed design-system tokens; preserve original branding assets. No external fonts. */
+:root {
+  --htd-orange: #F04416;
+  --htd-cream: #F3E9D7;
+  --htd-paper: #FFF9ED;
+  --htd-charcoal: #171717;
+  --htd-blue: #0648AE;
+  --htd-muted: #665C50;
+  --htd-line: #D3C6B4;
+  --htd-success: #166534;
+  --htd-warning: #92400E;
+  --htd-danger: #B91C1C;
+  --htd-font-body: "Inter", "Noto Sans", system-ui, sans-serif;
+  --htd-font-display: "Noto Sans Display", "Inter", "Noto Sans", sans-serif;
+  --htd-container: 1280px;
+  --htd-radius-sm: 4px;
+  --htd-radius-md: 8px;
+  --htd-radius-lg: 12px;
+  --htd-space-1: 4px;
+  --htd-space-2: 8px;
+  --htd-space-4: 16px;
+  --htd-space-6: 24px;
+  --htd-space-8: 32px;
+  --htd-space-12: 48px;
+  --htd-space-16: 64px;
+  --htd-space-24: 96px;
+}

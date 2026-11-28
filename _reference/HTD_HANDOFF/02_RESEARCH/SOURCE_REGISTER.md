@@ -1,0 +1,28 @@
+# Evidence register — 2026-11-26
+URLs and scope. Re-check before external publication; evidence supports the stated fact only. Official vs third-party vs user report explicitly separated. No sponsor is confirmed.
+
+| ID | Source | What it supports / caveat |
+|---|---|---|
+| R01 | [Darkhan sum statistics](https://darkhan.da.gov.mn/statistic) | 2025–26: 28,315 school pupils, 5,479 upper secondary, 12,887 primary, 9,949 middle; school and selected tertiary counts. Government statistics, not likely applicants. |
+| R02 | [Governor's 2025 activity report](https://fliphtml5.com/darkhanzdtg/darkhanzdtg/) | 26 general education schools in Darkhan-Uul, 28,315 learners; report section Education-2032, p. 9. Not a commitment from schools. |
+| R03 | [Ministry of Education general statistics](https://moe.gov.mn/posts?category_id=11398) | 2025–26 Mongolia: 900 schools, 819,907 pupils. |
+| R04 | [Ministry of Education tertiary report](https://moe.gov.mn/post/170086) | 68 universities/colleges, 161,891 learners nationally, 2025–26; national potential, not attendance. |
+| R05 | [Governor's office contacts](https://darkhan.gov.mn/contacts/) | B. Azjargal office 7037-8023, ZDTG head 7037-7323, document registry 7037-7121. Verify at time of call; no approval. |
+| R06 | [Ministry of Education calendar announcement](https://moe.gov.mn/post/177123), [iKon calendar transcription](https://ikon.mn/n/3q01) | A/211 (2026-07-08), separate capital/province calendar; reported Dec 28–Jan 17 break and Jan 18 restart; Jan 9 and 16 tentative candidate Saturdays, school approval needed. |
+| R07 | [School 31 facility report, 2024-08-27](https://tsets.mn/?p=5936) | 960 student design capacity; art/sport halls, 16 cabinets, four labs, kitchen. Not event capacity or loan consent. |
+| R08 | [MUST Darkhan second academic building](https://must.edu.mn/mn/news/5901) | Historical report: 50 teaching rooms, research labs, four 150-seat lecture/conference rooms. Need current site walkthrough; lecture seating not automatically build seating. |
+| R09 | [Unitel STEAM HUB](https://steamhub.mn/), [Government report on Unitel HUB](https://mlsp.gov.mn/content/detail/3156), [Unread: STEAM hub](https://unread.today/c/altansarnai-unitel-steam-hub) | CSR STEAM education; start in Darkhan in 2022, robotics/coding/Arduino training and expansion. No HTD sponsorship promise. |
+| R10 | [MONTSAME 2026-11-13](https://montsame.mn/mn/article/uXkpoIgdFxweuSRO-RAeU) | Proji LLC donated 12 computers to planned Darkhan IELTS center; local education CSR precedent. |
+| R11 | [AdventureX official 2026 event archive](https://www.adventure-x.cn/en/?from=live), [FAQ/archive](https://faq.adventure-x.cn/en/) | 2–4-person teams, free participation, meals, hardware, workshops, final public expo; co-creation program. Historical format, not HTD grant/endorsement. |
+| R12 | [TEO 2022 operational report](https://teo.mn/static/media/Operational%20Report_compressed-verified.6909ddbd138c24566edc.pdf) | Reported HACK CHAIN 250 people, $10k awards. A comparator, not exhaustive national records. |
+| R13 | [Touch Grass 2026 event site](https://hack-touchgrass.com/) | Dec 5–6, 2026 advertised 220+, 24h, 45,000 MNT fee. Future target as of Nov 26, not verified final attendance. |
+| R14 | [HCB eligibility](https://help.hcb.hackclub.com/en/articles/15409923-who-can-apply-for-fiscal-sponsorship) | 13–18 teen-led nonprofit projects, international case-by-case; fiscal sponsorship not unrestricted donation or grant. External sponsorship rejection from user-provided Slack thread separately. |
+| R15 | [Go Dimensional grant](https://build.dimensional.org/) | Creator/developer robotics grant (Unitree Go2 and/or OpenYAM, support); separate from hackathon sponsorship; no guaranteed equipment. |
+| R16 | [BizPrint price list dated 2026-11-25](https://bizprint.mn/shop) | Starting prices: shirt 20,900, DTF 6,820, cap 7,370, tote 10,100, badge/lanyard 880, banner 21,500/m². Separate item prices not final combined quote. Contact 7200-0444 / info@bizprint.mn. |
+| R17 | [Mongolian Child Protection Law](https://legalinfo.mn/mn/detail?lawId=17140463602711) | Article 26 safety responsibilities in public events and competitions. Qualified local review required; no legal advice. |
+| R18 | [Civil Code](https://legalinfo.mn/mn/detail/299) | Article 16.1–16.2 limited legal capacity of 14–18-year-olds; representative's written permission for relevant transactions. Use authorized adult signatory and review. |
+| R19 | [Vercel Hobby plan](https://vercel.com/docs/plans/hobby), [Vercel Terms](https://vercel.com/legal/terms) | Personal/noncommercial restriction. No claim commercial sponsorship pitch is automatically allowed. Use appropriate plan or local fallback. |
+| R20 | [Discord terms](https://discord.com/terms), [Mongolian e-signature law](https://legalinfo.mn/mn/detail?lawId=16390355252531) | Age eligibility and legally valid signature requirements; re-check before production. Demo not actual consent/signature. |
+| R21 | User chat, Nov 26 | Hack Club Slack rejection; Hack Club and AdventureX emails sent, Dimensional outreach; Khuslen Unitel connection; core team waits for permission. No other sponsor commitments. Private chat-derived status, do not cite publicly as official policy. |
+
+Unverified/requiring direct quote: actual venue hours/availability/capacity, Grand Yak exact hall and price, approved Arduino count, food and transport costs, print quality and delivery, exact event date, sponsors, council participation, legal contracting/tax structure, final age rules. Historic files in archive may contain superseded assumptions.

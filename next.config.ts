@@ -1,0 +1,44 @@
+import type { NextConfig } from 'next';
+
+// Two build targets from one codebase:
+//   live (default)  full-stack app: API routes, database, accounts. `npm run build` → .next
+//   demo            frontend-only presentation with fictional data in the browser. `npm run build:demo`
+//                   → .next-demo, and `npm run build:static` → ./out (offline static export).
+// Files named *.live.ts(x) (API routes, auth pages) only exist in the live build.
+const isStatic = process.env.STATIC_EXPORT === '1';
+const mode = isStatic ? 'demo' : process.env.NEXT_PUBLIC_APP_MODE === 'demo' ? 'demo' : 'live';
+const live = mode === 'live';
+
+const securityHeaders = [
+  { key: 'X-Content-Type-Options', value: 'nosniff' },
+  { key: 'X-Frame-Options', value: 'DENY' },
+  { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+  { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=()' },
+  { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
+  {
+    key: 'Content-Security-Policy',
+    // Inline scripts/styles are needed by Next.js hydration and the language boot script; everything else is same-origin only.
+    value: ["default-src 'self'", "script-src 'self' 'unsafe-inline'" + (process.env.NODE_ENV === 'production' ? '' : " 'unsafe-eval'"), "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "font-src 'self' data:", "connect-src 'self'" + (process.env.NODE_ENV === 'production' ? '' : ' ws:'), "frame-ancestors 'none'", "base-uri 'self'", "form-action 'self'", "object-src 'none'"].join('; '),
+  },
+];
+
+const nextConfig: NextConfig = {
+  reactStrictMode: true,
+  poweredByHeader: false,
+  images: { unoptimized: true },
+  env: { NEXT_PUBLIC_APP_MODE: mode },
+  // Vercel always reads .next; locally the targets keep separate folders so both builds can coexist.
+  distDir: process.env.VERCEL ? '.next' : live ? '.next' : isStatic ? '.next-static' : '.next-demo',
+  pageExtensions: live ? ['live.tsx', 'live.ts', 'tsx', 'ts'] : ['tsx', 'ts'],
+  serverExternalPackages: ['@electric-sql/pglite', 'pg'],
+  ...(isStatic ? { output: 'export' as const, trailingSlash: true } : {}),
+  ...(isStatic
+    ? {}
+    : {
+        async headers() {
+          return [{ source: '/:path*', headers: securityHeaders }];
+        },
+      }),
+};
+
+export default nextConfig;

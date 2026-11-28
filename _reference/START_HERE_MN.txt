@@ -1,0 +1,10 @@
+HACK THE DARKHAN — CLAUDE CODE STARTER
+
+1. Энэ ZIP-ийг компьютертээ задлаарай.
+2. Задалсан хавтсаа VS Code / Claude Code-д project root болгон нээнэ.
+3. Claude Code-ийн чатад дараахийг хуулж тавина:
+
+Read CLAUDE.md and HACK_THE_DARKHAN_CLAUDE_CODE_FRONTEND_MASTER_PROMPT.md, then inspect HTD_HANDOFF and implement stages A–D. Build and test the working premium frontend-first event platform. Do not stop at planning or mockup. Do not implement a backend or real registration. Show me how to run it locally and clearly report any unfinished items.
+
+4. Claude Code төслийг үүсгэсний дараа dev server-ийг асаах зааврыг дагана.
+5. Энэ бол урьдчилсан demo; бодит бүртгэл, ивээн тэтгэгч, зөвшөөрөл батлагдаагүй.

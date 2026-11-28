@@ -1,0 +1,403 @@
+@import 'tailwindcss';
+
+/*
+ * HACK THE DARKHAN — design tokens (provisional digital palette from 04_BRAND/tokens.css).
+ * Every color in the UI comes from these variables; components never hard-code hex values.
+ * Contrast notes (WCAG): charcoal on orange 4.7:1, white on orange 3.8:1 (large text only),
+ * orange-ink on cream 5.0:1, cobalt on cream 6.9:1, muted on cream 5.4:1.
+ */
+@theme {
+  --color-orange: #f04416;
+  --color-orange-ink: #b3300c;
+  --color-orange-soft: #fbdccf;
+  --color-cream: #f3e9d7;
+  --color-cream-deep: #eadcc4;
+  --color-paper: #fff9ed;
+  --color-charcoal: #171717;
+  --color-charcoal-2: #24211e;
+  --color-charcoal-3: #34302b;
+  --color-on-dark: #f3e9d7;
+  --color-on-dark-muted: #b5a99a;
+  --color-cobalt: #0648ae;
+  --color-cobalt-ink: #053a8c;
+  --color-cobalt-soft: #dde6f6;
+  --color-muted: #665c50;
+  --color-line: #d3c6b4;
+  --color-line-strong: #b5a48c;
+  --color-success: #166534;
+  --color-success-soft: #dcefe1;
+  --color-warning: #92400e;
+  --color-warning-soft: #f7e6c8;
+  --color-danger: #b91c1c;
+  --color-danger-soft: #f8dcd9;
+
+  --font-sans: 'Inter Variable', 'Noto Sans', 'Segoe UI', system-ui, sans-serif;
+  --font-display: 'Fira Sans Extra Condensed', 'Arial Narrow', 'Roboto Condensed', 'Noto Sans', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+
+  --ease-out-soft: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+:root {
+  --htd-container: 1280px;
+  --htd-strip-h: 36px;
+  color-scheme: light;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--color-cream);
+  color: var(--color-charcoal);
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  line-height: 1.55;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+
+/* Tactile paper grain: very low opacity so it never competes with text. */
+.paper-grain {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.35 0 0 0 0 0.28 0 0 0 0 0.2 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
+}
+
+/* Display type — bold condensed, Cyrillic-complete (Fira Sans Extra Condensed, bundled locally). */
+.font-display {
+  font-family: var(--font-display);
+  font-feature-settings: 'kern' 1;
+}
+.display-xl {
+  font-family: var(--font-display);
+  font-weight: 800;
+  text-transform: uppercase;
+  line-height: 0.86;
+  letter-spacing: -0.012em;
+}
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+/* Visible focus everywhere (cobalt ring with cream halo works on light and dark surfaces). */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 3px solid var(--color-cobalt);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px var(--color-paper);
+  border-radius: 4px;
+}
+.on-dark :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline-color: var(--color-orange);
+  box-shadow: none;
+}
+
+/* Skip link */
+.skip-link {
+  position: absolute;
+  left: 12px;
+  top: -60px;
+  z-index: 100;
+  background: var(--color-charcoal);
+  color: var(--color-paper);
+  padding: 10px 16px;
+  border-radius: 4px;
+  font-weight: 600;
+}
+.skip-link:focus {
+  top: 12px;
+}
+
+/* Common-fate motion: related status changes fade/slide together, 150–250ms. */
+@keyframes htd-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes htd-flash {
+  0% {
+    background-color: var(--color-orange-soft);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+.anim-rise {
+  animation: htd-rise 220ms var(--ease-out-soft) both;
+}
+.anim-flash {
+  animation: htd-flash 900ms ease-out both;
+}
+
+/* Stored English preference: hide the prerendered Mongolian page for the first frame only
+   (LangProvider removes the class right after mount; a 1.5s timeout is the safety net). */
+html.lang-wait body {
+  visibility: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Thin, warm scrollbars inside data regions */
+.scroll-region {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line-strong) transparent;
+}
+
+/* Native <details> accordion marker removal */
+summary::-webkit-details-marker {
+  display: none;
+}
+summary {
+  list-style: none;
+}
+
+/* Native dialog */
+dialog::backdrop {
+  background: rgb(23 23 23 / 0.55);
+}
+
+/* Number inputs: hide spinners for the rubric, keep keyboard arrows. */
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button {
+  opacity: 1;
+}
+
+/* Hairline ruler used for editorial sections */
+.rule-dashed {
+  background-image: linear-gradient(to right, var(--color-line-strong) 50%, transparent 0);
+  background-size: 8px 1px;
+  background-repeat: repeat-x;
+  height: 1px;
+}
+
+/* ------------------------------------------------------------------
+ * Component tiers (Similarity: one look = one meaning, everywhere)
+ * primary  = the single dominant action of a section (orange, charcoal text)
+ * dark     = strong secondary action (charcoal)
+ * outline  = neutral secondary
+ * cobalt   = wayfinding / operational navigation action
+ * ghost    = tertiary, low emphasis
+ * danger   = destructive or irreversible (reset, recuse, unlock)
+ * ------------------------------------------------------------------ */
+@layer components {
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    padding: 0.625rem 1.125rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid transparent;
+    font-weight: 650;
+    font-size: 0.9375rem;
+    line-height: 1.2;
+    text-align: center;
+    transition:
+      background-color 160ms ease,
+      color 160ms ease,
+      border-color 160ms ease,
+      transform 160ms ease;
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+  }
+  .btn:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+  .btn:disabled,
+  .btn[aria-disabled='true'] {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .btn-sm {
+    min-height: 44px;
+    padding: 0.5rem 0.875rem;
+    font-size: 0.875rem;
+  }
+  @media (min-width: 1024px) {
+    .btn-sm {
+      min-height: 38px;
+    }
+  }
+  .btn-lg {
+    min-height: 52px;
+    padding: 0.875rem 1.5rem;
+    font-size: 1.0625rem;
+  }
+  .btn-primary {
+    background: var(--color-orange);
+    color: var(--color-charcoal);
+    border-color: color-mix(in srgb, var(--color-orange) 70%, black);
+    box-shadow: inset 0 -2px 0 rgb(0 0 0 / 0.16);
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--color-orange) 84%, white);
+  }
+  .btn-dark {
+    background: var(--color-charcoal);
+    color: var(--color-paper);
+  }
+  .btn-dark:hover:not(:disabled) {
+    background: var(--color-charcoal-3);
+  }
+  .btn-outline {
+    background: transparent;
+    color: var(--color-charcoal);
+    border-color: var(--color-charcoal);
+  }
+  .btn-outline:hover:not(:disabled) {
+    background: var(--color-charcoal);
+    color: var(--color-paper);
+  }
+  .on-dark .btn-outline {
+    color: var(--color-on-dark);
+    border-color: var(--color-on-dark-muted);
+  }
+  .on-dark .btn-outline:hover:not(:disabled) {
+    background: var(--color-on-dark);
+    color: var(--color-charcoal);
+  }
+  .btn-cobalt {
+    background: var(--color-cobalt);
+    color: #fff;
+  }
+  .btn-cobalt:hover:not(:disabled) {
+    background: var(--color-cobalt-ink);
+  }
+  .btn-ghost {
+    background: transparent;
+    color: var(--color-charcoal);
+  }
+  .btn-ghost:hover:not(:disabled) {
+    background: var(--color-cream-deep);
+  }
+  .btn-danger {
+    background: var(--color-paper);
+    color: var(--color-danger);
+    border-color: var(--color-danger);
+  }
+  .btn-danger:hover:not(:disabled) {
+    background: var(--color-danger);
+    color: #fff;
+  }
+
+  /* Form controls */
+  .field-label {
+    display: block;
+    font-weight: 650;
+    font-size: 0.9375rem;
+    color: var(--color-charcoal);
+  }
+  .field-hint {
+    font-size: 0.8125rem;
+    color: var(--color-muted);
+  }
+  .field-error {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--color-danger);
+  }
+  .input {
+    width: 100%;
+    min-height: 44px;
+    border: 1px solid var(--color-line-strong);
+    background: #fff;
+    border-radius: var(--radius-sm);
+    padding: 0.625rem 0.75rem;
+    font-size: 1rem;
+    color: var(--color-charcoal);
+  }
+  .input:hover {
+    border-color: var(--color-charcoal);
+  }
+  .input[aria-invalid='true'] {
+    border-color: var(--color-danger);
+    background: color-mix(in srgb, var(--color-danger-soft) 35%, white);
+  }
+  .input:disabled {
+    background: var(--color-cream);
+    color: var(--color-muted);
+    cursor: not-allowed;
+  }
+  textarea.input {
+    min-height: 96px;
+    resize: vertical;
+    line-height: 1.5;
+  }
+
+  /* Choice cards (radio / checkbox rendered as selectable tiles) */
+  .choice {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    min-height: 44px;
+    padding: 0.75rem 0.875rem;
+    border: 1px solid var(--color-line-strong);
+    border-radius: var(--radius-sm);
+    background: #fff;
+    cursor: pointer;
+    transition:
+      border-color 150ms ease,
+      background-color 150ms ease;
+  }
+  .choice:hover {
+    border-color: var(--color-charcoal);
+  }
+  .choice:has(input:checked) {
+    border-color: var(--color-charcoal);
+    background: var(--color-paper);
+    box-shadow: inset 3px 0 0 var(--color-orange);
+  }
+  .choice:has(input:focus-visible) {
+    outline: 3px solid var(--color-cobalt);
+    outline-offset: 2px;
+  }
+  .choice:has(input:disabled) {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .choice input {
+    margin-top: 0.2rem;
+    width: 1.1rem;
+    height: 1.1rem;
+    accent-color: var(--color-charcoal);
+    flex-shrink: 0;
+  }
+}
+
+/* Grid items may shrink below their content (wide tables scroll inside their own region). */
+@layer base {
+  .grid > * {
+    min-width: 0;
+  }
+}
