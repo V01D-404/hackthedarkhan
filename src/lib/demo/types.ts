@@ -88,6 +88,10 @@ export interface ProjectDraft {
   priorWork: boolean;
   priorWorkDetail: string;
   expoConsent?: boolean;
+  /** Live-only additions (optional so demo data stays valid). */
+  innovation?: string;
+  videoUrl?: string;
+  aiReviewConsent?: boolean;
 }
 
 /** Stored project: seed projects carry bilingual text; session projects carry what was typed. */

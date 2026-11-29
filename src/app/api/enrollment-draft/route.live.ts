@@ -16,6 +16,18 @@ const shape = z.object({
   teamPreference: z.enum(['', 'find-team', 'have-team', 'solo']),
   skills: z.array(z.enum(SKILLS.map(({ id }) => id))).max(4),
   openToTeam: z.boolean(),
+  // Non-sensitive detail fields only. Health, dietary, emergency, guardian and contact data are never drafted.
+  education: z.enum(['', 'school', 'university', 'employed', 'independent']).default(''),
+  organization: z.string().trim().max(120).default(''),
+  grade: z.string().trim().max(40).default(''),
+  province: z.string().trim().max(60).default(''),
+  city: z.string().trim().max(60).default(''),
+  travel: z.enum(['local', 'travelling']).default('local'),
+  transport: z.string().trim().max(40).default(''),
+  interests: z.array(z.string().max(20)).max(5).default([]),
+  eventDayMatching: z.boolean().default(false),
+  tshirtSize: z.enum(['', 'XS', 'S', 'M', 'L', 'XL', 'XXL']).default(''),
+  teamCode: z.string().trim().max(12).default(''),
 });
 
 export const GET = handle(async () => {

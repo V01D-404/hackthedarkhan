@@ -3,7 +3,7 @@ import { and, eq, gt } from 'drizzle-orm';
 import { cookies } from 'next/headers';
 import { getDb, schema } from '../db/client';
 import type { Role } from '../db/schema';
-import { staffAllowed } from '../access-policy';
+import { mfaRequired, staffAllowed } from '../access-policy';
 import { env } from '../env';
 import { forbidden, unauthorized } from '../http';
 import { hashToken, newToken } from './password';
@@ -17,7 +17,12 @@ export interface SessionUser {
   emailVerified: boolean;
   roles: Role[];
   isFixture: boolean;
+  /** Second factor: enrolled, passed in this session, and whether staff roles are currently held back for it. */
+  mfa: { enabled: boolean; passed: boolean; staffPending: boolean };
+  sessionId: string | null;
 }
+
+const STAFF: Role[] = ['crew', 'judge', 'organizer', 'admin'];
 
 const cookieOptions = (expires: Date) => ({
   httpOnly: true,
@@ -50,7 +55,7 @@ export async function destroyAllSessions(userId: string) {
   await db.delete(schema.sessions).where(eq(schema.sessions.userId, userId));
 }
 
-export async function loadUser(userId: string): Promise<SessionUser | null> {
+export async function loadUser(userId: string, session: { id: string; mfaAt: Date | null } | null = null): Promise<SessionUser | null> {
   const db = await getDb();
   const [u] = await db
     .select({
@@ -59,14 +64,29 @@ export async function loadUser(userId: string): Promise<SessionUser | null> {
       verified: schema.users.emailVerifiedAt,
       disabled: schema.users.disabledAt,
       isFixture: schema.users.isFixture,
+      totpEnabledAt: schema.users.totpEnabledAt,
       displayName: schema.userProfiles.displayName,
     })
     .from(schema.users)
     .leftJoin(schema.userProfiles, eq(schema.userProfiles.userId, schema.users.id))
     .where(eq(schema.users.id, userId));
   if (!u || u.disabled) return null;
-  const roles = await db.select({ role: schema.userRoles.role }).from(schema.userRoles).where(eq(schema.userRoles.userId, userId));
-  return { id: u.id, email: u.email, displayName: u.displayName ?? u.email.split('@')[0], emailVerified: !!u.verified, roles: roles.map((r) => r.role).filter((role) => role === 'applicant' || role === 'builder' || (!!u.verified && staffAllowed(u.email))), isFixture: u.isFixture };
+  const rows = await db.select({ role: schema.userRoles.role }).from(schema.userRoles).where(eq(schema.userRoles.userId, userId));
+  const enabled = !!u.totpEnabledAt;
+  const passed = enabled && !!session?.mfaAt && session.mfaAt.getTime() >= u.totpEnabledAt!.getTime();
+  // Staff roles need a verified address, the hosted allowlist and — where MFA is required — a passed second factor.
+  const staffOk = !!u.verified && staffAllowed(u.email) && (!mfaRequired() || passed);
+  const held = rows.some((r) => STAFF.includes(r.role)) && !!u.verified && staffAllowed(u.email) && !staffOk;
+  return {
+    id: u.id,
+    email: u.email,
+    displayName: u.displayName ?? u.email.split('@')[0],
+    emailVerified: !!u.verified,
+    roles: rows.map((r) => r.role).filter((role) => !STAFF.includes(role) || staffOk),
+    isFixture: u.isFixture,
+    mfa: { enabled, passed, staffPending: held },
+    sessionId: session?.id ?? null,
+  };
 }
 
 /** The signed-in user, or null. Roles are read from the database on every request — never from the client. */
@@ -75,11 +95,11 @@ export async function currentUser(): Promise<SessionUser | null> {
   if (!token) return null;
   const db = await getDb();
   const [s] = await db
-    .select({ id: schema.sessions.id, userId: schema.sessions.userId })
+    .select({ id: schema.sessions.id, userId: schema.sessions.userId, mfaAt: schema.sessions.mfaAt })
     .from(schema.sessions)
     .where(and(eq(schema.sessions.tokenHash, hashToken(token)), gt(schema.sessions.expiresAt, new Date())));
   if (!s) return null;
-  return loadUser(s.userId);
+  return loadUser(s.userId, s);
 }
 
 export async function requireUser(): Promise<SessionUser> {
@@ -92,4 +112,10 @@ export const hasRole = (u: SessionUser, ...roles: Role[]) => u.roles.includes('a
 
 export function requireRole(u: SessionUser, ...roles: Role[]) {
   if (!hasRole(u, ...roles)) throw forbidden();
+}
+
+/** Mark the current session as having passed the second factor. */
+export async function markSessionMfa(sessionId: string) {
+  const db = await getDb();
+  await db.update(schema.sessions).set({ mfaAt: new Date() }).where(eq(schema.sessions.id, sessionId));
 }

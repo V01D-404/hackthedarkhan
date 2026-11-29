@@ -23,7 +23,17 @@ async function open(): Promise<Db> {
   if (e.DATABASE_URL) {
     const { drizzle } = await import('drizzle-orm/node-postgres');
     const { Pool } = await import('pg');
-    const pool = new Pool({ connectionString: e.DATABASE_URL, max: hosted() ? 3 : 10, ...(hosted() && { ssl: { rejectUnauthorized: true } }) });
+    // Serverless: few connections per instance (the Supabase transaction pooler multiplexes them), short idle,
+    // and TLS that is always verified. Supabase's pooler chains to Supabase's own root CA, which Node does not
+    // trust by default — supply it as DATABASE_CA_CERT (PEM, or base64 of the PEM) instead of disabling checks.
+    const ca = process.env.DATABASE_CA_CERT ? (process.env.DATABASE_CA_CERT.includes('BEGIN CERTIFICATE') ? process.env.DATABASE_CA_CERT : Buffer.from(process.env.DATABASE_CA_CERT, 'base64').toString('utf8')) : undefined;
+    const pool = new Pool({
+      connectionString: e.DATABASE_URL.replace(/[?&]sslmode=[^&]*/g, ''),
+      max: hosted() ? 2 : 10,
+      idleTimeoutMillis: 10_000,
+      connectionTimeoutMillis: 8_000,
+      ...(hosted() && { ssl: { rejectUnauthorized: true, ...(ca && { ca }) } }),
+    });
     db = drizzle(pool, { schema }) as unknown as Db;
     // Real PostgreSQL: migrations are applied explicitly with `npm run db:migrate`.
   } else {
@@ -57,7 +67,16 @@ export async function ensureBase(db: Db) {
       { id: 'open', eventId: EVENT_ID, name: 'Open Innovation', proposedSeats: 20, position: 3 },
     ])
     .onConflictDoNothing();
-  await db.insert(schema.merchandiseInventory).values({ id: 'kit', eventId: EVENT_ID, name: 'Builder kit (T-shirt + badge)', total: 0 }).onConflictDoNothing();
+  await db
+    .insert(schema.merchandiseInventory)
+    .values([
+      { id: 'kit', eventId: EVENT_ID, name: 'Builder kit (T-shirt + badge)', total: 0 },
+      { id: 'sticker', eventId: EVENT_ID, name: 'Sticker sheet', total: 0 },
+      { id: 'cap', eventId: EVENT_ID, name: 'Cap', total: 0 },
+      { id: 'tote', eventId: EVENT_ID, name: 'Tote bag', total: 0 },
+    ])
+    .onConflictDoNothing();
+  await db.update(schema.tracks).set({ nameEn: sql`name` }).where(sql`name_en = ''`);
 }
 
 export function getDb(): Promise<Db> {
@@ -71,12 +90,25 @@ export function getDb(): Promise<Db> {
 }
 
 export async function dbHealthy(): Promise<boolean> {
+  return (await dbDiagnosis()).ok;
+}
+
+/** Health with a coarse, non-secret failure category (config | tls | auth | timeout | schema | unreachable). */
+export async function dbDiagnosis(): Promise<{ ok: boolean; reason?: string }> {
   try {
     const db = await getDb();
-    await db.execute(sql`select 1`);
-    return true;
-  } catch {
-    return false;
+    await db.execute(sql`select 1 from event_settings limit 1`);
+    return { ok: true };
+  } catch (err) {
+    const m = `${(err as { code?: string })?.code ?? ''} ${err instanceof Error ? err.message : ''}`.toLowerCase();
+    const reason = m.includes('hosted mode requires') || m.includes('invalid environment') ? 'config'
+      : /certificate|self.signed|tls|ssl/.test(m) ? 'tls'
+      : /28p01|28000|password|authentication/.test(m) ? 'auth'
+      : /timeout|timed out|etimedout/.test(m) ? 'timeout'
+      : /42p01|does not exist/.test(m) ? 'schema'
+      : 'unreachable';
+    console.error('[health] database', reason);
+    return { ok: false, reason };
   }
 }
 

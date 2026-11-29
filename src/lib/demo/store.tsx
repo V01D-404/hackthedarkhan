@@ -21,6 +21,7 @@ export interface LiveUser {
   roles: string[];
   emailVerified: boolean;
   isFixture: boolean;
+  mfa?: { enabled: boolean; passed: boolean; staffPending: boolean };
 }
 
 interface StoreValue {

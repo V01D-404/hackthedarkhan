@@ -4,6 +4,7 @@
 import { asc, desc, eq, isNull, sql } from 'drizzle-orm';
 import type { Applicant, Assignment, DemoState, EquipmentItem, Invite, JudgeProfile, Loan, LogEntry, LogKind, Project, Score, Team } from '@/lib/demo/types';
 import { accountCreationEnabled, enrollmentEnabled, hosted } from './access-policy';
+import { policyVersion as currentPolicyVersion } from './enrollment';
 import { hasRole, type SessionUser } from './auth/session';
 import { EVENT_ID, getDb, schema } from './db/client';
 import type { Lifecycle, Role } from './db/schema';
@@ -284,7 +285,7 @@ export async function buildView(user: SessionUser | null): Promise<{ state: Demo
     extra.support = support.map(mapSupport);
     if (isCrew) extra.supportDesk = supportDesk.map(mapSupport);
     const consents = myApp || isOrg ? await db.select().from(s.consentRecords).where(eq(s.consentRecords.kind, 'guardian')) : [];
-    const policyVersion = process.env.HTD_CONSENT_VERSION ?? 'TEST';
+    const policyVersion = currentPolicyVersion();
     const mine = myApp ? consents.find((c) => c.applicationId === myApp.id && c.policyVersion === policyVersion) : undefined;
     extra.me = {
       applicationStatus: myApp?.status ?? null,

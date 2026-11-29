@@ -2,7 +2,7 @@
 // Focus: authorization, role escalation, IDOR, races (team cap, duplicate check-in), deadlines, lifecycle.
 import { expect, test } from '@playwright/test';
 import { TEST_ENV } from '../../playwright.config';
-import { ADMIN, anon, appByName, FIX, lastMailLink, signIn } from './helpers';
+import { ADMIN, anon, appByName, DETAIL, FIX, lastMailLink, signIn } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -103,6 +103,7 @@ const application = (ageBand: 'Open' | 'Youth') => ({
   openToTeam: true,
   consentExample: true,
   guardianExample: ageBand !== 'Open',
+  detail: DETAIL,
 });
 
 test('direct enrollment enforces capacity and returns the same ticket on concurrent retries', async () => {
@@ -234,8 +235,9 @@ test('check-in: crew only, opaque token, duplicate scans rejected even when conc
   expect(appByName(st, 'Builder S').checkIn.checkedInAt).toMatch(/^\d\d:\d\d$/);
   expect(st.log.some((e: { kind: string }) => e.kind === 'duplicate')).toBe(true);
   expect((await crew.act('setFulfillment', { applicantId: target.id, field: 'merch', value: true })).status).toBe(200);
-  expect((await crew.act('checkOut', { applicantId: target.id })).status).toBe(200);
-  expect((await crew.act('checkOut', { applicantId: target.id })).status).toBe(409);
+  if (target.ageBand !== 'Open') expect((await crew.act('checkOut', { applicantId: target.id })).body.code).toBe('handover_required');
+  expect((await crew.act('checkOut', { applicantId: target.id, handoverTo: 'Synthetic guardian' })).status).toBe(200);
+  expect((await crew.act('checkOut', { applicantId: target.id, handoverTo: 'Synthetic guardian' })).status).toBe(409);
   // Crew cannot do organizer things.
   expect((await crew.act('setResultsPublished', { published: true })).status).toBe(403);
 });
@@ -433,7 +435,7 @@ test('guardian verification precedes ticket issuance and leaves no seat reserved
   const email = 'synthetic.youth@example.org';
   expect((await participant.ctx.post('/api/auth/register', { data: { email, password: 'synthetic-only-password', displayName: 'Synthetic Youth' } })).status()).toBe(200);
   expect((await participant.ctx.post('/api/auth/verify', { data: { token: await lastMailLink(email) } })).status()).toBe(200);
-  const input = { ...application('Youth'), guardianName: 'Synthetic Guardian', guardianContact: 'guardian@example.org' };
+  const input = { ...application('Youth'), guardianName: 'Synthetic Guardian', guardianContact: '+976 99000003', detail: { ...DETAIL, guardianEmail: 'guardian@example.org', guardianRelation: 'father' } };
   const pending = await participant.act('submitApplication', { input });
   expect(pending.body.meta.kind).toBe('consent_required');
   const state = await participant.state();
@@ -441,8 +443,9 @@ test('guardian verification precedes ticket issuance and leaves no seat reserved
   expect(state.state.applicants.find((item: { id: string }) => item.id === applicationId).ticketToken).toBe('');
   expect((await participant.act('verifyGuardian', { applicantId: applicationId })).status).toBe(403);
   const organizer = await signIn(FIX('organizer'));
-  expect((await organizer.act('verifyGuardian', { applicantId: applicationId })).status).toBe(200);
-  expect((await participant.act('submitApplication', { input })).status).toBe(200);
+  // A signed written form, checked by the organizer; verification registers the participant automatically.
+  expect((await organizer.act('verifyGuardian', { applicantId: applicationId, method: 'written' })).status).toBe(200);
+  expect((await participant.act('submitApplication', { input })).status).toBe(200); // idempotent: already registered
   expect((await participant.state()).extra.me.applicationStatus).toBe('accepted');
 });
 

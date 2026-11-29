@@ -57,4 +57,6 @@ export const A = {
   setRole: (userId: string, role: 'crew' | 'judge' | 'organizer' | 'admin', grant: boolean) => mk('setRole', { userId, role, grant }, noop),
   setLifecycle: (to: string) => mk('setLifecycle', { to }, noop),
   purgeFixtures: () => mk('purgeFixtures', { confirm: 'DELETE FIXTURES' }, noop),
+  /** Any live-only server action by name (operations, judging, organizer console). No demo equivalent. */
+  live: (type: string, payload: Record<string, unknown> = {}) => mk(type, payload, noop),
 };

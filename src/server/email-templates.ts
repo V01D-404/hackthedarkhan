@@ -74,3 +74,13 @@ export function resetMail(to: string, url: string, locale: Locale): Mail {
     html: layout({ locale, preheader: line, title, line, button, url, note }),
   };
 }
+
+/** Generic one-button notice (guardian consent links, founder invitations). Texts are given by the caller. */
+export function noticeMail(to: string, locale: Locale, o: { subject: string; title: string; line: string; button: string; url: string; note: string }): Mail {
+  return {
+    to,
+    subject: o.subject,
+    text: `${o.title}\n\n${o.line}\n${o.url}\n\n${o.note}`,
+    html: layout({ locale, preheader: o.line, title: o.title, line: o.line, button: o.button, url: o.url, note: o.note }),
+  };
+}

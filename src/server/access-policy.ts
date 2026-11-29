@@ -20,3 +20,9 @@ export function staffAllowed(email: string) {
   if (!hosted()) return true;
   return (process.env.HTD_STAFF_EMAILS ?? '').split(',').some((entry) => entry.trim().toLowerCase() === email);
 }
+
+/** Staff (crew/judge/organizer/admin) need a TOTP second factor in hosted mode, or when HTD_REQUIRE_MFA=1. */
+export const mfaRequired = () => hosted() || process.env.HTD_REQUIRE_MFA === '1';
+
+/** Account creation with a single-use invitation works even while public sign-up is closed (founder testing). */
+export const inviteSignupEnabled = () => process.env.HTD_INVITES !== 'off';
