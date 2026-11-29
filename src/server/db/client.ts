@@ -6,6 +6,7 @@ import { sql } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import { hosted } from '../access-policy';
 import { env } from '../env';
+import { verifiedPostgres } from './connection';
 import * as schema from './schema';
 
 export type Db = PgDatabase<PgQueryResultHKT, typeof schema>;
@@ -26,13 +27,11 @@ async function open(): Promise<Db> {
     // Serverless: few connections per instance (the Supabase transaction pooler multiplexes them), short idle,
     // and TLS that is always verified. Supabase's pooler chains to Supabase's own root CA, which Node does not
     // trust by default — supply it as DATABASE_CA_CERT (PEM, or base64 of the PEM) instead of disabling checks.
-    const ca = process.env.DATABASE_CA_CERT ? (process.env.DATABASE_CA_CERT.includes('BEGIN CERTIFICATE') ? process.env.DATABASE_CA_CERT : Buffer.from(process.env.DATABASE_CA_CERT, 'base64').toString('utf8')) : undefined;
     const pool = new Pool({
-      connectionString: e.DATABASE_URL.replace(/[?&]sslmode=[^&]*/g, ''),
+      ...(hosted() ? verifiedPostgres(e.DATABASE_URL) : { connectionString: e.DATABASE_URL }),
       max: hosted() ? 2 : 10,
       idleTimeoutMillis: 10_000,
       connectionTimeoutMillis: 8_000,
-      ...(hosted() && { ssl: { rejectUnauthorized: true, ...(ca && { ca }) } }),
     });
     db = drizzle(pool, { schema }) as unknown as Db;
     // Real PostgreSQL: migrations are applied explicitly with `npm run db:migrate`.
@@ -50,7 +49,7 @@ async function open(): Promise<Db> {
   await ensureBase(db);
   // Optional bootstrap from the environment (see .env.example). Both are idempotent.
   const { bootstrapAdmin, seedFixtures } = await import('../seed');
-  if (process.env.ADMIN_EMAIL && process.env.ADMIN_PASSWORD) await bootstrapAdmin(db, process.env.ADMIN_EMAIL, process.env.ADMIN_PASSWORD);
+  if (!hosted() && process.env.ADMIN_EMAIL && process.env.ADMIN_PASSWORD) await bootstrapAdmin(db, process.env.ADMIN_EMAIL, process.env.ADMIN_PASSWORD);
   if (!hosted() && process.env.SEED_FIXTURES === '1' && process.env.FIXTURE_PASSWORD) await seedFixtures(db, process.env.FIXTURE_PASSWORD);
   return db;
 }
@@ -97,7 +96,7 @@ export async function dbHealthy(): Promise<boolean> {
 export async function dbDiagnosis(): Promise<{ ok: boolean; reason?: string }> {
   try {
     const db = await getDb();
-    await db.execute(sql`select 1 from event_settings limit 1`);
+    await db.execute(sql`select public_signup_approved, event_applications_approved from event_settings limit 1`);
     return { ok: true };
   } catch (err) {
     const m = `${(err as { code?: string })?.code ?? ''} ${err instanceof Error ? err.message : ''}`.toLowerCase();

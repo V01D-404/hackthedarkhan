@@ -3,8 +3,9 @@
 // Nothing outside the caller's scope is ever serialised (protection against IDOR / over-fetching).
 import { asc, desc, eq, isNull, sql } from 'drizzle-orm';
 import type { Applicant, Assignment, DemoState, EquipmentItem, Invite, JudgeProfile, Loan, LogEntry, LogKind, Project, Score, Team } from '@/lib/demo/types';
-import { accountCreationEnabled, enrollmentEnabled, hosted } from './access-policy';
-import { policyVersion as currentPolicyVersion } from './enrollment';
+import { DUTIES } from './db/schema';
+import { accountCreationEnabled, enrollmentEnabled, eventApplicationsEnabled, hosted, isOwnerEmail } from './access-policy';
+import { approvedEnrollmentPolicies, policyVersion as currentPolicyVersion } from './enrollment';
 import { hasRole, type SessionUser } from './auth/session';
 import { EVENT_ID, getDb, schema } from './db/client';
 import type { Lifecycle, Role } from './db/schema';
@@ -20,12 +21,13 @@ export interface LiveExtra {
   /** Sign-in options and whether this server can deliver email at all. */
   auth: { google: boolean; email: boolean };
   applicationsOpen: boolean;
+  enrollmentPolicies?: Awaited<ReturnType<typeof approvedEnrollmentPolicies>>;
   signupOpen: boolean;
   guideEnabled?: boolean;
   notifications?: { id: string; message: string; read: boolean }[];
-  support?: { id: string; kind: 'help' | 'mentor' | 'equipment'; message: string; answer: string | null; resolved: boolean }[];
+  support?: { id: string; kind: 'help' | 'mentor' | 'equipment'; teamId?: string | null; loanStatus?: 'lent' | 'returned' | null; message: string; answer: string | null; resolved: boolean }[];
   supportDesk?: LiveExtra['support'];
-  trackSeats: { id: string; capacity: number; used: number }[];
+  trackSeats: { id: string; capacity: number; used: number; name: string; nameEn: string; archived: boolean }[];
   me: null | {
     applicationStatus: string | null;
     guardianRequired: boolean;
@@ -35,7 +37,7 @@ export interface LiveExtra {
   };
   announcements: { id: string; title: string; body: string; audience: string; at: string }[];
   /** Organizer/admin only. */
-  users?: { id: string; email: string; displayName: string; roles: Role[]; isFixture: boolean; verified: boolean; disabled: boolean }[];
+  users?: { id: string; email: string; displayName: string; roles: Role[]; isFixture: boolean; verified: boolean; disabled: boolean; owner: boolean; registration: string | null }[];
   /** Organizer only: guardian-consent state per application id. */
   consent?: Record<string, { guardian: boolean; verified: boolean; guardianName: string; guardianContact: string }>;
   fixtureCount?: number;
@@ -47,8 +49,8 @@ export async function getSettings() {
   return s;
 }
 
-export const submissionsClosed = (s: { submissionsLocked: boolean; submissionDeadline: Date | null }) =>
-  s.submissionsLocked || (!!s.submissionDeadline && s.submissionDeadline.getTime() <= Date.now());
+export const submissionsClosed = (s: { submissionsLocked: boolean; submissionDeadline: Date | null; submissionsApproved: boolean }) =>
+  (hosted() && !s.submissionsApproved) || s.submissionsLocked || (!!s.submissionDeadline && s.submissionDeadline.getTime() <= Date.now());
 
 const DESK_KINDS = ['checkin', 'duplicate', 'invalid', 'checkout', 'merch', 'meal', 'loan', 'return'];
 
@@ -59,6 +61,17 @@ export async function buildView(user: SessionUser | null): Promise<{ state: Demo
   const isOrg = !!user && hasRole(user, 'organizer');
   const isCrew = !!user && hasRole(user, 'crew', 'organizer');
   const isJudge = !!user && user.roles.includes('judge');
+  const duties = isCrew && !isOrg && hosted() && user
+    ? new Set((await db.select({ duty: s.userDuties.duty }).from(s.userDuties).where(eq(s.userDuties.userId, user.id))).map((row) => row.duty))
+    : new Set(DUTIES);
+  const roster = isCrew && (duties.has('checkin') || duties.has('food') || duties.has('merch'));
+  const equipmentDesk = isCrew && duties.has('equipment');
+  const deskKinds = DESK_KINDS.filter((kind) =>
+    (['checkin', 'duplicate', 'invalid', 'checkout'].includes(kind) && duties.has('checkin')) ||
+    (kind === 'merch' && duties.has('merch')) ||
+    (kind === 'meal' && duties.has('food')) ||
+    (['loan', 'return'].includes(kind) && duties.has('equipment')),
+  );
 
   const [apps, members, teamRows, inviteRows, tickets, merch, meals, projectRows, assets, asgRows, conflicts, scoreRows, judgeRoleRows, eq_, loanRows, announcements, merchInv] = await Promise.all([
     db
@@ -103,7 +116,7 @@ export async function buildView(user: SessionUser | null): Promise<{ state: Demo
   const visible = new Set<string>(); // application ids with profile fields
   const withOps = new Set<string>(); // application ids whose ticket / check-in data may be shown
   if (isOrg) live.forEach((x) => (visible.add(x.a.id), withOps.add(x.a.id)));
-  if (isCrew) live.filter((x) => x.a.status === 'accepted').forEach((x) => (visible.add(x.a.id), withOps.add(x.a.id)));
+  if (roster) live.filter((x) => x.a.status === 'accepted').forEach((x) => (visible.add(x.a.id), withOps.add(x.a.id)));
   if (myApp) {
     visible.add(myApp.id);
     withOps.add(myApp.id);
@@ -130,7 +143,7 @@ export async function buildView(user: SessionUser | null): Promise<{ state: Demo
         teamPreference: a.teamPreference as Applicant['teamPreference'],
         openToTeam: a.openToTeam,
         status: a.status as Applicant['status'],
-        ticketToken: t?.token ?? '',
+        ticketToken: isOrg || a.id === myApp?.id ? t?.token ?? '' : '',
         teamId: teamOfApp.get(a.id) ?? null,
         consentExample: true,
         origin: a.id === myApp?.id ? 'session' : 'seed',
@@ -152,10 +165,10 @@ export async function buildView(user: SessionUser | null): Promise<{ state: Demo
     isOrg || project.teamId === myTeamId || (project.status === 'submitted' && activeAssignments.some((a) => a.projectId === project.id));
   const publicProject = (project: (typeof projectRows)[number]) =>
     project.status === 'submitted' && project.expoConsent && project.expoApproved;
-  const assetsByProject = new Map<string, { id: string; name: string }[]>();
+  const assetsByProject = new Map<string, NonNullable<Project['privateFiles']>>();
   for (const asset of assets) {
     const files = assetsByProject.get(asset.projectId) ?? [];
-    files.push({ id: asset.id, name: asset.fileName });
+    files.push({ id: asset.id, name: asset.fileName, safetyStatus: asset.safetyStatus });
     assetsByProject.set(asset.projectId, files);
   }
   const projects: Project[] = projectRows.filter((p) => privateProject(p) || publicProject(p)).map((p) => {
@@ -165,7 +178,7 @@ export async function buildView(user: SessionUser | null): Promise<{ state: Demo
       id: p.id, teamId: p.teamId, status: p.status, title: p.title,
       category: p.trackId as Project['category'], kind: p.kind, problem: p.problem, solution: p.solution,
       evidence: internal ? p.evidence : '', repoUrl: internal ? p.repoUrl : '', demoUrl: internal ? p.demoUrl : '',
-      mockFiles: files.map((asset) => asset.name), privateFiles: files,
+      mockFiles: files.map((asset) => asset.name), privateFiles: p.teamId === myTeamId ? files : files.filter((f) => f.safetyStatus === 'cleared'),
       aiUse: internal ? p.aiUse : 'none', aiDetail: internal ? p.aiDetail : '',
       priorWork: internal && p.priorWork, priorWorkDetail: internal ? p.priorWorkDetail : '',
       expoConsent: internal && p.expoConsent, expoApproved: internal && p.expoApproved, publicProject: publicProject(p),
@@ -205,9 +218,9 @@ export async function buildView(user: SessionUser | null): Promise<{ state: Demo
   const invitedTeamIds = new Set(inviteRows.filter((i) => myApp && i.applicationId === myApp.id && i.status === 'pending').map((i) => i.teamId));
   const projectTeamIds = new Set(projects.map((p) => p.teamId));
   const teams: Team[] = teamRows
-    .filter((t) => isOrg || isCrew || t.id === myTeamId || invitedTeamIds.has(t.id) || projectTeamIds.has(t.id))
+    .filter((t) => isOrg || roster || equipmentDesk || t.id === myTeamId || invitedTeamIds.has(t.id) || projectTeamIds.has(t.id))
     .map((t) => {
-      const full = isOrg || isCrew || t.id === myTeamId;
+      const full = isOrg || roster || t.id === myTeamId;
       const ids = members.filter((m) => m.teamId === t.id).map((m) => m.applicationId);
       // Outsiders only learn the team's size, never who is in it.
       return { id: t.id, name: t.name, category: t.trackId as Team['category'], ageBand: t.ageBand as Team['ageBand'], memberIds: full ? ids : ids.map((_, i) => `member-${i}`), origin: t.id === myTeamId ? 'session' : 'seed' };
@@ -217,8 +230,8 @@ export async function buildView(user: SessionUser | null): Promise<{ state: Demo
     .map((i) => ({ id: i.id, teamId: i.teamId, applicantId: i.applicationId, status: i.status }));
 
   // ── operations ──
-  const equipment: EquipmentItem[] = isCrew ? eq_.map((e) => ({ id: e.id, name: { mn: e.nameMn, en: e.nameEn }, total: e.total, outOfService: e.outOfService, supervised: e.supervised, note: { mn: e.noteMn, en: e.noteEn } })) : [];
-  const loans: Loan[] = isCrew
+  const equipment: EquipmentItem[] = equipmentDesk ? eq_.map((e) => ({ id: e.id, name: { mn: e.nameMn, en: e.nameEn }, total: e.total, outOfService: e.outOfService, supervised: e.supervised, note: { mn: e.noteMn, en: e.noteEn } })) : [];
+  const loans: Loan[] = equipmentDesk
     ? loanRows.map((x) => ({ id: x.id, itemId: x.equipmentId, teamId: x.teamId, outAt: fmtTime(x.outAt) ?? '', conditionOut: 'good', returnedAt: fmtTime(x.returnedAt), conditionIn: x.conditionIn }))
     : [];
 
@@ -226,7 +239,7 @@ export async function buildView(user: SessionUser | null): Promise<{ state: Demo
   if (isCrew) {
     const rows = await db.select().from(s.auditLogs).orderBy(desc(s.auditLogs.createdAt)).limit(80);
     log = rows
-      .filter((r) => isOrg || DESK_KINDS.includes(r.kind))
+      .filter((r) => isOrg || deskKinds.includes(r.kind))
       .slice(0, 60)
       .map((r) => ({ id: r.id, at: fmtTime(r.createdAt) ?? '', kind: r.kind as LogKind, message: { mn: r.messageMn, en: r.messageEn } }));
   }
@@ -256,6 +269,8 @@ export async function buildView(user: SessionUser | null): Promise<{ state: Demo
 
   // ── extra live-only context ──
   const lifecycle = settings.lifecycle;
+  const hostedEnrollment = hosted() && enrollmentEnabled() && eventApplicationsEnabled(settings) && lifecycle === 'REGISTRATION_OPEN' && settings.dateConfirmed && settings.venueConfirmed;
+  const enrollmentPolicies = hostedEnrollment ? await approvedEnrollmentPolicies(db) : [];
   const { googleEnabled } = await import('./auth/google');
   const { emailTransport } = await import('./email');
   const extra: LiveExtra = {
@@ -264,11 +279,12 @@ export async function buildView(user: SessionUser | null): Promise<{ state: Demo
     merchTotal: merchInv[0]?.total ?? 0,
     submissionDeadline: settings.submissionDeadline?.toISOString() ?? null,
     auth: { google: googleEnabled(), email: emailTransport() !== 'none' },
-    signupOpen: accountCreationEnabled(),
+    signupOpen: accountCreationEnabled(settings.publicSignupApproved) && (!hosted() || emailTransport() !== 'none'),
     guideEnabled: isOrg ? settings.guideEnabled : undefined,
-    applicationsOpen: enrollmentEnabled() && (lifecycle === 'REGISTRATION_OPEN' || (!hosted() && process.env.HTD_ENROLLMENT === 'local-test' && lifecycle === 'INTERNAL_TESTING')),
+    applicationsOpen: hosted() ? !!enrollmentPolicies.length : enrollmentEnabled() && (lifecycle === 'REGISTRATION_OPEN' || (process.env.HTD_ENROLLMENT === 'local-test' && lifecycle === 'INTERNAL_TESTING')),
+    ...(enrollmentPolicies.length ? { enrollmentPolicies } : {}),
     trackSeats: (await db.select().from(s.tracks).where(eq(s.tracks.eventId, EVENT_ID))).map((track) => ({
-      id: track.id, capacity: track.proposedSeats, used: live.filter(({ a }) => a.trackId === track.id && a.status === 'accepted').length,
+      id: track.id, name: track.name, nameEn: track.nameEn, archived: track.archived, capacity: track.proposedSeats, used: live.filter(({ a }) => a.trackId === track.id && a.status === 'accepted').length,
     })),
     me: null,
     announcements: announcements
@@ -282,9 +298,15 @@ export async function buildView(user: SessionUser | null): Promise<{ state: Demo
       isCrew ? db.select().from(s.supportRequests).orderBy(desc(s.supportRequests.createdAt)).limit(100) : [],
     ]);
     extra.notifications = notices.map((row) => ({ id: row.id, message: row.messageMn, read: !!row.readAt }));
-    const mapSupport = (row: typeof s.supportRequests.$inferSelect) => ({ id: row.id, kind: row.kind, message: row.message, answer: row.answer, resolved: !!row.resolvedAt });
+    const supportTeams = new Map(apps.filter(({ a }) => a.status === 'accepted').map(({ a }) => [a.userId, teamOfApp.get(a.id)]));
+    const mapSupport = (row: typeof s.supportRequests.$inferSelect) => {
+      const loan = row.loanId ? loanRows.find((item) => item.id === row.loanId) : null;
+      return { id: row.id, kind: row.kind, message: row.message, answer: row.answer, resolved: !!row.resolvedAt,
+        teamId: row.kind === 'equipment' ? supportTeams.get(row.userId) ?? null : null,
+        loanStatus: loan ? (loan.returnedAt ? 'returned' as const : 'lent' as const) : null };
+    };
     extra.support = support.map(mapSupport);
-    if (isCrew) extra.supportDesk = supportDesk.map(mapSupport);
+    if (isCrew) extra.supportDesk = supportDesk.filter((row) => duties.has(row.kind === 'help' ? 'operations' : row.kind)).map(mapSupport);
     const consents = myApp || isOrg ? await db.select().from(s.consentRecords).where(eq(s.consentRecords.kind, 'guardian')) : [];
     const policyVersion = currentPolicyVersion();
     const mine = myApp ? consents.find((c) => c.applicationId === myApp.id && c.policyVersion === policyVersion) : undefined;
@@ -303,7 +325,7 @@ export async function buildView(user: SessionUser | null): Promise<{ state: Demo
         .leftJoin(s.userProfiles, eq(s.userProfiles.userId, s.users.id))
         .orderBy(asc(s.users.createdAt));
       const rs = await db.select().from(s.userRoles);
-      extra.users = us.map((u) => ({ id: u.id, email: u.email, displayName: u.name ?? '—', roles: rs.filter((r) => r.userId === u.id).map((r) => r.role), isFixture: u.f, verified: !!u.v, disabled: !!u.d }));
+      extra.users = us.map((u) => ({ id: u.id, email: u.email, displayName: u.name ?? '—', roles: rs.filter((r) => r.userId === u.id).map((r) => r.role), isFixture: u.f, verified: !!u.v, disabled: !!u.d, owner: isOwnerEmail(u.email), registration: apps.find(({ a }) => a.userId === u.id)?.a.status ?? null }));
       extra.fixtureCount = us.filter((u) => u.f).length;
     }
   }

@@ -72,7 +72,9 @@ test('restricted data: hidden from builders and duty-less crew; visible to the f
   const org = await signIn(FIX('organizer'));
   const crewId = (await org.state()).extra.users.find((u: { email: string }) => u.email === FIX('crew')).id;
   expect((await org.act('setDuty', { userId: crewId, duty: 'food', grant: true })).status).toBe(200);
-  const food = await (await crew.ctx.get('/api/ops/crew')).json();
+  expect((await crew.ctx.get('/api/ops/crew')).status()).toBe(401);
+  const updatedCrew = await signIn(FIX('crew'));
+  const food = await (await updatedCrew.ctx.get('/api/ops/crew')).json();
   expect(JSON.stringify(food.data.allergies)).toContain('synthetic-peanut');
   expect(food.data.emergency).toBeUndefined(); // food duty does not see emergency contacts
   const builder = await signIn(FIX('builder-b'));
@@ -201,4 +203,41 @@ test('stage and public data expose only approved, non-personal information', asy
   expect(pub.facts.venueConfirmed).toBe(false);
   expect(pub.results).toEqual([]);
   expect((await (await anon()).ctx.get('/api/certificates/HTD27-AAAAAAAAAA')).status()).toBe(404);
+});
+
+test('release management: archived categories persist, only approved schedules are public, suspension revokes sessions', async () => {
+  const admin = await signIn(ADMIN.email, ADMIN.password);
+  const organizer = await signIn(FIX('organizer'));
+  const guest = await anon();
+  const category = { id: 'synthetic-new-track', name: 'Туршилтын чиглэл', nameEn: 'Synthetic track', proposedSeats: 4, archived: false, create: true };
+  expect((await organizer.act('saveCategory', category)).status).toBe(403);
+  expect((await admin.act('saveCategory', category)).status).toBe(200);
+  const publicOps = async () => (await (await guest.ctx.get('/api/ops/public')).json()).data;
+  expect((await publicOps()).tracks.some((track: { id: string }) => track.id === category.id)).toBe(true);
+  expect((await admin.act('saveCategory', { ...category, archived: true, create: false })).status).toBe(200);
+  expect((await publicOps()).tracks.some((track: { id: string }) => track.id === category.id)).toBe(false);
+  const organizerOps = (await (await admin.ctx.get('/api/ops/organizer')).json()).data;
+  expect(organizerOps.categories.find((track: { id: string }) => track.id === category.id).archived).toBe(true);
+
+  const item = { startsAt: '09:35', titleMn: 'Дотоод туршилтын хөтөлбөр', titleEn: 'Synthetic programme', position: 10 };
+  expect((await organizer.act('saveScheduleItem', { ...item, startsAt: '26:95' })).status).toBe(400);
+  expect((await organizer.act('saveScheduleItem', item)).status).toBe(200);
+  expect((await publicOps()).schedule).toEqual([]);
+  expect((await organizer.act('setSchedulePublished', { published: true })).status).toBe(403);
+  expect((await admin.act('setSchedulePublished', { published: true })).status).toBe(200);
+  expect((await publicOps()).schedule).toContainEqual(expect.objectContaining({ titleMn: item.titleMn }));
+  expect((await admin.act('setSchedulePublished', { published: false })).status).toBe(200);
+  expect((await publicOps()).schedule).toEqual([]);
+
+  const subject = await verifiedUser('synthetic.suspension@example.org', 'Synthetic Suspension');
+  const id = (await subject.state()).user.id;
+  expect((await organizer.act('setAccountStatus', { userId: id, suspended: true })).status).toBe(403);
+  expect((await admin.act('setAccountStatus', { userId: id, suspended: true })).status).toBe(200);
+  expect((await subject.state()).user).toBeNull();
+  expect((await guest.ctx.post('/api/auth/login', { data: { email: 'synthetic.suspension@example.org', password: PASSWORD } })).status()).toBe(401);
+  expect((await organizer.ctx.get(`/api/ops/accounts/${id}`)).status()).toBe(403);
+  const { history } = await (await admin.ctx.get(`/api/ops/accounts/${id}`)).json();
+  expect(history).toContainEqual(expect.objectContaining({ kind: 'account', messageEn: 'Account: active → suspended' }));
+  expect((await admin.act('setAccountStatus', { userId: id, suspended: false })).status).toBe(200);
+  await signIn('synthetic.suspension@example.org', PASSWORD);
 });

@@ -42,9 +42,9 @@ Read this first, then `HANDOFF.md` (current factual state). Do not repeat a broa
   Never reset/truncate a hosted database. After migrating Supabase run `ops/supabase-private.sql` (RLS + grants).
 
 ## Security rules
-- Public account creation and event registration stay **closed** (`HTD_ACCOUNT_CREATION=closed`, `HTD_ENROLLMENT=closed`)
-  until the owner approves. Founder testing uses single-use, email-bound invitations created by an administrator.
-- Staff roles need: verified email, DB role, `HTD_STAFF_EMAILS` allowlist (hosted) and a passed TOTP second factor (hosted).
+- The owner approved public **account creation after production email verification, recovery and abuse controls are verified**. The production env gate and the control-center approval must both be open. Event enrollment stays closed until the owner records approved policies, institutional arrangements, safeguarding and privacy requirements. Keep the gates independent.
+- Privileged access requires verified email and a passed TOTP check. Bootstrap founders using the private, email-bound invitation and grant workflow in `HANDOFF.md`. The configured primary owner is protected from role removal, suspension and self-deletion. Audited database grants admit new staff without a redeploy. Staff permissions and duties are revoked with active sessions when changed.
+- Uploaded evidence remains inaccessible pending a trusted isolated safety review. Normal app downloads never provide quarantined objects, including to administrators.
 - No hidden admin URLs or client-side permission checks. Same-origin check on every mutating request; rate limits; Zod.
 - Never print or commit secrets. Never collect real participant data during development; tests use synthetic fixtures.
 - Minors: guardian e-consent link + independent organizer verification; pending consent holds no seat; never a

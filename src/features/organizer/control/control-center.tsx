@@ -13,10 +13,12 @@ import { FinanceTab, PartnersTab } from './partners-finance';
 import { JudgingTab } from './judging';
 import { MatchingTab } from './matching';
 import { OperationsTab } from './operations';
+import { AccountsTab } from './accounts';
+import { EvidenceReview } from './evidence-review';
 import { PeopleTab } from './people';
 import { SettingsTab } from './settings';
 
-type TabId = 'matching' | 'people' | 'judging' | 'ops' | 'partners' | 'finance' | 'community' | 'settings';
+type TabId = 'matching' | 'accounts' | 'people' | 'judging' | 'ops' | 'partners' | 'finance' | 'community' | 'settings';
 
 export function ControlCenter() {
   const { t } = useLang();
@@ -40,6 +42,7 @@ function Center() {
   const pendingQa = d?.qa?.filter((q: { status: string; reports: string[] }) => q.status === 'pending' || q.reports.length).length ?? 0;
   const tabs: { id: TabId; label: string; badge?: number }[] = [
     { id: 'matching', label: t('Баг бүрдүүлэлт', 'Team formation') },
+    { id: 'accounts', label: t('Хэрэглэгчид ба эрхийн удирдлага', 'Users and access') },
     { id: 'people', label: t('Оролцогч, зөвшөөрөл', 'People & consent'), badge: pendingGuardians },
     { id: 'judging', label: t('Шүүлт, шагнал', 'Judging & awards') },
     { id: 'ops', label: t('Үйл ажиллагаа', 'Operations'), badge: openIncidents },
@@ -55,9 +58,10 @@ function Center() {
         {d && (
           <div role="tabpanel" className="anim-rise">
             {tab === 'matching' && <MatchingTab d={d} run={run} />}
+            {tab === 'accounts' && <AccountsTab run={run} />}
             {tab === 'people' && <PeopleTab d={d} run={run} />}
             {tab === 'judging' && <JudgingTab d={d} run={run} />}
-            {tab === 'ops' && <OperationsTab d={d} run={run} />}
+            {tab === 'ops' && <><OperationsTab d={d} run={run} />{user?.roles.includes('admin') && <EvidenceReview files={d.evidence} schedulePublished={d.settings.schedulePublished} run={run} />}</>}
             {tab === 'partners' && <PartnersTab d={d} run={run} />}
             {tab === 'finance' && <FinanceTab d={d} run={run} />}
             {tab === 'community' && <CommunityTab d={d} run={run} />}

@@ -191,7 +191,7 @@ export function PublicHeader() {
                     <Link
                       href={m.href}
                       aria-current={active ? 'page' : undefined}
-                      onClick={close}
+                      onClick={active ? close : undefined}
                       onMouseEnter={() => setPreview(m.href)}
                       onFocus={() => setPreview(m.href)}
                       className="sm-link group flex items-baseline gap-4 py-1 outline-offset-4 sm:gap-6"
@@ -219,10 +219,10 @@ export function PublicHeader() {
               <MiniSculpture pose={shown.pose} className="size-12 text-orange lg:hidden" />
             </span>
             <span className="flex items-center gap-2">
-              <Link href="/about#proposal" onClick={close} className="btn border border-charcoal-3 text-on-dark hover:border-on-dark">
+              <Link href="/about#proposal" onClick={pathname === '/about' ? close : undefined} className="btn border border-charcoal-3 text-on-dark hover:border-on-dark">
                 {t('Төслийн санал', 'Proposal')}
               </Link>
-              <Link href={cta.href} onClick={close} className="btn btn-primary">
+              <Link href={cta.href} onClick={pathname === cta.href ? close : undefined} className="btn btn-primary">
                 {cta.label}
               </Link>
             </span>

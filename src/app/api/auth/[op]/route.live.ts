@@ -1,6 +1,5 @@
 // POST /api/auth/{register|login|logout|verify|resend|forgot|reset|profile|password}
 // GET  /api/auth/{google|google-callback}   (Google Sign-In redirect flow)
-import { assertAccountCreation, inviteSignupEnabled } from '@/server/access-policy';
 import { z } from 'zod';
 import * as accounts from '@/server/accounts';
 import { NextResponse } from 'next/server';
@@ -20,7 +19,6 @@ export const POST = handle(async (req, ctx: { params: Promise<{ op: string }> })
   switch (op) {
     case 'register': {
       const input = await readJson(req, accounts.registerSchema);
-      if (!input.inviteCode || !inviteSignupEnabled()) assertAccountCreation();
       await rateLimit(`register:${ip}`, 10, 3600);
       return json(await accounts.register(input));
     }

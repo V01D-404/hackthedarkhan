@@ -7,12 +7,13 @@ import { RUBRIC } from '@/lib/demo/config';
 import { validateApplication, validateProject, type ApplicationInput } from '@/lib/demo/transitions';
 import type { ProjectDraft } from '@/lib/demo/types';
 import { l } from '@/lib/i18n/core';
-import { enrollmentEnabled, hosted } from './access-policy';
-import { activeTeam, conflict, count, def, lockSettings, myApplication, nameOf, notify, settingsOf, type ActionDef, type ActionResult, type Ctx } from './action-kit';
+import { enrollmentEnabled, eventApplicationsEnabled, hosted } from './access-policy';
+import { activeTeam, conflict, count, def, dutiesOf, lockSettings, myApplication, nameOf, notify, settingsOf, type ActionDef, type ActionResult, type Ctx } from './action-kit';
 import { OPS_ACTIONS } from './actions-ops';
 import { audit } from './audit';
-import { finalizeEnrollment, policyVersion, requestGuardianConsent } from './enrollment';
-import { sendEmail } from './email';
+import { approvedEnrollmentPolicies, finalizeEnrollment, policyVersion, requestGuardianConsent } from './enrollment';
+import { managedAccount, securityChange } from './user-management';
+import { emailTransport, sendEmail } from './email';
 import { detailSchema, FIELD_ERRORS } from '@/lib/registration';
 import { newTicketToken } from './auth/password';
 import { hasRole, type SessionUser } from './auth/session';
@@ -21,7 +22,7 @@ import { LIFECYCLE, type Lifecycle } from './db/schema';
 import { bad, forbidden, HttpError, notFound } from './http';
 import { fmtTime, submissionsClosed } from './view';
 
-const CATEGORY = z.enum(['digital', 'engineering', 'open']);
+const CATEGORY = z.string().regex(/^[a-z][a-z0-9-]{0,39}$/);
 const AGE = z.enum(['Junior', 'Youth', 'Open']);
 const SKILL = z.enum(['Frontend', 'Backend', 'Design', 'AI', 'Data', 'Testing', 'Pitch', 'Research', 'Hardware', 'Electronics', '3D', 'Business', 'Video']);
 const ID = z.string().min(1).max(100);
@@ -67,6 +68,8 @@ async function upsertProject(ctx: Ctx, d: z.infer<typeof draftSchema>, status: '
   if (submissionsClosed(await settingsOf(ctx.tx))) throw new HttpError(403, l('Илгээлтийн хугацаа дууссан. Шинэ илгээлт, засвар хүлээн авахгүй.', 'The submission deadline has passed. No new submissions or edits are accepted.'), 'deadline');
   const [existing] = await ctx.tx.select().from(s.projects).where(eq(s.projects.teamId, team.id));
   if (status === 'draft' && existing?.status === 'submitted') throw bad(l('Илгээсэн төслийг ноорог болгох боломжгүй.', 'A submitted project cannot go back to draft.'));
+  const [track] = await ctx.tx.select().from(s.tracks).where(and(eq(s.tracks.eventId, EVENT_ID), eq(s.tracks.id, d.category)));
+  if (!track || (track.archived && team.trackId !== track.id && existing?.trackId !== track.id)) throw bad(l('Чиглэл боломжгүй байна.', 'Category unavailable.'));
   const values = {
     title: d.title,
     trackId: d.category,
@@ -159,11 +162,11 @@ export const ACTIONS = {
       const settings = await lockSettings(tx);
       const [existing] = await tx.select().from(s.applications).where(and(eq(s.applications.eventId, EVENT_ID), eq(s.applications.userId, user.id)));
       if (existing?.status === 'accepted') return { message: l('Таны бүртгэл баталгаажсан.', 'You are registered.') };
-      if (!enrollmentEnabled() || (settings.lifecycle !== 'REGISTRATION_OPEN' && !(settings.lifecycle === 'INTERNAL_TESTING' && !hosted() && process.env.HTD_ENROLLMENT === 'local-test'))) {
+      if (!enrollmentEnabled() || !eventApplicationsEnabled(settings) || (settings.lifecycle !== 'REGISTRATION_OPEN' && !(settings.lifecycle === 'INTERNAL_TESTING' && !hosted() && process.env.HTD_ENROLLMENT === 'local-test'))) {
         throw new HttpError(403, l('Хакатоны бүртгэл хаалттай байна.', 'Registration is closed.'), 'closed');
       }
       if (!user.emailVerified) throw new HttpError(403, l('Эхлээд имэйлээ баталгаажуулна уу.', 'Verify your email first.'), 'unverified');
-      if (!policyVersion()) throw new HttpError(403, l('Бүртгэлийн дүрэм батлагдаагүй байна.', 'Registration rules are not approved.'), 'closed');
+      if (!policyVersion() || (hosted() && (!settings.dateConfirmed || !settings.venueConfirmed || !(await approvedEnrollmentPolicies(tx)).length))) throw new HttpError(403, l('Бүртгэлийн дүрэм батлагдаагүй байна.', 'Registration rules are not approved.'), 'closed');
       const errors = validateApplication({ ...input, displayName: user.displayName } as ApplicationInput);
       if (Object.keys(errors).length) throw bad(Object.values(errors)[0]);
       const parsed = detailSchema.safeParse(input.detail);
@@ -179,7 +182,7 @@ export const ACTIONS = {
       if (minor && d.guardianEmail === user.email) throw bad(l('Асран хамгаалагчийн имэйл таны өөрийн имэйлээс өөр байх ёстой.', 'The guardian email must differ from your own.'));
       if (existing && existing.status !== 'review') throw conflict(l('Өмнөх бүртгэлээ шинэчлэхийн тулд зохион байгуулагчид хандана уу.', 'Contact an organizer about your existing record.'), 'legacy_record');
       const [track] = await tx.select().from(s.tracks).where(and(eq(s.tracks.id, input.category), eq(s.tracks.eventId, EVENT_ID)));
-      if (!track) throw bad(l('Бүтээлийн чиглэл олдсонгүй.', 'Category not found.'));
+      if (!track || (track.archived && existing?.trackId !== track.id)) throw bad(l('Бүтээлийн чиглэл бүртгэл авахгүй байна.', 'This category is not accepting registrations.'));
 
       const values = {
         ageBand: input.ageBand, experience: input.experience, skills: input.skills, trackId: input.category,
@@ -386,6 +389,7 @@ export const ACTIONS = {
     roles: ['crew', 'organizer'],
     schema: z.object({ token: z.string().max(60) }),
     async run({ user, tx }, { token: raw }) {
+      if (hosted() && !(await dutiesOf(tx, user)).has('checkin')) throw forbidden();
       const token = raw.trim().toUpperCase().replace(/\s+/g, '');
       const record = (ticketId: string | null, result: 'checkin' | 'duplicate' | 'invalid') => tx.insert(s.checkInRecords).values({ ticketId, presentedToken: token.slice(0, 40), result, crewId: user.id });
       const [t] = /^HTD-[0-9A-Z]{4}(-[0-9A-Z]{4}){1,2}$/.test(token) ? await tx.select().from(s.participantTickets).where(eq(s.participantTickets.token, token)) : [];
@@ -425,6 +429,7 @@ export const ACTIONS = {
     roles: ['crew', 'organizer'],
     schema: z.object({ applicantId: ID, handoverTo: text(120).optional() }),
     async run({ user, tx }, { applicantId, handoverTo }) {
+      if (hosted() && !(await dutiesOf(tx, user)).has('checkin')) throw forbidden();
       // Minors leave only through the approved handover: the crew records who collected them.
       const [who0] = await tx.select({ ageBand: s.applications.ageBand }).from(s.applications).where(eq(s.applications.id, applicantId));
       if (who0 && who0.ageBand !== 'Open' && (!handoverTo || handoverTo.length < 3)) throw bad(l('Насанд хүрээгүй оролцогчийг хэн хүлээн авсныг бичнэ үү.', 'Record who collected this minor participant.'), 'handover_required');
@@ -445,6 +450,7 @@ export const ACTIONS = {
     roles: ['crew', 'organizer'],
     schema: z.object({ applicantId: ID, field: z.enum(['merch', 'lunch', 'dinner']), value: z.boolean() }),
     async run({ user, tx }, { applicantId, field, value }) {
+      if (hosted() && !(await dutiesOf(tx, user)).has(field === 'merch' ? 'merch' : 'food')) throw forbidden();
       const [t] = await tx.select().from(s.participantTickets).where(eq(s.participantTickets.applicationId, applicantId));
       if (!t) throw notFound();
       if (value && !t.checkedInAt) throw conflict(l('Эхлээд check-in хийнэ үү.', 'Check in first.'));
@@ -467,8 +473,9 @@ export const ACTIONS = {
   // ── equipment (crew) ──
   lendEquipment: def({
     roles: ['crew', 'organizer'],
-    schema: z.object({ itemId: ID, teamId: ID }),
-    async run({ user, tx }, { itemId, teamId }) {
+    schema: z.object({ itemId: ID, teamId: ID, requestId: ID.optional() }),
+    async run({ user, tx }, { itemId, teamId, requestId }) {
+      if (hosted() && !(await dutiesOf(tx, user)).has('equipment')) throw forbidden();
       await tx.execute(sql`select id from equipment where id = ${itemId} for update`); // no overselling under concurrency
       const [item] = await tx.select().from(s.equipment).where(eq(s.equipment.id, itemId));
       const [team] = await tx.select().from(s.teams).where(eq(s.teams.id, teamId));
@@ -476,7 +483,21 @@ export const ACTIONS = {
       const out = await count(tx, sql`select count(*)::int as n from equipment_loans where equipment_id = ${itemId} and returned_at is null`);
       const available = item.total - item.outOfService - out;
       if (available <= 0) throw conflict(l(`${item.nameMn} нөөц дууссан (0/${item.total}).`, `${item.nameEn} is out of stock (0/${item.total}).`), 'stock');
-      await tx.insert(s.equipmentLoans).values({ equipmentId: itemId, teamId, lentBy: user.id });
+      let requester: string | null = null;
+      if (requestId) {
+        await tx.execute(sql`select id from support_requests where id = ${requestId} for update`);
+        const [request] = await tx.select().from(s.supportRequests).where(eq(s.supportRequests.id, requestId));
+        const application = request ? await myApplication(tx, request.userId) : null;
+        if (request?.kind !== 'equipment' || request.loanId || request.resolvedAt || application?.status !== 'accepted' || (await activeTeam(tx, application.id))?.id !== teamId) {
+          throw conflict(l('Хүсэлт энэ багт хамаарахгүй эсвэл аль хэдийн шийдсэн.', 'Request is not for this team or has already been fulfilled.'));
+        }
+        requester = request.userId;
+      }
+      const [loan] = await tx.insert(s.equipmentLoans).values({ equipmentId: itemId, teamId, lentBy: user.id }).returning({ id: s.equipmentLoans.id });
+      if (requestId && requester) {
+        await tx.update(s.supportRequests).set({ loanId: loan.id, resolvedAt: new Date(), answer: item.nameMn }).where(eq(s.supportRequests.id, requestId));
+        await notify(tx, requester, 'support', l('Тоног төхөөрөмж олголоо.', 'Equipment was lent.'));
+      }
       await audit(tx, user.id, 'loan', l(`${item.nameMn} олгосон · ${team.name}`, `${item.nameEn} lent · ${team.name}`), 'equipment', itemId);
       return { message: l(`${item.nameMn} → ${team.name}. Үлдэгдэл: ${available - 1}.`, `${item.nameEn} → ${team.name}. Remaining: ${available - 1}.`) };
     },
@@ -486,14 +507,17 @@ export const ACTIONS = {
     roles: ['crew', 'organizer'],
     schema: z.object({ loanId: ID, condition: z.enum(['good', 'check', 'damaged']) }),
     async run({ user, tx }, { loanId, condition }) {
+      if (hosted() && !(await dutiesOf(tx, user)).has('equipment')) throw forbidden();
       const rows = await tx
         .update(s.equipmentLoans)
         .set({ returnedAt: new Date(), conditionIn: condition })
         .where(and(eq(s.equipmentLoans.id, loanId), isNull(s.equipmentLoans.returnedAt)))
-        .returning({ equipmentId: s.equipmentLoans.equipmentId, teamId: s.equipmentLoans.teamId });
+        .returning({ id: s.equipmentLoans.id, equipmentId: s.equipmentLoans.equipmentId, teamId: s.equipmentLoans.teamId });
       if (!rows.length) throw conflict(l('Идэвхтэй зээл олдсонгүй.', 'No active loan found.'));
       const [item] = await tx.select().from(s.equipment).where(eq(s.equipment.id, rows[0].equipmentId));
       if (condition === 'damaged') await tx.update(s.equipment).set({ outOfService: sql`${s.equipment.outOfService} + 1` }).where(eq(s.equipment.id, item.id));
+      const [request] = await tx.select({ userId: s.supportRequests.userId }).from(s.supportRequests).where(eq(s.supportRequests.loanId, rows[0].id));
+      if (request) await notify(tx, request.userId, 'support', l('Тоног төхөөрөмж буцаан авлаа.', 'Equipment was returned.'));
       const cond = condition === 'good' ? l('хэвийн', 'good') : condition === 'check' ? l('шалгах шаардлагатай', 'needs a check') : l('гэмтэлтэй — ашиглалтаас хассан', 'damaged — taken out of service');
       await audit(tx, user.id, 'return', l(`${item.nameMn} буцаагдсан · ${cond.mn}`, `${item.nameEn} returned · ${cond.en}`), 'equipment', item.id);
       return { message: l(`${item.nameMn} буцаагдлаа (${cond.mn}).`, `${item.nameEn} returned (${cond.en}).`) };
@@ -670,6 +694,10 @@ export const ACTIONS = {
     roles: ['crew', 'organizer'],
     schema: z.object({ requestId: ID, answer: text(400).min(3) }),
     async run({ user, tx }, { requestId, answer }) {
+      if (hosted()) {
+        const [item] = await tx.select({ kind: s.supportRequests.kind }).from(s.supportRequests).where(eq(s.supportRequests.id, requestId));
+        if (!item || !(await dutiesOf(tx, user)).has(item.kind === 'help' ? 'operations' : item.kind)) throw notFound();
+      }
       const [request] = await tx.update(s.supportRequests).set({ answer, resolvedAt: new Date() }).where(and(
         eq(s.supportRequests.id, requestId), isNull(s.supportRequests.resolvedAt),
       )).returning({ userId: s.supportRequests.userId });
@@ -705,6 +733,7 @@ export const ACTIONS = {
     roles: ['organizer'],
     schema: z.object({ published: z.boolean() }),
     async run({ user, tx }, { published }) {
+      if (hosted() && !user.isOwner) throw forbidden();
       await tx.update(s.eventSettings).set({ resultsPublished: published, updatedAt: new Date() }).where(eq(s.eventSettings.eventId, EVENT_ID));
       await audit(tx, user.id, 'publish', published ? l('Үр дүн нийтлэгдсэн', 'Results published') : l('Үр дүнг нуусан', 'Results hidden'));
       return { message: published ? l('Үр дүн төслийн галерейд харагдана.', 'Results now show in the project gallery.') : l('Үр дүнг нуулаа.', 'Results hidden.') };
@@ -750,21 +779,56 @@ export const ACTIONS = {
     roles: ['organizer'],
     schema: z.object({ userId: ID, role: z.enum(['crew', 'judge', 'organizer', 'admin']), grant: z.boolean() }),
     async run({ user, tx }, { userId, role, grant }) {
-      // Organizers may manage crew and judges; only administrators may grant organizer/admin.
-      if ((role === 'organizer' || role === 'admin') && !user.roles.includes('admin')) throw forbidden();
-      const [target] = await tx.select({ id: s.users.id, email: s.users.email }).from(s.users).where(eq(s.users.id, userId));
-      if (!target) throw notFound();
-      if (!grant && role === 'admin') {
-        if (userId === user.id) throw conflict(l('Өөрийн администратор эрхийг хасах боломжгүй.', 'You cannot remove your own administrator role.'));
-        const admins = await count(tx, sql`select count(*)::int as n from user_roles where role = 'admin'`);
-        if (admins <= 1) throw conflict(l('Сүүлчийн администраторыг хасах боломжгүй.', 'The last administrator cannot be removed.'));
+      const { account, roles, owner, admin } = await managedAccount(tx, user, userId);
+      if ((hosted() && !admin) || (role === 'admin' && !owner) || (role === 'organizer' && !admin)) throw forbidden();
+      if (grant && (!account.verified || account.disabled)) throw conflict(l('Идэвхтэй, баталгаажсан бүртгэл шаардлагатай.', 'An active, verified account is required.'));
+      if (roles.includes(role) === grant) return { message: l('Эрх хэвээр байна.', 'Access unchanged.') };
+      if (grant) await tx.insert(s.userRoles).values({ userId, role, grantedBy: user.id, staffAuthorized: true });
+      else {
+        await tx.delete(s.userRoles).where(and(eq(s.userRoles.userId, userId), eq(s.userRoles.role, role)));
+        if (role === 'crew') await tx.delete(s.userDuties).where(eq(s.userDuties.userId, userId));
       }
-      if (grant) await tx.insert(s.userRoles).values({ userId, role, grantedBy: user.id }).onConflictDoNothing();
-      else await tx.delete(s.userRoles).where(and(eq(s.userRoles.userId, userId), eq(s.userRoles.role, role)));
-      const [profile] = await tx.select({ name: s.userProfiles.displayName }).from(s.userProfiles).where(eq(s.userProfiles.userId, userId));
-      const who = profile?.name ?? '—';
-      await audit(tx, user.id, 'role', l(`${who}: ${role} эрх ${grant ? 'олгосон' : 'хассан'}`, `${who}: role ${role} ${grant ? 'granted' : 'revoked'}`), 'user', userId);
-      return { message: l(`${who}: ${role} эрх ${grant ? 'олгогдлоо' : 'хасагдлаа'}.`, `${who}: ${role} ${grant ? 'granted' : 'revoked'}.`) };
+      const next = grant ? [...roles, role].sort() : roles.filter((r) => r !== role);
+      await securityChange(tx, user, userId, 'role', 'Roles', roles.join(', '), next.join(', '));
+      return { message: l('Эрх шинэчлэгдэж, хэрэглэгчийн сессүүд хаагдлаа.', 'Access updated and the user was signed out.') };
+    },
+  }),
+
+  setAccountStatus: def({
+    roles: ['admin'],
+    schema: z.object({ userId: ID, suspended: z.boolean() }),
+    async run({ user, tx }, { userId, suspended }) {
+      const { account } = await managedAccount(tx, user, userId);
+      if (!!account.disabled === suspended) return { message: l('Төлөв хэвээр байна.', 'Status unchanged.') };
+      await tx.update(s.users).set({ disabledAt: suspended ? new Date() : null, failedLogins: 0, lockedUntil: null }).where(eq(s.users.id, userId));
+      await securityChange(tx, user, userId, 'account', 'Account', suspended ? 'active' : 'suspended', suspended ? 'suspended' : 'active');
+      return { message: suspended ? l('Бүртгэл түр хаагдлаа.', 'Account suspended.') : l('Бүртгэл сэргээгдлээ.', 'Account restored.') };
+    },
+  }),
+
+  setReleaseGate: def({
+    roles: ['admin'],
+    schema: z.object({ gate: z.enum(['eventApplicationsApproved', 'matchingApproved', 'submissionsApproved', 'judgingApproved']), approved: z.boolean() }),
+    async run({ user, tx }, { gate, approved }) {
+      if (hosted() && !user.isOwner) throw forbidden();
+      await lockSettings(tx);
+      await tx.update(s.eventSettings).set({ [gate]: approved }).where(eq(s.eventSettings.eventId, EVENT_ID));
+      await audit(tx, user.id, 'settings', l(`Тохиргоо: ${gate} → ${approved}`, `Release gate: ${gate} → ${approved}`));
+      return { message: l('Тохиргоо хадгалагдлаа.', 'Setting saved.') };
+    },
+  }),
+
+  setPublicSignup: def({
+    roles: ['admin'],
+    schema: z.object({ approved: z.boolean() }),
+    async run({ user, tx }, { approved }) {
+      if (hosted() && !user.isOwner) throw forbidden();
+      if (approved && hosted() && (process.env.HTD_ACCOUNT_CREATION !== 'open' || emailTransport() === 'none')) {
+        throw conflict(l('Имэйл хүргэлт болон production бүртгэлийн тохиргоог шалгана уу.', 'Configure production account creation and email first.'));
+      }
+      await tx.update(s.eventSettings).set({ publicSignupApproved: approved }).where(eq(s.eventSettings.eventId, EVENT_ID));
+      await audit(tx, user.id, 'settings', l(`Нийтийн бүртгэл: ${approved ? 'нээлттэй' : 'хаалттай'}`, `Public sign-up: ${approved ? 'open' : 'closed'}`));
+      return { message: l('Нийтийн бүртгэлийн төлөв хадгалагдлаа.', 'Public sign-up status saved.') };
     },
   }),
 
@@ -778,9 +842,9 @@ export const ACTIONS = {
       if (to === 'REGISTRATION_OPEN') {
         if (!enrollmentEnabled() || (hosted() && !process.env.HTD_CONSENT_VERSION)) throw conflict(l('Бүртгэлийг нээх тохиргоо баталгаажаагүй.', 'The registration release gate is closed.'), 'closed');
         if (hosted()) {
+          if (!user.isOwner || !settings.dateConfirmed || !settings.venueConfirmed) throw conflict(l('Эзэмшигч огноо, танхимыг баталгаажуулах шаардлагатай.', 'The owner must verify the date and venue.'), 'event_approval');
           // The rules, privacy and guardian texts of the configured version must be recorded as owner-approved.
-          const approved = await count(tx, sql`select count(distinct kind)::int as n from event_policies where version = ${process.env.HTD_CONSENT_VERSION ?? ''} and status = 'approved' and kind in ('rules', 'privacy', 'guardian')`);
-          if (approved < 3) throw conflict(l('Дүрэм, нууцлал, асран хамгаалагчийн баталсан бодлого (HTD_CONSENT_VERSION) бүрдээгүй.', 'Approved rules, privacy and guardian policies for HTD_CONSENT_VERSION are missing.'), 'policies');
+          if (!(await approvedEnrollmentPolicies(tx)).length) throw conflict(l('Дүрэм, нууцлал, асран хамгаалагчийн баталсан бодлого (HTD_CONSENT_VERSION) бүрдээгүй.', 'Approved rules, privacy and guardian policies for HTD_CONSENT_VERSION are missing.'), 'policies');
         }
         // Real registration must never open on top of fictional test accounts.
         const fixtures = await count(tx, sql`select count(*)::int as n from users where is_fixture`);
@@ -820,7 +884,12 @@ export async function dispatch(user: SessionUser, type: ActionType, payload: unk
   if (!parsed.success) throw new HttpError(400, l('Оруулсан мэдээлэл буруу байна.', 'The submitted data is invalid.'), 'validation');
   const db = await getDb();
   try {
-    const result = await db.transaction((tx) => action.run({ user, tx }, parsed.data));
+    const result = await db.transaction(async (tx) => {
+      if (hosted() && ['setCriterion', 'setJudgeNote', 'lockScore', 'requestAiReview', 'verifyAiReview'].includes(type) && !(await settingsOf(tx)).judgingApproved) {
+        throw conflict(l('Шүүлт одоогоор хаалттай.', 'Judging is currently closed.'), 'judging_closed');
+      }
+      return action.run({ user, tx }, parsed.data);
+    });
     if (result.after) await result.after().catch((err) => console.error('[action] after-commit', type, err instanceof Error ? err.message : 'failed'));
     return { message: result.message, meta: result.meta };
   } catch (err) {

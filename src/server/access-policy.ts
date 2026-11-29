@@ -3,15 +3,21 @@ import { HttpError } from './http';
 
 export const hosted = () => process.env.VERCEL === '1' || process.env.HTD_HOSTED === '1';
 
-export function accountCreationEnabled() {
+export const ownerEmail = () => (process.env.HTD_OWNER_EMAIL ?? '').trim().toLowerCase();
+export const isOwnerEmail = (email: string) => !!ownerEmail() && ownerEmail() === email;
+
+export function accountCreationEnabled(approved = false) {
+  if (hosted()) return process.env.HTD_ACCOUNT_CREATION === 'open' && approved;
   return process.env.HTD_ACCOUNT_CREATION === 'open' || (!hosted() && process.env.HTD_ACCOUNT_CREATION === 'local-test');
 }
 
-export function assertAccountCreation() {
-  if (!accountCreationEnabled()) {
+export function assertAccountCreation(approved = false) {
+  if (!accountCreationEnabled(approved)) {
     throw new HttpError(403, l('Шинэ бүртгэл одоогоор хаалттай байна.', 'Account creation is closed.'), 'signup_closed');
   }
 }
+
+export const eventApplicationsEnabled = (s: { eventApplicationsApproved: boolean }) => !hosted() || s.eventApplicationsApproved;
 
 export const enrollmentEnabled = () =>
   process.env.HTD_ENROLLMENT === 'open' || (!hosted() && process.env.HTD_ENROLLMENT === 'local-test');

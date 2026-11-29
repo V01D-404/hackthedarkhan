@@ -3,8 +3,6 @@
 // Results board, category winners + Grand Prize, publication, certificates.
 import { Award, Crown, ScrollText } from 'lucide-react';
 import { Panel, StatusTag, TrackTag } from '@/components/ui/primitives';
-import { CATEGORIES } from '@/lib/demo/config';
-import type { CategoryId } from '@/lib/demo/types';
 import { useLang } from '@/lib/i18n/lang';
 import { Table } from '@/features/ops/kit';
 
@@ -16,7 +14,7 @@ export function JudgingTab({ d, run }: { d: any; run: Run }) {
   const projects: any[] = d.projects;
   const award = (kind: string, track: string) => (d.awards as any[]).find((a) => a.kind === kind && a.trackId === track)?.projectId ?? '';
   const ready = (p: any) => p.open > 0 && p.locked >= p.open;
-  const slot = (kind: 'category' | 'grand', track: '' | CategoryId, label: string, icon: React.ReactNode) => {
+  const slot = (kind: 'category' | 'grand', track: string, label: string, icon: React.ReactNode) => {
     const options = projects.filter((p) => ready(p) && (kind === 'grand' || p.track === track));
     return (
       <div className="rounded-md border-2 border-charcoal bg-white p-4">
@@ -33,10 +31,10 @@ export function JudgingTab({ d, run }: { d: any; run: Run }) {
     <div className="space-y-5">
       <Panel title={t('Үр дүнгийн самбар', 'Results board')} eyebrow={t('Нийтлэх хүртэл нууц · 100 онооны нэг рубрик', 'Private until published · one 100-point rubric')}>
         <Table head={[t('Төсөл', 'Project'), t('Чиглэл', 'Track'), t('Баг', 'Team'), t('Түгжсэн оноо', 'Locked scores'), t('Дундаж', 'Average')]} empty={t('Илгээсэн төсөл алга.', 'No submitted projects.')}
-          rows={projects.map((p) => [<span key="p" className="font-semibold">{p.title}</span>, <TrackTag key="t" id={p.track as CategoryId} />, p.team, <span key="l" className="font-mono">{p.locked}/{p.open}</span>, <span key="a" className="font-mono font-bold">{p.avg ?? '—'}</span>])} />
+          rows={projects.map((p) => [<span key="p" className="font-semibold">{p.title}</span>, <TrackTag key="t" id={p.track as Parameters<typeof TrackTag>[0]['id']} />, p.team, <span key="l" className="font-mono">{p.locked}/{p.open}</span>, <span key="a" className="font-mono font-bold">{p.avg ?? '—'}</span>])} />
       </Panel>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        {CATEGORIES.map((c) => <div key={c.id}>{slot('category', c.id, t(c.mn, c.name), <Award className="size-5 text-orange-ink" aria-hidden />)}</div>)}
+        {(d.categories as { id: string; name: string; nameEn: string }[]).map((c) => <div key={c.id}>{slot('category', c.id, t(c.name, c.nameEn), <Award className="size-5 text-orange-ink" aria-hidden />)}</div>)}
         {slot('grand', '', 'Grand Prize', <Crown className="size-5 text-orange-ink" aria-hidden />)}
       </div>
       <Panel title={t('Нийтлэх ба гэрчилгээ', 'Publication & certificates')} actions={<StatusTag tone={d.settings.resultsPublished ? 'success' : 'pending'}>{d.settings.resultsPublished ? t('Нийтлэгдсэн', 'Published') : t('Нууц', 'Private')}</StatusTag>}>

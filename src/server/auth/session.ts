@@ -3,7 +3,7 @@ import { and, eq, gt } from 'drizzle-orm';
 import { cookies } from 'next/headers';
 import { getDb, schema } from '../db/client';
 import type { Role } from '../db/schema';
-import { mfaRequired, staffAllowed } from '../access-policy';
+import { isOwnerEmail, mfaRequired, staffAllowed } from '../access-policy';
 import { env } from '../env';
 import { forbidden, unauthorized } from '../http';
 import { hashToken, newToken } from './password';
@@ -20,6 +20,7 @@ export interface SessionUser {
   /** Second factor: enrolled, passed in this session, and whether staff roles are currently held back for it. */
   mfa: { enabled: boolean; passed: boolean; staffPending: boolean };
   sessionId: string | null;
+  isOwner?: boolean;
 }
 
 const STAFF: Role[] = ['crew', 'judge', 'organizer', 'admin'];
@@ -71,18 +72,21 @@ export async function loadUser(userId: string, session: { id: string; mfaAt: Dat
     .leftJoin(schema.userProfiles, eq(schema.userProfiles.userId, schema.users.id))
     .where(eq(schema.users.id, userId));
   if (!u || u.disabled) return null;
-  const rows = await db.select({ role: schema.userRoles.role }).from(schema.userRoles).where(eq(schema.userRoles.userId, userId));
+  const rows = await db.select({ role: schema.userRoles.role, authorized: schema.userRoles.staffAuthorized }).from(schema.userRoles).where(eq(schema.userRoles.userId, userId));
   const enabled = !!u.totpEnabledAt;
   const passed = enabled && !!session?.mfaAt && session.mfaAt.getTime() >= u.totpEnabledAt!.getTime();
   // Staff roles need a verified address, the hosted allowlist and — where MFA is required — a passed second factor.
-  const staffOk = !!u.verified && staffAllowed(u.email) && (!mfaRequired() || passed);
-  const held = rows.some((r) => STAFF.includes(r.role)) && !!u.verified && staffAllowed(u.email) && !staffOk;
+  const admitted = (role: (typeof rows)[number]) => !!u.verified && (staffAllowed(u.email) || role.authorized);
+  const secondFactor = !mfaRequired() || passed;
+  const roles = rows.filter((r) => !STAFF.includes(r.role) || (admitted(r) && secondFactor)).map((r) => r.role);
+  const held = !secondFactor && rows.some((r) => STAFF.includes(r.role) && admitted(r));
   return {
     id: u.id,
     email: u.email,
     displayName: u.displayName ?? u.email.split('@')[0],
     emailVerified: !!u.verified,
-    roles: rows.map((r) => r.role).filter((role) => !STAFF.includes(role) || staffOk),
+    roles,
+    isOwner: isOwnerEmail(u.email) && roles.includes('admin'),
     isFixture: u.isFixture,
     mfa: { enabled, passed, staffPending: held },
     sessionId: session?.id ?? null,

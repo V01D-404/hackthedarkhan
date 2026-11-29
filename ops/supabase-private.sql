@@ -8,13 +8,26 @@ BEGIN
 END $$;
 
 GRANT USAGE ON SCHEMA public TO htd_runtime;
--- Every application table in public (re-run after each migration): RLS on, public API roles revoked,
+-- Only the application tables listed below (re-run after each migration): RLS on, public API roles revoked,
 -- runtime role gets DML through a backend-only policy. Drizzle's own bookkeeping lives in schema "drizzle".
 DO $$
 DECLARE table_name text;
 BEGIN
-  FOR table_name IN SELECT tablename FROM pg_tables WHERE schemaname = 'public' LOOP
-    EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC, anon, authenticated', table_name);
+  FOREACH table_name IN ARRAY ARRAY[
+    'ai_reviews', 'announcements', 'application_status_history', 'applications', 'audit_logs',
+    'auth_tokens', 'awards', 'budget_lines', 'certificates', 'check_in_records',
+    'consent_records', 'content_reports', 'data_requests', 'dismissed_suggestions', 'email_outbox',
+    'enrollment_drafts', 'equipment', 'equipment_loans', 'event_policies', 'event_settings',
+    'events', 'expenses', 'funding', 'incidents', 'invite_codes',
+    'judge_assignments', 'judge_conflicts', 'judge_scores', 'matching_proposals', 'matching_responses',
+    'matching_sessions', 'meal_distributions', 'merchandise_distributions', 'merchandise_inventory', 'notifications',
+    'oauth_accounts', 'participant_sensitive', 'participant_tickets', 'project_submissions', 'projects',
+    'qa_posts', 'rate_limits', 'schedule_items', 'school_invitations', 'sessions',
+    'sponsor_deliverables', 'sponsors', 'submission_assets', 'support_requests', 'team_invitations',
+    'team_memberships', 'teams', 'tracks', 'user_duties', 'user_profiles',
+    'user_roles', 'users', 'venue_tables'
+  ] LOOP
+    EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC, anon, authenticated, service_role', table_name);
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', table_name);
     EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO htd_runtime', table_name);
     IF NOT EXISTS (SELECT FROM pg_policies WHERE schemaname = 'public' AND tablename = table_name AND policyname = 'htd_backend') THEN

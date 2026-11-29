@@ -4,7 +4,7 @@ import type { z } from 'zod';
 import type { L } from '@/lib/i18n/core';
 import type { SessionUser } from './auth/session';
 import { EVENT_ID, schema as s, type Tx } from './db/client';
-import type { Role } from './db/schema';
+import { DUTIES, type Role } from './db/schema';
 import { HttpError } from './http';
 
 export interface ActionResult {
@@ -63,7 +63,7 @@ export async function myApplication(tx: Tx, userId: string) {
 }
 /** Duties narrow what crew may see; organizers and admins hold every duty implicitly. */
 export async function dutiesOf(tx: Tx, user: SessionUser) {
-  if (user.roles.includes('organizer') || user.roles.includes('admin')) return new Set(['checkin', 'food', 'merch', 'equipment', 'safety', 'mentor', 'stage', 'finance']);
+  if (user.roles.includes('organizer') || user.roles.includes('admin')) return new Set<string>(DUTIES);
   const rows = await tx.select({ duty: s.userDuties.duty }).from(s.userDuties).where(eq(s.userDuties.userId, user.id));
   return new Set<string>(rows.map((r) => r.duty));
 }

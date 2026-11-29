@@ -3,8 +3,8 @@
 Follow `AGENTS.md` (identity, visual rules, architecture, security, commands) and read `HANDOFF.md` for the current state.
 
 Claude-specific notes:
-- Owner decision 2026-11-29 supersedes 2026-11-28: public account creation and enrollment stay **closed**; founders test
-  through admin-created invitations. Hackathon registration is direct (no competitive acceptance) once officially opened.
+- Latest owner decision: public account creation may open after real production email and abuse controls are verified. Event enrollment remains closed until the owner records the required approvals. Keep all existing design and the separate gates.
+- Hosted founder accounts use emailed activation and explicit role grants after verification and TOTP. No shared or preverified production bootstrap password. Verify the primary owner first.
 - Email goes through `src/server/email.ts` (SMTP or Resend). Never simulate delivery: with no provider the outbox row has
   transport `none` and the UI says nothing was delivered.
 - Values imported into server components must come from plain modules, not `'use client'` files.

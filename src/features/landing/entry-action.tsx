@@ -9,8 +9,8 @@ export function useRegistrationEntry() {
   const { extra, user, hydrated, offline } = useDemo();
   const open = LIVE && !!extra?.applicationsOpen;
   const full = open && !!extra && (
-    extra.trackSeats.reduce((sum, track) => sum + track.used, 0) >= extra.capacity ||
-    (extra.trackSeats.length > 0 && extra.trackSeats.every((track) => track.used >= track.capacity))
+    extra.trackSeats.filter((track) => !track.archived).reduce((sum, track) => sum + track.used, 0) >= extra.capacity ||
+    (extra.trackSeats.length > 0 && extra.trackSeats.every((track) => track.archived || track.used >= track.capacity))
   );
   const status = !LIVE ? 'Туршилтын хувилбар' : !hydrated || offline ? 'Бүртгэл одоогоор боломжгүй'
     : full ? 'Суудал дүүрсэн' : open ? 'Бүртгэл нээлттэй' : 'Бүртгэл хаалттай';

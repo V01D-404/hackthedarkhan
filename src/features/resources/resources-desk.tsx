@@ -9,6 +9,7 @@ import { useToast } from '@/components/ui/toast';
 import { CONDITIONS } from '@/lib/demo/config';
 import { byId, equipmentStock, opsCounts } from '@/lib/demo/selectors';
 import { useDemo } from '@/lib/demo/store';
+import { LIVE } from '@/lib/app-mode';
 import { A } from '@/lib/demo/actions';
 
 import type { Condition } from '@/lib/demo/types';
@@ -35,12 +36,15 @@ export function ResourcesDesk() {
 }
 
 function Desk() {
-  const { state } = useDemo();
+  const { state, extra } = useDemo();
   const { act } = useToast();
   const { t } = useLang();
   const stock = equipmentStock(state);
   const [item, setItem] = useState(stock[0]?.id ?? '');
   const [team, setTeam] = useState(state.teams[0]?.id ?? '');
+  const [requestId, setRequestId] = useState('');
+  const pendingEquipment = extra?.supportDesk?.filter((request) => request.kind === 'equipment' && request.teamId === team && !request.resolved) ?? [];
+  const selectedRequest = pendingEquipment.some((request) => request.id === requestId) ? requestId : '';
   const [conditions, setConditions] = useState<Record<string, Condition>>({});
   const active = state.loans.filter((x) => !x.returnedAt);
   const returned = state.loans.filter((x) => x.returnedAt).slice(0, 4);
@@ -171,8 +175,14 @@ function Desk() {
                 ))}
               </select>
             </div>
+            {LIVE && pendingEquipment.length > 0 && <label className="field-label">Багийн хүсэлт
+              <select className="input mt-1" value={selectedRequest} onChange={(e) => setRequestId(e.target.value)}>
+                <option value="">Хүсэлтгүй олгох</option>
+                {pendingEquipment.map((request) => <option key={request.id} value={request.id}>{request.message.slice(0, 85)}</option>)}
+              </select>
+            </label>}
             {selected?.supervised && <p className="rounded-sm bg-warning-soft p-2 text-xs font-semibold text-warning">{t('Зөвхөн насанд хүрсэн хариуцагчийн хяналттай ашиглана.', 'Use only under supervision of a responsible adult.')}</p>}
-            <Button variant="primary" className="w-full" onClick={() => act(A.lendEquipment(item, team))} aria-disabled={selected?.available === 0 ? 'true' : undefined}>
+            <Button variant="primary" className="w-full" onClick={() => act(selectedRequest ? A.live('lendEquipment', { itemId: item, teamId: team, requestId: selectedRequest }) : A.lendEquipment(item, team))} aria-disabled={selected?.available === 0 ? 'true' : undefined}>
               {t('Олгох', 'Lend')}
             </Button>
             {selected?.available === 0 && <p className="text-xs font-semibold text-danger">{t('Нөөц дууссан — олгох боломжгүй.', 'Out of stock — cannot lend.')}</p>}

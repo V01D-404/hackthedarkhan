@@ -15,6 +15,7 @@ import type { DemoState, Outcome } from './types';
 type Transition = (s: DemoState) => Outcome;
 
 export interface LiveUser {
+  isOwner?: boolean;
   id: string;
   email: string;
   displayName: string;

@@ -158,6 +158,8 @@ function Form({ existing }: { existing?: Applicant }) {
     travelHelp: false, interests: [], teamCode: '', eventDayMatching: false, foodPreference: 'standard', tshirtSize: '', mediaConsent: false, expoPermission: false, crossBorderConsent: false,
     privacyConsent: false, allergies: '', dietary: '', accessibility: '', comfort: '', emergencyName: '', emergencyPhone: '', emergencyRelation: '', minorArrangement: '', guardianRelation: '', guardianEmail: '',
   });
+  const tracks = (extra?.trackSeats ?? []).filter((track) => !track.archived || track.id === existing?.category);
+  const chosenTrack = tracks.find((track) => track.id === d.category);
   const steps = [t('Та', 'You'), t('Сургууль, байршил', 'Study & location'), t('Ур чадвар', 'Skills'), t('Чиглэл, баг', 'Track & team'), t('Хоол, тав тух', 'Food & comfort'), t('Аюулгүй байдал, зөвшөөрөл', 'Safety & consent'), t('Нягтлах', 'Review')];
   const last = steps.length - 1;
   const [step, setStep] = useState(0);
@@ -423,10 +425,7 @@ function Form({ existing }: { existing?: Applicant }) {
             <fieldset>
               <legend className="sr-only">{t('Чиглэл', 'Track')}</legend>
               <div className="grid gap-2 md:grid-cols-3">
-                {CATEGORIES.map((c) => {
-                  const seat = extra?.trackSeats.find((track) => track.id === c.id);
-                  return radio('category', c.id, <span className="flex items-center gap-2"><span aria-hidden className={cx('size-2.5 rounded-[1px]', trackSwatch[c.id])} />{t(c.mn, c.name)}</span>, <span className="mt-1 block font-mono text-xs">{t(`Суудал ${seat?.used ?? 0}/${seat?.capacity ?? 0}`, `Seats ${seat?.used ?? 0}/${seat?.capacity ?? 0}`)}</span>);
-                })}
+                {tracks.map((c) => radio('category', c.id, <span className="flex items-center gap-2"><span aria-hidden className={cx('size-2.5 rounded-[1px]', trackSwatch[c.id as keyof typeof trackSwatch] ?? 'bg-charcoal')} />{t(CATEGORIES.find((item) => item.id === c.id && item.name === c.name)?.mn ?? c.name, c.nameEn)}</span>, <span className="mt-1 block font-mono text-xs">{t(`Суудал ${c.used}/${c.capacity}`, `Seats ${c.used}/${c.capacity}`)}</span>))}
               </div>
               {err('category')}
             </fieldset>
@@ -495,10 +494,19 @@ function Form({ existing }: { existing?: Applicant }) {
                 <p className="text-xs text-muted">{t('Асран хамгаалагчид тусдаа холбоос очиж, тэд өөрсдөө шийднэ. Дараа нь зохион байгуулагч утсаар эсвэл бичгээр баталгаажуулна. Энэ нь хууль ёсны цахим гарын үсэг биш.', 'Your guardian receives their own link and decides themselves; an organizer then confirms by phone or in writing. This is not a certified electronic signature.')}</p>
               </div>
             )}
-            <p className="rounded-sm border border-dashed border-warning bg-warning-soft p-3 text-sm font-medium text-warning">
+            {extra?.enrollmentPolicies?.length ? (
+              <div className="space-y-2">
+                {extra.enrollmentPolicies.filter((policy) => policy.kind !== 'guardian' || minor).map((policy) => (
+                  <details key={policy.kind} className="rounded border border-line bg-paper p-3">
+                    <summary className="cursor-pointer font-semibold">{t(policy.titleMn, policy.titleEn)} · {policy.version}</summary>
+                    <p className="mt-2 whitespace-pre-wrap break-words text-sm">{t(policy.bodyMn, policy.bodyEn)}</p>
+                  </details>
+                ))}
+              </div>
+            ) : <p className="rounded-sm border border-dashed border-warning bg-warning-soft p-3 text-sm font-medium text-warning">
               {t('Дүрэм, нууцлал, зөвшөөрлийн бичиг баримт төслийн шатанд (DRAFT) — хууль зүйн хяналт, батлалт хийгдээгүй.', 'Rules, privacy and consent documents are DRAFTS — not yet legally reviewed or approved.')}
-            </p>
-            {check('consentExample', t('Оролцогчийн дүрэм, аюулгүй ажиллагааны төслийг уншиж зөвшөөрсөн', 'I accept the draft participant rules and safety guidance'))}
+            </p>}
+            {check('consentExample', extra?.enrollmentPolicies?.length ? t('Оролцогчийн дүрэм, аюулгүй ажиллагааны зааврыг уншиж зөвшөөрсөн', 'I accept the participant rules and safety guidance') : t('Оролцогчийн дүрэм, аюулгүй ажиллагааны төслийг уншиж зөвшөөрсөн', 'I accept the draft participant rules and safety guidance'))}
             {err('consentExample')}
             {check('privacyConsent', t('Нууцлалын мэдэгдлийг уншсан', 'I have read the privacy notice'))}
             {err('privacyConsent')}
@@ -522,7 +530,7 @@ function Form({ existing }: { existing?: Applicant }) {
               <Row k={t('Сургууль', 'Study')} v={`${t(EDUCATION.find((x) => x.id === d.education)?.label ?? '')} · ${d.organization}${d.grade ? ` · ${d.grade}` : ''}`} />
               <Row k={t('Байршил', 'Location')} v={`${d.province}${d.city ? `, ${d.city}` : ''} · ${d.travel === 'local' ? t('Дарханд', 'Local') : t('Ирнэ', 'Travelling')}`} />
               <Row k={t('Ур чадвар', 'Skills')} v={d.skills.map((s) => t(SKILLS.find((x) => x.id === s)?.label ?? s)).join(', ')} />
-              <Row k={t('Чиглэл', 'Track')} v={t(CATEGORIES.find((x) => x.id === d.category)?.mn ?? '', CATEGORIES.find((x) => x.id === d.category)?.name ?? '')} />
+              <Row k={t('Чиглэл', 'Track')} v={chosenTrack ? t(chosenTrack.name, chosenTrack.nameEn) : '—'} />
               <Row k={t('Хоол, хэмжээ', 'Food, size')} v={`${t(FOOD.find((x) => x.id === d.foodPreference)?.label ?? '')} · ${d.tshirtSize}`} />
               <Row k={t('Баг', 'Team')} v={`${d.teamPreference === 'have-team' ? t('Багтай', 'Has team') : d.teamPreference === 'solo' ? t('Ганцаараа', 'Solo') : t('Хайж байна', 'Looking')}${d.eventDayMatching ? ` · ${t('өдрийн тохируулга', 'day matching')}` : ''}`} />
               {minor && <Row k={t('Асран хамгаалагч', 'Guardian')} v={`${d.guardianName} (${d.guardianRelation}) · ${d.guardianEmail}`} />}

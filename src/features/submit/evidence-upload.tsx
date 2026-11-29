@@ -6,10 +6,11 @@ import { FileText, Upload } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useToast } from '@/components/ui/toast';
 import { useDemo } from '@/lib/demo/store';
+import type { Project } from '@/lib/demo/types';
 import { l } from '@/lib/i18n/core';
 import { useLang } from '@/lib/i18n/lang';
 
-export function EvidenceUpload({ files, disabled }: { files: { id: string; name: string }[]; disabled?: boolean }) {
+export function EvidenceUpload({ files, disabled }: { files: NonNullable<Project['privateFiles']>; disabled?: boolean }) {
   const { refresh } = useDemo();
   const { notify } = useToast();
   const { t } = useLang();
@@ -46,7 +47,7 @@ export function EvidenceUpload({ files, disabled }: { files: { id: string; name:
         <ul className="mt-3 flex flex-wrap gap-2">
           {files.map((f) => (
             <li key={f.id} className="anim-rise inline-flex items-center gap-1.5 rounded-sm border border-line bg-white px-2 py-1 text-sm">
-              <FileText className="size-3.5 text-muted" aria-hidden /> <a className="link-underline" href={`/api/uploads/${f.id}`}>{f.name}</a>
+              <FileText className="size-3.5 text-muted" aria-hidden />  {f.safetyStatus === 'cleared' ? <a className="link-underline" href={`/api/uploads/${f.id}`}>{f.name}</a> : <span>{f.name} · {f.safetyStatus === 'rejected' ? t('Татгалзсан', 'Blocked') : t('Шалгаж байна', 'In quarantine')}</span>}
             </li>
           ))}
         </ul>

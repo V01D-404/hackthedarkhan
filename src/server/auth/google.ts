@@ -97,7 +97,8 @@ export async function googleFinish(params: URLSearchParams, userAgent: string | 
   const [linked] = await db.select({ userId: s.oauthAccounts.userId }).from(s.oauthAccounts).where(and(eq(s.oauthAccounts.provider, 'google'), eq(s.oauthAccounts.subject, c.sub)));
   let userId = linked?.userId;
   if (!userId) {
-    assertAccountCreation();
+    const [settings] = await db.select({ signup: schema.eventSettings.publicSignupApproved }).from(schema.eventSettings).limit(1);
+    assertAccountCreation(settings?.signup);
     const [existing] = await db.select({ id: s.users.id, verified: s.users.emailVerifiedAt }).from(s.users).where(eq(s.users.email, email));
     if (existing) {
       const roles = await db.select({ role: s.userRoles.role }).from(s.userRoles).where(eq(s.userRoles.userId, existing.id));

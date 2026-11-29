@@ -7,24 +7,39 @@ import { useState } from 'react';
 import { Panel, StatusTag } from '@/components/ui/primitives';
 import { useDemo } from '@/lib/demo/store';
 import { useLang } from '@/lib/i18n/lang';
+import { Categories } from './categories';
 import { Field, formValues, Table } from '@/features/ops/kit';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Run = (type: string, payload?: Record<string, unknown>) => Promise<any>;
-const DUTIES = ['checkin', 'food', 'merch', 'equipment', 'safety', 'mentor', 'stage', 'finance'] as const;
+const DUTIES = ['checkin', 'food', 'merch', 'equipment', 'safety', 'mentor', 'stage', 'finance', 'operations', 'marketing'] as const;
 const local = (iso: string | null) => (iso ? new Date(new Date(iso).getTime() + 8 * 3600_000).toISOString().slice(0, 16) : '');
 const fromLocal = (v: string) => (v ? new Date(`${v}:00+08:00`).toISOString() : null);
 
 export function SettingsTab({ d, run, isAdmin }: { d: any; run: Run; isAdmin: boolean }) {
   const { t } = useLang();
-  const { extra } = useDemo();
+  const { extra, user } = useDemo();
   const st = d.settings;
   const [code, setCode] = useState<string | null>(null);
   const staff = (extra?.users ?? []).filter((u) => u.roles.some((r) => r === 'crew' || r === 'organizer'));
-  const dutyLabel: Record<string, string> = { checkin: t('Check-in', 'Check-in'), food: t('Хоол', 'Food'), merch: 'Merch', equipment: t('Тоног', 'Equipment'), safety: t('Аюулгүй байдал', 'Safety'), mentor: t('Ментор', 'Mentor'), stage: t('Тайз', 'Stage'), finance: t('Санхүү', 'Finance') };
+  const dutyLabel: Record<string, string> = { checkin: t('Check-in', 'Check-in'), food: t('Хоол', 'Food'), merch: 'Merch', equipment: t('Тоног', 'Equipment'), safety: t('Аюулгүй байдал', 'Safety'), mentor: t('Ментор', 'Mentor'), stage: t('Тайз', 'Stage'), finance: t('Санхүү', 'Finance'), operations: 'Үйл ажиллагаа', marketing: 'Маркетинг' };
 
   return (
     <div className="space-y-5">
+      {isAdmin && <Categories categories={d.categories} run={run} />}
+      {user?.isOwner && <Panel title="Нийтийн хэрэглэгчийн бүртгэл">
+        <p className="mb-3 text-sm text-muted">Имэйл баталгаажуулалт, сэргээх холбоос болон хүсэлтийн хязгаарыг бодит орчинд шалгасны дараа нээнэ.</p>
+        <button type="button" className="btn btn-outline" onClick={() => void run('setPublicSignup', { approved: !st.publicSignupApproved })}>{st.publicSignupApproved ? 'Хаах' : 'Нээх'}</button>
+      </Panel>}
+      {user?.isOwner && <Panel title="Эвентийн зөвшөөрөл">
+        <div className="grid gap-3 sm:grid-cols-2">
+          {Object.entries({ eventApplicationsApproved: 'Эвентийн анкет', matchingApproved: 'Баг бүрдүүлэлт', submissionsApproved: 'Төсөл илгээх', judgingApproved: 'Шүүлт' }).map(([gate, label]) => (
+            <button key={gate} type="button" className="btn btn-outline" aria-pressed={!!st[gate]} onClick={() => void run('setReleaseGate', { gate, approved: !st[gate] })}>
+              {label} · {st[gate] ? 'Зөвшөөрсөн' : 'Хаалттай'}
+            </button>
+          ))}
+        </div>
+      </Panel>}
       <Panel title={t('Эвентийн мэдээлэл', 'Event facts')} eyebrow={t('Баталгаажсан гэж тэмдэглэх хүртэл нийтэд «санал» гэж харагдана', 'Shown publicly as proposed until marked confirmed')}>
         <form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" onSubmit={(e) => { e.preventDefault(); const v = formValues(e.currentTarget); void run('updateEventFacts', { ...v, eventEndsAt: fromLocal(String(v.eventEndsAt)), countdownTo: fromLocal(String(v.countdownTo)) }); }}>
           <Field label={t('Байршил', 'Venue')} className="lg:col-span-2"><input name="venueName" className="input" defaultValue={st.venueName} maxLength={160} placeholder={t('Жишээ: 31-р сургуулийн урлагийн танхим (санал)', 'e.g. School No.31 arts hall (proposed)')} /></Field>
@@ -69,7 +84,7 @@ export function SettingsTab({ d, run, isAdmin }: { d: any; run: Run; isAdmin: bo
         <Table head={[t('Ажилтан', 'Staff'), ...DUTIES.map((x) => dutyLabel[x])]} empty={t('Crew эрхтэй хэрэглэгч алга.', 'No crew users yet.')}
           rows={staff.map((u) => [<span key="n" className="font-semibold">{u.displayName}</span>, ...DUTIES.map((x) => {
             const on = (d.duties as any[]).some((r) => r.userId === u.id && r.duty === x) || u.roles.includes('organizer');
-            return <input key={x} type="checkbox" aria-label={`${u.displayName} ${dutyLabel[x]}`} checked={on} disabled={u.roles.includes('organizer')} onChange={(e) => void run('setDuty', { userId: u.id, duty: x, grant: e.target.checked })} />;
+            return <input key={x} type="checkbox" aria-label={`${u.displayName} ${dutyLabel[x]}`} checked={on} disabled={!isAdmin || u.roles.includes('organizer')} onChange={(e) => void run('setDuty', { userId: u.id, duty: x, grant: e.target.checked })} />;
           })])} />
       </Panel>
 

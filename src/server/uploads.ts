@@ -78,6 +78,7 @@ export async function readUpload(user: SessionUser, assetId: string) {
     allowed = !!a && !(await db.select({ id: s.judgeConflicts.id }).from(s.judgeConflicts).where(eq(s.judgeConflicts.assignmentId, a.id))).length;
   }
   if (!allowed) throw notFound(); // do not reveal that the file exists
+  if (asset.safetyStatus !== 'cleared') throw new HttpError(423, l('Файл аюулгүй байдлын шалгалтад байна эсвэл татахыг хориглосон.', 'This file is quarantined or blocked.'), 'evidence_quarantined');
   const data = await getEvidence(asset.storageKey);
   return { data, contentType: asset.contentType, fileName: asset.fileName };
 }
@@ -87,7 +88,7 @@ export async function listUploads(user: SessionUser) {
   if (!teamId) return [];
   const db = await getDb();
   const rows = await db
-    .select({ id: s.submissionAssets.id, fileName: s.submissionAssets.fileName, sizeBytes: s.submissionAssets.sizeBytes })
+    .select({ id: s.submissionAssets.id, fileName: s.submissionAssets.fileName, sizeBytes: s.submissionAssets.sizeBytes, safetyStatus: s.submissionAssets.safetyStatus })
     .from(s.submissionAssets)
     .innerJoin(s.projects, eq(s.projects.id, s.submissionAssets.projectId))
     .where(eq(s.projects.teamId, teamId));

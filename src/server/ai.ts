@@ -9,11 +9,11 @@ import { getDb } from './db/client';
 
 export type AiBucket = 'guide' | 'matching' | 'review';
 
-/** Configurable model ids. Defaults: an inexpensive Haiku for support and matching, Opus for code review. */
+/** Configurable model ids. Defaults: an inexpensive Haiku for support and matching, Sonnet for code review. */
 export const MODEL: Record<AiBucket, string> = {
   get guide() { return process.env.ANTHROPIC_MODEL || 'claude-haiku-5-5'; },
   get matching() { return process.env.ANTHROPIC_MATCHING_MODEL || 'claude-haiku-5-5'; },
-  get review() { return process.env.ANTHROPIC_REVIEW_MODEL || 'claude-opus-5-5'; },
+  get review() { return process.env.ANTHROPIC_REVIEW_MODEL || 'claude-sonnet-5-5'; },
 };
 
 export const aiConfigured = () => process.env.AI_ENABLED === '1' && !!process.env.ANTHROPIC_API_KEY;
@@ -47,6 +47,20 @@ export async function reserveAi(bucket: AiBucket, limits: { global: number; call
       return true;
     })
     .catch(() => false);
+}
+
+const tokenLimits: Record<AiBucket, number> = { guide: 150_000, matching: 150_000, review: 1_000_000 };
+
+async function reserveTokens(bucket: AiBucket, estimated: number) {
+  const limit = tokenLimits[bucket];
+  if (estimated > limit) return false;
+  const db = await getDb();
+  const result = await db.execute(sql`
+    insert into rate_limits (key, count, reset_at) values (${`ai:${bucket}:reserved:${day()}`}, ${estimated}, now() + interval '2 days')
+    on conflict (key) do update set count = rate_limits.count + ${estimated}
+      where rate_limits.count + ${estimated} <= ${limit}
+    returning count`);
+  return !!(result as unknown as { rows: unknown[] }).rows.length;
 }
 
 export async function recordTokens(bucket: AiBucket, tokens: number) {
@@ -83,20 +97,20 @@ export interface AiCall<T> {
 
 /**
  * One structured request. Returns null on any failure, refusal or malformed output — callers fall back.
- * Server-side refusal fallback is enabled for non-Haiku models (Haiku has no server-side fallback).
+ * Calls use the configured model without automatic fallbacks.
  */
 export async function structuredCall<T>(call: AiCall<T>): Promise<{ data: T; tokens: number; model: string } | null> {
   if (!aiConfigured()) return null;
   const model = MODEL[call.bucket];
-  const haiku = model.includes('haiku');
   try {
+    const format = betaZodOutputFormat(call.schema as never);
+    if (!await reserveTokens(call.bucket, Buffer.byteLength(call.system + call.user + JSON.stringify(format)) + call.maxTokens + 512)) return null;
     const response = await anthropic().beta.messages.parse({
       model,
       max_tokens: call.maxTokens,
       system: call.system,
       messages: [{ role: 'user', content: call.user }],
-      output_config: { effort: call.effort, format: betaZodOutputFormat(call.schema as never) },
-      ...(haiku ? {} : { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const }),
+      output_config: { effort: call.effort, format },
     });
     const tokens = (response.usage.input_tokens ?? 0) + (response.usage.output_tokens ?? 0);
     await recordTokens(call.bucket, tokens);
@@ -112,6 +126,7 @@ export async function structuredCall<T>(call: AiCall<T>): Promise<{ data: T; tok
 export async function textCall(bucket: AiBucket, system: string, user: string, maxTokens: number): Promise<string | null> {
   if (!aiConfigured()) return null;
   try {
+    if (!await reserveTokens(bucket, Buffer.byteLength(system + user) + maxTokens + 128)) return null;
     const response = await anthropic().messages.create({
       model: MODEL[bucket],
       max_tokens: maxTokens,

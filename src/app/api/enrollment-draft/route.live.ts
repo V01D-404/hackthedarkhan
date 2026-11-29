@@ -2,7 +2,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { SKILLS } from '@/lib/demo/config';
 import { l } from '@/lib/i18n/core';
-import { enrollmentEnabled, hosted } from '@/server/access-policy';
+import { enrollmentEnabled, eventApplicationsEnabled, hosted } from '@/server/access-policy';
 import { requireUser } from '@/server/auth/session';
 import { EVENT_ID, getDb, schema as s } from '@/server/db/client';
 import { forbidden, handle, json, readJson } from '@/server/http';
@@ -12,7 +12,7 @@ const shape = z.object({
   ageBand: z.enum(['', 'Junior', 'Youth', 'Open']),
   affiliation: z.enum(['', 'school', 'university', 'independent', 'province']),
   experience: z.enum(['', 'first', 'some', 'experienced']),
-  category: z.enum(['', 'digital', 'engineering', 'open']),
+  category: z.string().regex(/^(?:[a-z][a-z0-9-]{0,39})?$/),
   teamPreference: z.enum(['', 'find-team', 'have-team', 'solo']),
   skills: z.array(z.enum(SKILLS.map(({ id }) => id))).max(4),
   openToTeam: z.boolean(),
@@ -46,9 +46,9 @@ export const PUT = handle(async (request: Request) => {
   const db = await getDb();
   await db.transaction(async (tx) => {
     await tx.execute(sql`select event_id from event_settings where event_id = ${EVENT_ID} for update`);
-    const [settings] = await tx.select({ stage: s.eventSettings.lifecycle }).from(s.eventSettings).where(eq(s.eventSettings.eventId, EVENT_ID));
+    const [settings] = await tx.select({ stage: s.eventSettings.lifecycle, eventApplicationsApproved: s.eventSettings.eventApplicationsApproved }).from(s.eventSettings).where(eq(s.eventSettings.eventId, EVENT_ID));
     const internal = !hosted() && process.env.HTD_ENROLLMENT === 'local-test' && settings?.stage === 'INTERNAL_TESTING';
-    if (settings?.stage !== 'REGISTRATION_OPEN' && !internal) throw forbidden();
+    if (!settings || !eventApplicationsEnabled(settings) || (settings.stage !== 'REGISTRATION_OPEN' && !internal)) throw forbidden();
     const [application] = await tx.select({ status: s.applications.status }).from(s.applications).where(and(eq(s.applications.eventId, EVENT_ID), eq(s.applications.userId, user.id)));
     if (application?.status === 'accepted') throw forbidden();
     await tx.insert(s.enrollmentDrafts).values({ userId: user.id, answers })

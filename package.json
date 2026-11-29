@@ -20,8 +20,11 @@
     "start:demo": "node scripts/start-demo.mjs",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx scripts/db.ts migrate",
+    "db:permissions": "tsx scripts/db.ts permissions",
     "db:seed": "tsx scripts/db.ts seed",
     "db:admin": "tsx scripts/db.ts admin",
+    "db:founder-invite": "tsx scripts/db.ts founder-invite",
+    "db:founder-grant": "tsx scripts/db.ts founder-grant",
     "test:api": "playwright test --project=api"
   },
   "engines": {

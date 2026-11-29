@@ -16,6 +16,8 @@ import { EVENT_ID, schema as s, type Tx } from './db/client';
 import { DUTIES } from './db/schema';
 import { sendEmail } from './email';
 import { noticeMail } from './email-templates';
+import { hosted } from './access-policy';
+import { managedAccount, securityChange } from './user-management';
 import { env } from './env';
 import { bad, forbidden, HttpError, notFound } from './http';
 
@@ -34,18 +36,20 @@ async function requireDuty(ctx: Ctx, duty: (typeof DUTIES)[number]) {
 
 // ───────────── generic organizer records (sponsors, budget, schools, schedule…) ─────────────
 type IdTable = PgTable & { id: PgColumn };
-function crud<S extends z.ZodRawShape>(o: { table: IdTable; shape: S; label: L; roles?: ('organizer' | 'crew')[]; scoped?: boolean; duty?: (typeof DUTIES)[number] }) {
+function crud<S extends z.ZodRawShape>(o: { table: IdTable; shape: S; label: L; roles?: ('organizer' | 'crew')[]; scoped?: boolean; duty?: (typeof DUTIES)[number]; invalidatesSchedule?: boolean }) {
   const roles = o.roles ?? ['organizer'];
   const save = def({
     roles,
     schema: z.object({ id: ID.optional(), ...o.shape }),
     async run(ctx: Ctx, input: { id?: string } & Record<string, unknown>) {
       if (o.duty) await requireDuty(ctx, o.duty);
+      if (o.invalidatesSchedule) await lockSettings(ctx.tx);
       const { id, ...values } = input;
       if (id) {
         const rows = await ctx.tx.update(o.table).set(values as never).where(eq(o.table.id, id)).returning({ id: o.table.id });
         if (!rows.length) throw notFound();
       } else await ctx.tx.insert(o.table).values({ ...(o.scoped === false ? {} : { eventId: EVENT_ID }), ...values } as never);
+      if (o.invalidatesSchedule) await ctx.tx.update(s.eventSettings).set({ schedulePublished: false }).where(eq(s.eventSettings.eventId, EVENT_ID));
       await audit(ctx.tx, ctx.user.id, 'settings', l(`${o.label.mn} хадгалагдсан`, `${o.label.en} saved`), o.label.en, id);
       return { message: l(`${o.label.mn} хадгалагдлаа.`, `${o.label.en} saved.`) };
     },
@@ -55,8 +59,10 @@ function crud<S extends z.ZodRawShape>(o: { table: IdTable; shape: S; label: L; 
     schema: z.object({ id: ID }),
     async run(ctx: Ctx, { id }: { id: string }) {
       if (o.duty) await requireDuty(ctx, o.duty);
+      if (o.invalidatesSchedule) await lockSettings(ctx.tx);
       const rows = await ctx.tx.delete(o.table).where(eq(o.table.id, id)).returning({ id: o.table.id });
       if (!rows.length) throw notFound();
+      if (o.invalidatesSchedule) await ctx.tx.update(s.eventSettings).set({ schedulePublished: false }).where(eq(s.eventSettings.eventId, EVENT_ID));
       await audit(ctx.tx, ctx.user.id, 'settings', l(`${o.label.mn} устгагдсан`, `${o.label.en} deleted`), o.label.en, id);
       return { message: l(`${o.label.mn} устгагдлаа.`, `${o.label.en} deleted.`) };
     },
@@ -75,7 +81,7 @@ const schoolCrud = crud({ table: s.schoolInvitations, label: l('Сургуули
 const budgetCrud = crud({ table: s.budgetLines, label: l('Төсвийн мөр', 'Budget line'), shape: { department: text(40).min(2), item: text(160).min(2), plannedMnt: money, approved: z.boolean(), note: text(500) } });
 const expenseCrud = crud({ table: s.expenses, label: l('Зардал', 'Expense'), shape: { budgetLineId: ID.nullable(), department: text(40).min(2), description: text(200).min(2), amountMnt: money, spentOn: text(20), receiptRef: text(80) } });
 const fundingCrud = crud({ table: s.funding, label: l('Санхүүжилт', 'Funding'), shape: { source: text(160).min(2), kind: z.enum(['sponsor', 'institution', 'grant', 'other']), status: z.enum(['pledged', 'received']), amountMnt: money, note: text(500) } });
-const scheduleCrud = crud({ table: s.scheduleItems, label: l('Хуваарийн мөр', 'Schedule item'), shape: { startsAt: z.string().regex(/^\d{2}:\d{2}$/), titleMn: text(120).min(2), titleEn: text(120).min(2), position: z.number().int().min(0).max(999) } });
+const scheduleCrud = crud({ table: s.scheduleItems, invalidatesSchedule: true, label: l('Хуваарийн мөр', 'Schedule item'), shape: { startsAt: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/), titleMn: text(120).min(2), titleEn: text(120).min(2), position: z.number().int().min(0).max(999) } });
 const tableCrud = crud({ table: s.venueTables, label: l('Ширээ', 'Table'), shape: { label: text(20).min(1), zone: text(40), seats: z.number().int().min(1).max(12) } });
 
 // ───────────── event-day team formation ─────────────
@@ -170,7 +176,7 @@ export const OPS_ACTIONS = {
     schema: z.object({ useAi: z.boolean().default(false) }),
     async run({ user, tx }, { useAi }) {
       const settings = await lockSettings(tx);
-      if (!['EVENT_LIVE', 'INTERNAL_TESTING'].includes(settings.lifecycle)) throw conflict(l('Баг бүрдүүлэлт зөвхөн эвентийн өдөр (эсвэл дотоод туршилтад) ажиллана.', 'Team formation runs on the event day (or in internal testing).'), 'lifecycle');
+      if (hosted() ? settings.lifecycle !== 'EVENT_LIVE' || !settings.matchingApproved : !['EVENT_LIVE', 'INTERNAL_TESTING'].includes(settings.lifecycle)) throw conflict(l('Баг бүрдүүлэлт зөвхөн эвентийн өдөр (эсвэл дотоод туршилтад) ажиллана.', 'Team formation runs on the event day (or in internal testing).'), 'lifecycle');
       const open = await count(tx, sql`select count(*)::int as n from matching_sessions where event_id = ${EVENT_ID} and status = 'proposed'`);
       if (open) throw conflict(l('Идэвхтэй баг бүрдүүлэлт байна. Эхлээд дуусгана уу.', 'A team-formation round is active. Finish it first.'));
       const pool = await matchingPool(tx);
@@ -354,9 +360,10 @@ export const OPS_ACTIONS = {
 
   setAward: def({
     roles: ['organizer'],
-    schema: z.object({ kind: z.enum(['category', 'grand']), trackId: z.enum(['digital', 'engineering', 'open', '']), projectId: ID.nullable(), note: text(300).default('') }),
+    schema: z.object({ kind: z.enum(['category', 'grand']), trackId: z.string().regex(/^(?:[a-z][a-z0-9-]{0,39})?$/), projectId: ID.nullable(), note: text(300).default('') }),
     async run({ user, tx }, { kind, trackId, projectId, note }) {
       const slot = kind === 'grand' ? '' : trackId;
+      if (kind === 'category' && !(await tx.select({ id: s.tracks.id }).from(s.tracks).where(and(eq(s.tracks.eventId, EVENT_ID), eq(s.tracks.id, slot)))).length) throw notFound();
       if (kind === 'category' && !slot) throw bad(l('Чиглэл сонгоно уу.', 'Choose a category.'));
       await tx.delete(s.awards).where(and(eq(s.awards.eventId, EVENT_ID), eq(s.awards.kind, kind), eq(s.awards.trackId, slot)));
       if (projectId) {
@@ -470,13 +477,63 @@ export const OPS_ACTIONS = {
     },
   }),
 
+  saveCategory: def({
+    roles: ['admin'],
+    schema: z.object({ id: z.string().regex(/^[a-z][a-z0-9-]{0,39}$/), name: text(70).min(2), nameEn: text(70).min(2), proposedSeats: z.number().int().min(0).max(10000), archived: z.boolean(), create: z.boolean() }),
+    async run({ user, tx }, { id, create, ...values }) {
+      await lockSettings(tx);
+      const [previous] = await tx.select().from(s.tracks).where(eq(s.tracks.id, id));
+      if (create && previous) throw conflict(l('Чиглэлийн код давхцаж байна.', 'The category code already exists.'));
+      if (!create && (!previous || previous.eventId !== EVENT_ID)) throw notFound();
+      const enrolled = await count(tx, sql`select count(*)::int as n from applications where event_id = ${EVENT_ID} and track_id = ${id} and status = 'accepted'`);
+      if (values.proposedSeats < enrolled) throw conflict(l('Суудлын тоо бүртгэгдсэн оролцогчдоос бага байна.', 'Capacity cannot be below actual enrollment.'));
+      if (create) await tx.insert(s.tracks).values({ id, eventId: EVENT_ID, ...values, position: 100 });
+      else await tx.update(s.tracks).set(values).where(eq(s.tracks.id, id));
+      await audit(tx, user.id, 'settings', l(`Чиглэл: ${id} · ${values.archived ? 'архивласан' : 'идэвхтэй'}`, `Category: ${id} · ${values.archived ? 'archived' : 'active'}`), 'category', id);
+      return { message: l('Чиглэл хадгалагдлаа.', 'Category saved.') };
+    },
+  }),
+
+  setSchedulePublished: def({
+    roles: ['admin'],
+    schema: z.object({ published: z.boolean() }),
+    async run({ user, tx }, { published }) {
+      await lockSettings(tx);
+      if (published && !(await tx.select({ id: s.scheduleItems.id }).from(s.scheduleItems).where(eq(s.scheduleItems.eventId, EVENT_ID)).limit(1)).length) {
+        throw conflict(l('Хуваарийн мөр нэмнэ үү.', 'Add schedule entries first.'));
+      }
+      await tx.update(s.eventSettings).set({ schedulePublished: published }).where(eq(s.eventSettings.eventId, EVENT_ID));
+      await audit(tx, user.id, 'publish', l(published ? 'Хуваарь нийтэлсэн' : 'Хуваарь нуусан', published ? 'Schedule published' : 'Schedule unpublished'));
+      return { message: l('Хуваарийн төлөв хадгалагдлаа.', 'Schedule visibility saved.') };
+    },
+  }),
+
+  reviewEvidenceSafety: def({
+    roles: ['admin'],
+    schema: z.object({ assetId: ID, status: z.enum(['cleared', 'rejected']), reference: text(240).min(8) }),
+    async run({ user, tx }, { assetId, status, reference }) {
+      const [asset] = await tx.update(s.submissionAssets).set({ safetyStatus: status })
+        .where(and(eq(s.submissionAssets.id, assetId), status === 'cleared' ? eq(s.submissionAssets.safetyStatus, 'pending') : sql`${s.submissionAssets.safetyStatus} <> 'rejected'`))
+        .returning({ id: s.submissionAssets.id });
+      if (!asset) throw conflict(l('Файлын төлөвийг шинэчлэх боломжгүй.', 'This file status cannot be changed.'));
+      await audit(tx, user.id, 'review', l(`Файлын шалгалт: ${status} · ${reference}`, `File safety review: ${status} · ${reference}`), 'evidence', assetId);
+      return { message: l('Файлын төлөв хадгалагдлаа.', 'File safety status saved.') };
+    },
+  }),
+
   setDuty: def({
     roles: ['organizer'],
     schema: z.object({ userId: ID, duty: z.enum(DUTIES), grant: z.boolean() }),
     async run({ user, tx }, { userId, duty, grant }) {
-      if (grant) await tx.insert(s.userDuties).values({ userId, duty }).onConflictDoNothing();
+      const { account, roles, admin } = await managedAccount(tx, user, userId);
+      if (hosted() && !admin) throw forbidden();
+      if (!roles.includes('crew') || (grant && (!account.verified || account.disabled))) throw forbidden();
+      const before = (await tx.select({ duty: s.userDuties.duty }).from(s.userDuties).where(eq(s.userDuties.userId, userId))).map((r) => r.duty).sort();
+      if (before.includes(duty) === grant) return { message: l('Үүрэг хэвээр байна.', 'Duty unchanged.') };
+      if (grant) await tx.insert(s.userDuties).values({ userId, duty });
       else await tx.delete(s.userDuties).where(and(eq(s.userDuties.userId, userId), eq(s.userDuties.duty, duty)));
-      await audit(tx, user.id, 'role', l(`Үүрэг ${duty} ${grant ? 'оноосон' : 'хассан'}`, `Duty ${duty} ${grant ? 'granted' : 'removed'}`), 'user', userId);
+      const after = grant ? [...before, duty].sort() : before.filter((d) => d !== duty);
+      await securityChange(tx, user, userId, 'role', 'Duties', before.join(', '), after.join(', '));
       return { message: l('Үүрэг хадгалагдлаа.', 'Duty saved.') };
     },
   }),
@@ -572,6 +629,7 @@ export const OPS_ACTIONS = {
     roles: ['admin'],
     schema: z.object({ policyId: ID, confirm: z.literal('APPROVED BY OWNER') }),
     async run({ user, tx }, { policyId }) {
+      if (hosted() && !user.isOwner) throw forbidden();
       // Recording an approval the owner made outside the system (legal review, institution sign-off).
       const rows = await tx.update(s.eventPolicies).set({ status: 'approved', approvedBy: user.id, approvedAt: new Date() }).where(and(eq(s.eventPolicies.id, policyId), eq(s.eventPolicies.status, 'draft'))).returning();
       if (!rows.length) throw notFound();

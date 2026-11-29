@@ -4,7 +4,7 @@
 import { and, eq, gt, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { l } from '@/lib/i18n/core';
-import { accountCreationEnabled, assertAccountCreation, hosted, inviteSignupEnabled } from './access-policy';
+import { accountCreationEnabled, assertAccountCreation, hosted, inviteSignupEnabled, isOwnerEmail } from './access-policy';
 import { audit } from './audit';
 import { hashPassword, hashToken, newToken, verifyPassword } from './auth/password';
 import { createSession, destroyAllSessions, markSessionMfa, type SessionUser } from './auth/session';
@@ -68,10 +68,13 @@ const badInvite = () => new HttpError(403, l('Урилгын код хүчинг
 
 export async function register(input: z.infer<typeof registerSchema>) {
   // Public sign-up may be closed; a single-use invitation bound to this address still works (founder testing).
-  const viaInvite = !accountCreationEnabled();
-  if (viaInvite && !(inviteSignupEnabled() && input.inviteCode)) assertAccountCreation();
+  const hasInvite = inviteSignupEnabled() && !!input.inviteCode;
+  if (hosted() && process.env.HTD_ACCOUNT_CREATION !== 'open' && !hasInvite) assertAccountCreation();
   if (hosted() && emailTransport() === 'none') throw deliveryError();
   const db = await getDb();
+  const [settings] = hosted() ? await db.select({ signup: schema.eventSettings.publicSignupApproved }).from(schema.eventSettings).limit(1) : [];
+  const viaInvite = hasInvite || !accountCreationEnabled(settings?.signup);
+  if (viaInvite && !hasInvite) assertAccountCreation(settings?.signup);
   const [existing] = await db.select({ id: schema.users.id, verified: schema.users.emailVerifiedAt, disabled: schema.users.disabledAt }).from(schema.users).where(eq(schema.users.email, input.email));
   if (!existing) {
     const passwordHash = await hashPassword(input.password);
@@ -183,12 +186,16 @@ export async function resendVerification(input: z.infer<typeof resendSchema>, se
   return { ok: true, delivery: delivery(), cooldown: RESEND_COOLDOWN, message: l('Баталгаажуулах холбоосыг дахин илгээлээ.', 'Verification link sent again.') };
 }
 
+export async function sendPasswordReset(userId: string, email: string) {
+  const token = await issueToken(userId, 'reset_password', 60);
+  return sendEmail(resetMail(email, `${env().APP_URL}/reset?token=${token}`, await localeOf(userId)));
+}
+
 export async function forgotPassword(email: string) {
   const db = await getDb();
   const [u] = await db.select({ id: schema.users.id, disabled: schema.users.disabledAt }).from(schema.users).where(eq(schema.users.email, email));
   if (u && !u.disabled) {
-    const token = await issueToken(u.id, 'reset_password', 60);
-    await sendEmail(resetMail(email, `${env().APP_URL}/reset?token=${token}`, await localeOf(u.id)));
+    await sendPasswordReset(u.id, email);
   }
   // Same answer whether or not the address exists.
   return { ok: true, message: l('Хэрэв ийм бүртгэл байгаа бол сэргээх холбоос илгээгдлээ.', 'If that account exists, a reset link has been sent.') };
@@ -302,6 +309,7 @@ export async function deleteAccount(user: SessionUser, password: string) {
   const db = await getDb();
   const [u] = await db.select().from(schema.users).where(eq(schema.users.id, user.id));
   if (!u || !(await verifyPassword(password, u.passwordHash))) throw forbidden();
+  if (isOwnerEmail(u.email)) throw forbidden();
   const admins = (await db.execute(sql`select count(*)::int as n from user_roles where role = 'admin'`)) as unknown as { rows: { n: number }[] };
   const isAdmin = (await db.select().from(schema.userRoles).where(and(eq(schema.userRoles.userId, user.id), eq(schema.userRoles.role, 'admin')))).length > 0;
   if (isAdmin && Number(admins.rows[0]?.n ?? 0) <= 1) throw new HttpError(409, l('Сүүлчийн администраторын бүртгэлийг устгах боломжгүй.', 'The last administrator account cannot be deleted.'), 'last_admin');

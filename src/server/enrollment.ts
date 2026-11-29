@@ -2,18 +2,29 @@
 //   complete application → required consents → (minor) guardian confirms by email link AND an organizer
 //   independently verifies → capacity check in one locked transaction → registration + exactly one QR ticket.
 // A pending guardian consent never holds a seat; the capacity check happens only at finalization.
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { l } from '@/lib/i18n/core';
 import { conflict, count, lockSettings, nameOf, notify } from './action-kit';
+import { enrollmentEnabled, eventApplicationsEnabled, hosted } from './access-policy';
 import { audit } from './audit';
 import { hashToken, newTicketToken, newToken } from './auth/password';
-import { EVENT_ID, getDb, schema as s, type Tx } from './db/client';
+import { EVENT_ID, getDb, schema as s, type Db, type Tx } from './db/client';
 
 import { noticeMail } from './email-templates';
 import { env } from './env';
 import { bad, HttpError } from './http';
 
 export const policyVersion = () => process.env.HTD_CONSENT_VERSION ?? (process.env.VERCEL === '1' || process.env.HTD_HOSTED === '1' ? '' : 'TEST');
+
+export async function approvedEnrollmentPolicies(db: Db | Tx) {
+  const version = policyVersion();
+  if (!version) return [];
+  const texts = await db.select({
+    kind: s.eventPolicies.kind, titleMn: s.eventPolicies.titleMn, titleEn: s.eventPolicies.titleEn,
+    bodyMn: s.eventPolicies.bodyMn, bodyEn: s.eventPolicies.bodyEn, version: s.eventPolicies.version,
+  }).from(s.eventPolicies).where(and(eq(s.eventPolicies.version, version), eq(s.eventPolicies.status, 'approved'), inArray(s.eventPolicies.kind, ['rules', 'privacy', 'guardian'])));
+  return texts.length === 3 ? texts : [];
+}
 
 /**
  * Turn a complete, consented application into a registration — or explain why not. Idempotent:
@@ -25,6 +36,11 @@ export async function finalizeEnrollment(tx: Tx, applicationId: string, actorId:
   if (!app || app.status === 'withdrawn') throw bad(l('Бүртгэл олдсонгүй.', 'Application not found.'));
   if (app.status === 'accepted') return 'already';
   const version = policyVersion();
+  if (hosted()) {
+    if (!enrollmentEnabled() || !eventApplicationsEnabled(settings) || settings.lifecycle !== 'REGISTRATION_OPEN' || !settings.dateConfirmed || !settings.venueConfirmed || !(await approvedEnrollmentPolicies(tx)).length) {
+      throw conflict(l('Эвентийн элсэлт одоогоор хаалттай байна.', 'Event enrollment is currently closed.'), 'closed');
+    }
+  }
   if (app.ageBand !== 'Open') {
     const [g] = await tx.select().from(s.consentRecords).where(and(eq(s.consentRecords.applicationId, app.id), eq(s.consentRecords.kind, 'guardian'), eq(s.consentRecords.policyVersion, version), isNull(s.consentRecords.withdrawnAt)));
     if (!g?.verifiedAt) return 'consent_pending';
@@ -106,11 +122,16 @@ export async function guardianView(token: string) {
 }
 
 export async function guardianDecide(token: string, input: { decision: 'confirm' | 'withdraw'; name: string; relation: string }) {
-  const c = await byToken(token);
+  const linked = await byToken(token);
   const db = await getDb();
   return db.transaction(async (tx) => {
+    await lockSettings(tx);
+    const [c] = await tx.select().from(s.consentRecords).where(and(eq(s.consentRecords.id, linked.id), eq(s.consentRecords.tokenHash, hashToken(token))));
+    if (!c) throw bad(l('Холбоос хүчингүй.', 'Invalid link.'));
     if (c.withdrawnAt) throw conflict(l('Зөвшөөрлийг аль хэдийн цуцалсан.', 'Consent was already withdrawn.'));
     if (input.decision === 'confirm') {
+      if (c.confirmedAt) throw conflict(l('Зөвшөөрлөө аль хэдийн баталгаажуулсан.', 'Consent has already been confirmed.'));
+      if (hosted() && (policyVersion() !== c.policyVersion || !(await approvedEnrollmentPolicies(tx)).length)) throw conflict(l('Энэ зөвшөөрлийн бодлого одоо хүчинтэй биш.', 'This consent policy is no longer active.'));
       await tx.update(s.consentRecords).set({ confirmedAt: new Date(), confirmedName: input.name, guardianRelation: input.relation, method: 'email_link' }).where(eq(s.consentRecords.id, c.id));
       await audit(tx, null, 'consent', l('Асран хамгаалагч холбоосоор зөвшөөрөв (зохион байгуулагчийн баталгаажуулалт хүлээгдэж байна).', 'Guardian confirmed by link (awaiting organizer verification).'), 'application', c.applicationId!);
       return { ok: true, message: l('Баярлалаа. Зохион байгуулагч тантай холбогдож баталгаажуулсны дараа бүртгэл дуусна.', 'Thank you. Registration completes after an organizer confirms with you.') };

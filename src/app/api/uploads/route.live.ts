@@ -20,5 +20,5 @@ export const POST = handle(async (req) => {
   const file = form?.get('file');
   if (!(file instanceof File)) throw bad(l('Файл сонгоно уу.', 'Choose a file.'));
   const saved = await saveUpload(user, file);
-  return json({ ok: true, file: saved, message: l('Файл хадгалагдлаа.', 'File saved.') });
+  return json({ ok: true, file: saved, message: l('Файлыг аюулгүй байдлын шалгалтад хадгаллаа.', 'File saved in quarantine pending a safety review.') });
 });

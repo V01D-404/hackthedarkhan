@@ -361,6 +361,11 @@ test('uploads: type checked by content, size limited, private to the team', asyn
   const { file } = await ok.json();
   expect(file.fileName).toBe('prototype photo.png'); // path stripped
 
+  expect((await k.ctx.get(`/api/uploads/${file.id}`)).status()).toBe(423);
+  expect((await k.act('reviewEvidenceSafety', { assetId: file.id, status: 'cleared', reference: 'synthetic fixture review' })).status).toBe(403);
+  const evidenceAdmin = await signIn(ADMIN.email, ADMIN.password);
+  expect((await evidenceAdmin.ctx.get(`/api/uploads/${file.id}`)).status()).toBe(423);
+  expect((await evidenceAdmin.act('reviewEvidenceSafety', { assetId: file.id, status: 'cleared', reference: 'synthetic fixture review' })).status).toBe(200);
   const own = await k.ctx.get(`/api/uploads/${file.id}`);
   expect(own.status()).toBe(200);
   expect(own.headers()['content-disposition']).toContain('attachment');
@@ -406,7 +411,9 @@ test('lifecycle: admin only, valid transitions only, registration cannot open ov
   const t = await signIn(FIX('builder-t'));
   expect((await t.state()).user.roles).toContain('crew');
   expect((await admin.act('setRole', { userId: crewCandidate.id, role: 'crew', grant: false })).status).toBe(200);
-  expect((await t.act('checkIn', { token: 'HTD-AAAA-BBBB-CCCC' })).status).toBe(403); // revoked immediately
+  expect((await t.act('checkIn', { token: 'HTD-AAAA-BBBB-CCCC' })).status).toBe(401); // previous session revoked
+  const signedInAgain = await signIn(FIX('builder-t'));
+  expect((await signedInAgain.act('checkIn', { token: 'HTD-AAAA-BBBB-CCCC' })).status).toBe(403);
   expect((await admin.act('setRole', { userId: meId, role: 'admin', grant: false })).status).toBe(409);
 
   expect((await admin.act('setLifecycle', { to: 'CONCEPT' })).status).toBe(200);

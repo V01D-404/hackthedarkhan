@@ -107,7 +107,7 @@ export interface Project extends Omit<ProjectDraft, 'title' | 'problem' | 'solut
   teamId: string;
   expoApproved?: boolean;
   publicProject?: boolean;
-  privateFiles?: { id: string; name: string }[];
+  privateFiles?: { id: string; name: string; safetyStatus?: 'pending' | 'cleared' | 'rejected' }[];
   status: 'draft' | 'submitted';
   updatedAt: string;
   submittedAt: string | null;

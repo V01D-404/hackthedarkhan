@@ -36,9 +36,10 @@ export async function publicOps() {
   ]);
   return {
     facts: { venueName: st.venueName, venueConfirmed: st.venueConfirmed, eventDate: st.eventDate, dateConfirmed: st.dateConfirmed, lifecycle: st.lifecycle, capacity: st.capacity },
-    tracks: tracks.map((t) => ({ id: t.id, name: t.name, nameEn: t.nameEn || t.name, seats: t.proposedSeats })),
+    tracks: tracks.filter((track) => !track.archived).map((t) => ({ id: t.id, name: t.name, nameEn: t.nameEn || t.name, seats: t.proposedSeats })),
     stage: { message: st.stageMessage, countdownTo: st.countdownTo?.toISOString() ?? null, announcements: ann.map((a) => ({ id: a.id, title: a.title, body: a.body, at: fmtTime(a.publishedAt) })) },
-    schedule: schedule.map((x) => ({ id: x.id, startsAt: x.startsAt, titleMn: x.titleMn, titleEn: x.titleEn })),
+    schedulePublished: st.schedulePublished,
+    schedule: (st.schedulePublished ? schedule : []).map((x) => ({ id: x.id, startsAt: x.startsAt, titleMn: x.titleMn, titleEn: x.titleEn })),
     sponsors,
     qa,
     results: st.resultsPublished ? await awardsView(db) : [],
@@ -219,7 +220,7 @@ export async function organizerOps(user: SessionUser) {
       teamsUrl: st.teamsUrl, discordUrl: st.discordUrl, guideEnabled: st.guideEnabled, aiReviewEnabled: st.aiReviewEnabled, aiMatchingEnabled: st.aiMatchingEnabled,
       guideDailyLimit: st.guideDailyLimit, guideCallerLimit: st.guideCallerLimit, aiReviewDailyLimit: st.aiReviewDailyLimit, aiMatchingDailyLimit: st.aiMatchingDailyLimit,
       retentionSensitiveDays: st.retentionSensitiveDays, retentionBasicDays: st.retentionBasicDays, legalHold: st.legalHold, resultsPublished: st.resultsPublished, lifecycle: st.lifecycle,
-      consentVersion: policyVersion(),
+      consentVersion: policyVersion(), publicSignupApproved: st.publicSignupApproved, eventApplicationsApproved: st.eventApplicationsApproved, matchingApproved: st.matchingApproved, submissionsApproved: st.submissionsApproved, judgingApproved: st.judgingApproved, schedulePublished: st.schedulePublished,
     },
     ai: { configured: aiConfigured(), models: { guide: MODEL.guide, matching: MODEL.matching, review: MODEL.review }, usage: await aiUsageToday() },
     stats: { education: await stat('education'), organization: await stat('organization'), province: await stat('province'), track: await stat('track_id'), band: await stat('age_band'), size: await stat('tshirt_size'), food: await stat('food_preference') },
@@ -236,6 +237,8 @@ export async function organizerOps(user: SessionUser) {
     qa: qa.map((q) => ({ id: q.id, question: q.question, answer: q.answer, status: q.status, reports: reports.filter((r) => r.postId === q.id).map((r) => r.reason) })),
     dataRequests: requests.map((r) => ({ id: r.id, kind: r.kind, detail: r.detail, status: r.status, resolution: r.resolution, at: fmtTime(r.createdAt) })),
     policies: policies.map((p) => ({ id: p.id, kind: p.kind, version: p.version, titleMn: p.titleMn, titleEn: p.titleEn, bodyMn: p.bodyMn, bodyEn: p.bodyEn, status: p.status })),
+    categories: await db.select().from(s.tracks).where(eq(s.tracks.eventId, EVENT_ID)).orderBy(asc(s.tracks.position), asc(s.tracks.id)),
+    evidence: isAdmin ? await db.select({ id: s.submissionAssets.id, name: s.submissionAssets.fileName, mime: s.submissionAssets.contentType, status: s.submissionAssets.safetyStatus, project: s.projects.title }).from(s.submissionAssets).innerJoin(s.projects, eq(s.projects.id, s.submissionAssets.projectId)).orderBy(desc(s.submissionAssets.createdAt)).limit(150) : [],
     duties, tables: tables.map((tb) => ({ ...tb, team: tableTeams.find((x) => x.id === tb.id)?.team ?? null })), schedule, merch, invites,
   };
 }

@@ -204,12 +204,13 @@ function Field({ id, label, hint, error, children, optional }: { id: string; lab
 }
 
 function SubmitForm() {
-  const { state } = useDemo();
+  const { state, extra } = useDemo();
   const { act, notify } = useToast();
   const { t, lang } = useLang();
   const me = currentApplicant(state)!;
   const team = teamOf(state, me)!;
   const existing = projectOfTeam(state, team.id);
+  const tracks = LIVE ? (extra?.trackSeats ?? []).filter((track) => !track.archived || track.id === team.category || track.id === existing?.category) : CATEGORIES;
   const [d, setD] = useState<ProjectDraft>(() => (existing ? toDraft(existing, lang) : blank(team.category)));
   const [errors, setErrors] = useState<Record<string, L>>({});
   const [fileName, setFileName] = useState('');
@@ -299,11 +300,11 @@ function SubmitForm() {
               <fieldset>
                 <legend className="field-label">{t('Чиглэл', 'Track')}</legend>
                 <div className="mt-2 grid gap-2 sm:grid-cols-3">
-                  {CATEGORIES.map((c) => (
+                  {tracks.map((c) => (
                     <label key={c.id} className="choice">
-                      <input type="radio" name="category" checked={d.category === c.id} onChange={() => set('category', c.id)} />
+                      <input type="radio" name="category" checked={d.category === c.id} onChange={() => set('category', c.id as ProjectDraft['category'])} />
                       <span className="flex items-center gap-2 text-sm font-semibold">
-                        <span aria-hidden className={cx('size-2.5 rounded-[1px]', trackSwatch[c.id])} />
+                        <span aria-hidden className={cx('size-2.5 rounded-[1px]', trackSwatch[c.id as keyof typeof trackSwatch] ?? 'bg-charcoal')} />
                         {c.name}
                       </span>
                     </label>

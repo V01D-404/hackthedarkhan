@@ -39,7 +39,7 @@ function RequestList({ desk }: { desk: boolean }) {
     <Panel title={desk ? 'Ирсэн хүсэлтүүд' : 'Миний хүсэлтүүд'}>
       {rows?.length ? <ul className="divide-y divide-line">
         {rows.map((item) => <li key={item.id} className="space-y-2 py-3">
-          <p className="font-bold">{labels[item.kind]} · {item.resolved ? 'Хариулсан' : 'Хариу хүлээж байна'}</p>
+          <p className="font-bold">{labels[item.kind]} · {item.loanStatus === 'returned' ? 'Буцаан авсан' : item.loanStatus === 'lent' ? 'Төхөөрөмж олгосон' : item.resolved ? 'Хариулсан' : 'Хариу хүлээж байна'}</p>
           <p className="whitespace-pre-wrap break-words">{item.message}</p>
           {item.answer && <p className="rounded-md bg-cream p-3">{item.answer}</p>}
           {desk && !item.resolved && <form className="flex flex-wrap gap-2" onSubmit={(event) => {

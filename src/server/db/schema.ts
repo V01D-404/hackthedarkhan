@@ -56,6 +56,7 @@ export const userRoles = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     role: text('role').$type<Role>().notNull(),
+    staffAuthorized: boolean('staff_authorized').notNull().default(false),
     grantedBy: text('granted_by').references(() => users.id, { onDelete: 'set null' }),
     createdAt: createdAt(),
   },
@@ -132,6 +133,12 @@ export const eventSettings = pgTable(
       .primaryKey()
       .references(() => events.id, { onDelete: 'cascade' }),
     lifecycle: text('lifecycle').$type<Lifecycle>().notNull().default('INTERNAL_TESTING'),
+    eventApplicationsApproved: boolean('event_applications_approved').notNull().default(false),
+    matchingApproved: boolean('matching_approved').notNull().default(false),
+    submissionsApproved: boolean('submissions_approved').notNull().default(false),
+    judgingApproved: boolean('judging_approved').notNull().default(false),
+    publicSignupApproved: boolean('public_signup_approved').notNull().default(false),
+    schedulePublished: boolean('schedule_published').notNull().default(false),
     capacity: integer('capacity').notNull().default(80), // provisional planning benchmark
     maxTeamSize: integer('max_team_size').notNull().default(4),
     submissionsLocked: boolean('submissions_locked').notNull().default(false),
@@ -174,6 +181,7 @@ export const tracks = pgTable(
       .references(() => events.id, { onDelete: 'cascade' }),
     name: text('name').notNull(),
     nameEn: text('name_en').notNull().default(''),
+    archived: boolean('archived').notNull().default(false),
     proposedSeats: integer('proposed_seats').notNull(),
     position: integer('position').notNull().default(0),
   },
@@ -309,7 +317,7 @@ export const eventPolicies = pgTable('event_policies', {
 }, (t) => [uniqueIndex('policies_kind_version_uq').on(t.kind, t.version)]);
 
 /** Staff duties narrow what crew may read (food sees allergies, safety sees emergency contacts…). */
-export const DUTIES = ['checkin', 'food', 'merch', 'equipment', 'safety', 'mentor', 'stage', 'finance'] as const;
+export const DUTIES = ['checkin', 'food', 'merch', 'equipment', 'safety', 'mentor', 'stage', 'finance', 'operations', 'marketing'] as const;
 export type Duty = (typeof DUTIES)[number];
 export const userDuties = pgTable('user_duties', {
   userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
@@ -634,9 +642,10 @@ export const submissionAssets = pgTable(
     contentType: text('content_type').notNull(),
     sizeBytes: integer('size_bytes').notNull(),
     storageKey: text('storage_key').notNull(), // private object key; never a public URL
+    safetyStatus: text('safety_status').$type<'pending' | 'cleared' | 'rejected'>().notNull().default('pending'),
     createdAt: createdAt(),
   },
-  (t) => [index('assets_project_idx').on(t.projectId), uniqueIndex('assets_key_uq').on(t.storageKey)],
+  (t) => [index('assets_project_idx').on(t.projectId), uniqueIndex('assets_key_uq').on(t.storageKey), check('assets_safety_status_ck', inList('safety_status', ['pending', 'cleared', 'rejected']))],
 );
 
 // ───────────── judging ─────────────
@@ -931,6 +940,7 @@ export const supportRequests = pgTable('support_requests', {
   kind: text('kind').$type<'help' | 'mentor' | 'equipment'>().notNull(),
   message: text('message').notNull(),
   answer: text('answer'),
+  loanId: text('loan_id').references(() => equipmentLoans.id, { onDelete: 'set null' }),
   resolvedAt: ts('resolved_at'),
   createdAt: createdAt(),
 }, (t) => [
