@@ -7,7 +7,7 @@
 
 ## Session 2026-11-29 (Claude Code)
 - **Start commit:** `167c548` (Codex `codex/htd-workshop`, fast-forwarded onto `nero/dazzling-fermi-knutp3`; nothing discarded).
-- **Branch:** `nero/dazzling-fermi-knutp3` (pushed). End commit: see `git log` — the commit containing this file.
+- **Branch:** `nero/dazzling-fermi-knutp3` (pushed). Feature commits `58e932d` (backend) and `800a4eb` (screens + docs); this note is in the next commit.
 - Rules for all agents now live in `AGENTS.md`; `CLAUDE.md` points there.
 
 ## What now works (verified by tests and in a browser)
@@ -121,7 +121,7 @@ Defaults: guide/matching `claude-haiku-5-5`, review `claude-opus-5-5` (server-si
 - Live AI review/matching were not exercised against the real API (no key in this environment); the no-key paths are tested.
 - Public `/schedule` page still shows the static proposed schedule; the managed run of show appears on `/stage` and dashboards.
 - Founder photos: designed placeholders remain until approved photos are supplied.
-- Drive handoff sync pending (no Drive write performed this session).
+- Drive: a copy of this handoff was added to the shared `agents` folder (no credentials or participant data).
 
 ## Next concrete action
 Owner: re-authenticate Vercel and Supabase connectors (or run the steps above yourself) → apply migration 0005 + RLS →
