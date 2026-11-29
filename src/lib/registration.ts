@@ -93,7 +93,10 @@ export const RESTRICTED_FIELDS = ['allergies', 'dietary', 'accessibility', 'comf
 export const FIELD_ERRORS: Record<string, L> = {
   legalName: l('Овог нэрээ бүтнээр бичнэ үү.', 'Enter your full name.'),
   phone: l('Утасны дугаараа зөв оруулна уу.', 'Enter a valid phone number.'),
+  education: l('Одоогийн байдлаа сонгоно уу.', 'Choose what you currently do.'),
   organization: l('Сургууль / байгууллагын нэрээ бичнэ үү.', 'Enter your school or organization.'),
+  tshirtSize: l('Футболкийн хэмжээгээ сонгоно уу.', 'Choose a T-shirt size.'),
+  foodPreference: l('Хоолны сонголтоо сонгоно уу.', 'Choose a food preference.'),
   grade: l('Анги / курсээ бичнэ үү.', 'Enter your grade or year.'),
   province: l('Аймаг / хотоо бичнэ үү.', 'Enter your province or city.'),
   transport: l('Ирэх тээврийн хэрэгслээ сонгоно уу.', 'Choose how you will travel.'),

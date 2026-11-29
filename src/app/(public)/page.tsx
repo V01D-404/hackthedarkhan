@@ -18,6 +18,8 @@ import { setActiveTrack } from '@/components/signal/bus';
 import { Converge, MarkFallback, RowFallback, SignalCanvas, SignalStage } from '@/components/signal/signal';
 import { cx, StatusTag } from '@/components/ui/primitives';
 import { EntryAction } from '@/features/landing/entry-action';
+import { ApprovedSponsors } from '@/features/landing/approved-sponsors';
+import { LIVE } from '@/lib/app-mode';
 import { TarvagaGuide } from '@/features/guide/tarvaga-guide';
 import { CATEGORIES, categorySub, EVENT, SCHEDULE } from '@/lib/demo/config';
 import { l } from '@/lib/i18n/core';
@@ -302,8 +304,9 @@ export default function HomePage() {
               </Link>
             </div>
             <div id="partners" className="border-t border-on-dark-muted pt-4 lg:col-span-6 lg:col-start-7">
-              <h3 className="font-display text-4xl font-black">Хамтран ажиллах</h3>
-              <p className="mt-2 max-w-lg text-on-dark-muted">Танхим, тоног төхөөрөмж, менторын дэмжлэгээр Hack the Darkhan-ийн анхны дугаарыг хамт бүтээе.</p>
+              <h3 className="font-display text-4xl font-black">{t('Хамтран ажиллах', 'Partner with us')}</h3>
+              <p className="mt-2 max-w-lg text-on-dark-muted">{t('Танхим, тоног төхөөрөмж, менторын дэмжлэгээр Hack the Darkhan-ийн анхны дугаарыг хамт бүтээе.', 'Help build the first Hack the Darkhan with a venue, equipment or mentoring.')}</p>
+              {LIVE && <ApprovedSponsors />}
             </div>
           </div>
         </div>

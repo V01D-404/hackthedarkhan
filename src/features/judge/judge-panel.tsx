@@ -1,6 +1,7 @@
 'use client';
 
 import { LIVE } from '@/lib/app-mode';
+import { TechnicalReview } from './technical-review';
 import { Bot, CheckCircle2, CircleDashed, FileText, Link2, Lock, ShieldAlert, UserCheck, UserX } from 'lucide-react';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
@@ -149,7 +150,7 @@ function Workspace() {
 }
 
 function Evidence({ project }: { project: Project }) {
-  const { state } = useDemo();
+  const { state, user } = useDemo();
   const { t } = useLang();
   const team = byId(state.teams, project.teamId);
   const sim = simulatedAnalysis(project);
@@ -222,7 +223,8 @@ function Evidence({ project }: { project: Project }) {
         </div>
       </Panel>
 
-      {/* Clearly separated region: simulation never touches the human score */}
+      {/* Clearly separated region: the demo simulation never touches the human score */}
+      {LIVE ? <TechnicalReview projectId={project.id} canScore={!!user?.roles.includes('judge')} /> : (
       <section aria-labelledby="ai-sim-h" className="rounded-lg border-2 border-dashed border-cobalt/50 bg-cobalt-soft/40 p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 id="ai-sim-h" className="flex items-center gap-2 font-bold">
@@ -247,6 +249,7 @@ function Evidence({ project }: { project: Project }) {
           <span className="font-display text-2xl font-extrabold tabular-nums">{sim.pointsContributed}</span>
         </p>
       </section>
+      )}
     </div>
   );
 }

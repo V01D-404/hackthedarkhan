@@ -72,10 +72,10 @@ export function ApplyFlow() {
   return (
     <>
       <PageHeader
-        eyebrow={t('Өргөдөл гаргагч', 'Applicant')}
+        eyebrow={LIVE ? t('Оролцогч', 'Participant') : t('Өргөдөл гаргагч', 'Applicant')}
         status={<DemoTag />}
-        title={LIVE ? t('Өргөдөл', 'Application') : t('Бүртгэлийн загвар', 'Application mock-up')}
-        lede={LIVE ? t('Зөвхөн шаардлагатай мэдээлэл. Төрсөн огноо, утас, сургуулийн нэр асуухгүй.', 'Only what is needed. No date of birth, phone or school name.') : t('Бодит бүртгэл биш. Нэр, утас, имэйл, сургуулийн нэр зэрэг хувийн мэдээлэл огт асуухгүй — зөвхөн бэлэн зохиомол сонголтууд.', 'Not a real registration. It never asks for personal data such as name, phone, email or school name — only preset fictional choices.')}
+        title={LIVE ? t('Хакатоны бүртгэл', 'Event registration') : t('Бүртгэлийн загвар', 'Application mock-up')}
+        lede={LIVE ? t('Эвентэд зайлшгүй хэрэгтэй мэдээллийг л асууна. Төрсөн огноо, регистрийн дугаар асуухгүй. Эрүүл мэнд, яаралтай холбоо барих мэдээлэл хязгаарлагдмал хадгалагдана.', 'Only what the event needs. No date of birth or ID number. Health and emergency details are stored with restricted access.') : t('Бодит бүртгэл биш. Нэр, утас, имэйл, сургуулийн нэр зэрэг хувийн мэдээлэл огт асуухгүй — зөвхөн бэлэн зохиомол сонголтууд.', 'Not a real registration. It never asks for personal data such as name, phone, email or school name — only preset fictional choices.')}
       />
       <StoreGate>{LIVE ? <LiveApply /> : me ? <ApplyResult /> : <ApplyForm />}</StoreGate>
     </>

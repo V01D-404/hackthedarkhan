@@ -66,20 +66,41 @@ test('real journey: sign up → verify → register directly → ticket → crea
   await page.goto('/verify?token=this-link-was-never-issued-000000');
   await expect(page.getByRole('alert').filter({ hasText: 'Холбоос хүчингүй' })).toBeVisible();
   await page.goto('/apply');
+  // Step 1 — you. Basic choices autosave to the server draft; contact fields never do.
   await page.getByRole('radio', { name: '18+', exact: true }).check();
-  await page.getByRole('radio', { name: 'Бие даасан', exact: true }).check();
   await expect(page.getByRole('status').filter({ hasText: 'Ноорог хадгалагдсан' })).toBeVisible();
   await page.reload();
   await expect(page.locator('input[name=ageBand][value=Open]')).toBeChecked();
+  await expect(page.getByLabel('Утас')).toHaveValue('');
+  await page.getByLabel('Овог, нэр (бүтнээр)').fill('Synthetic UI Tester');
+  await page.getByLabel('Утас').fill('+976 99000010');
   await page.getByRole('button', { name: 'Үргэлжлүүлэх' }).click();
+  // Step 2 — study & location (conditional fields).
+  await page.getByText('Бие даасан / бусад', { exact: true }).click();
+  await page.getByLabel('Сургуулийн нэр').fill('Synthetic Studio');
+  await page.getByLabel('Аймаг / хот').fill('Darkhan-Uul');
+  await page.getByRole('button', { name: 'Үргэлжлүүлэх' }).click();
+  // Step 3 — skills.
   await page.getByText('Бага зэрэг', { exact: true }).click();
   await page.getByText('Frontend', { exact: true }).click();
   await page.getByText('Дизайн', { exact: true }).click();
   await page.getByRole('button', { name: 'Үргэлжлүүлэх' }).click();
+  // Step 4 — track & team.
   await page.getByText('Нээлттэй инноваци', { exact: true }).click();
-  await page.getByText('Баг хайж байна', { exact: true }).click();
+  await page.getByText('Багийн гишүүн хайж байна', { exact: true }).click();
   await page.getByRole('button', { name: 'Үргэлжлүүлэх' }).click();
+  // Step 5 — food & comfort: size is required, so continuing without it shows an error first.
+  await page.getByRole('button', { name: 'Үргэлжлүүлэх' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Футболкийн хэмжээгээ сонгоно уу' })).toBeVisible();
+  await page.getByText('M', { exact: true }).click();
+  await page.getByRole('button', { name: 'Үргэлжлүүлэх' }).click();
+  // Step 6 — safety & consent.
+  await page.getByLabel('Яаралтай үед холбогдох хүн').fill('Synthetic Contact');
+  await page.getByLabel('Түүний утас').fill('+976 99000011');
+  await page.getByLabel('Таны хэн болох').fill('sibling');
   await page.getByLabel(/дүрэм, аюулгүй ажиллагааны төслийг уншиж зөвшөөрсөн/).check();
+  await page.getByLabel(/Нууцлалын мэдэгдлийг уншсан/).check();
+  await page.getByLabel(/гадаадын дэд бүтцэд/).check();
   await page.getByRole('button', { name: 'Үргэлжлүүлэх' }).click();
   await expect(page.getByText('Илгээхээс өмнө нягтлаарай')).toBeVisible();
   await page.getByRole('button', { name: 'Бүртгүүлэх' }).click();

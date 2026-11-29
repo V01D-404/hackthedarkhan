@@ -1,6 +1,7 @@
 'use client';
 
 import { LIVE } from '@/lib/app-mode';
+import { EventDayPanel } from './event-day-panel';
 import { ArrowRight, Bell, CheckCircle2, Circle, LifeBuoy, Send, Shirt, UserPlus, Users } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -100,6 +101,8 @@ function Dashboard() {
             ))}
           </ol>
         </Panel>
+
+        {LIVE && <EventDayPanel hasProject={!!project} submitted={project?.status === 'submitted'} />}
 
         <div className="grid gap-6 md:grid-cols-2">
           {/* Connectedness: roster chips are the same members shown in /builder/team */}

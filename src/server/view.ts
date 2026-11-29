@@ -169,6 +169,7 @@ export async function buildView(user: SessionUser | null): Promise<{ state: Demo
       aiUse: internal ? p.aiUse : 'none', aiDetail: internal ? p.aiDetail : '',
       priorWork: internal && p.priorWork, priorWorkDetail: internal ? p.priorWorkDetail : '',
       expoConsent: internal && p.expoConsent, expoApproved: internal && p.expoApproved, publicProject: publicProject(p),
+      innovation: internal ? p.innovation : '', videoUrl: internal ? p.videoUrl : '', aiReviewConsent: internal && p.aiReviewConsent,
       updatedAt: fmtTime(p.updatedAt) ?? '', submittedAt: fmtTime(p.submittedAt),
       origin: myTeamId && p.teamId === myTeamId ? 'session' : 'seed',
     };

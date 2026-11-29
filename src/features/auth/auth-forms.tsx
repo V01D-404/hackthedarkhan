@@ -15,8 +15,9 @@ import { useToast } from '@/components/ui/toast';
 import { useDemo } from '@/lib/demo/store';
 import { l, type L } from '@/lib/i18n/core';
 import { useLang } from '@/lib/i18n/lang';
+import { AccountSecurity, TotpCodeForm } from './account-security';
 
-type Reply = { ok: boolean; message: L; code?: string; delivery?: 'email' | 'none'; cooldown?: number; redirect?: string };
+type Reply = { ok: boolean; message: L; code?: string; delivery?: 'email' | 'none'; cooldown?: number; redirect?: string; mfa?: 'required' };
 
 async function post(op: string, data: unknown): Promise<Reply> {
   try {
@@ -272,9 +273,10 @@ export function LoginForm() {
   const router = useRouter();
   const { busy, error, run, setError } = useSubmit();
   const [unverified, setUnverified] = useState<string | null>(null);
+  const [mfaStep, setMfaStep] = useState(false);
   useEffect(() => {
-    if (hydrated && user) router.replace(nextPath());
-  }, [hydrated, user, router]);
+    if (hydrated && user && !mfaStep) router.replace(nextPath());
+  }, [hydrated, user, router, mfaStep]);
   useEffect(() => {
     const e = googleError(new URLSearchParams(window.location.search).get('error'));
     if (!e) return;
@@ -287,7 +289,12 @@ export function LoginForm() {
     const email = String(f.get('email') ?? '').trim();
     void run(
       () => post('login', { email, password: f.get('password') }),
-      async () => {
+      async (r) => {
+        if (r.mfa === 'required') {
+          setMfaStep(true);
+          await refresh();
+          return;
+        }
         await refresh();
         router.replace(nextPath());
       },
@@ -300,7 +307,13 @@ export function LoginForm() {
   };
   return (
     <Shell eyebrow={t('Платформ', 'Platform')} title={t('Нэвтрэх.', 'Sign in.')} aside={t('Баг, тасалбар, бүтээлээ нэг дороос удирдаарай.', 'Application, team, ticket and submission — one account.')}>
-      {unverified ? (
+      {mfaStep ? (
+        <div className="space-y-4">
+          <p className="text-sm">{t('Хоёр алхамт баталгаажуулалт идэвхтэй. Апп дээрх 6 оронтой кодоо оруулна уу.', 'Two-step verification is on. Enter the 6-digit code from your app.')}</p>
+          <TotpCodeForm op="mfa-verify" label={t('Баталгаажуулах код', 'Verification code')} onDone={async () => { await refresh(); router.replace(nextPath()); }} />
+          <button type="button" className="link-underline text-sm" onClick={() => router.replace(nextPath())}>{t('Ажилтны эрхгүйгээр үргэлжлүүлэх', 'Continue without staff access')}</button>
+        </div>
+      ) : unverified ? (
         <CheckInbox email={unverified} delivery="email" initialCooldown={0} onBack={() => setUnverified(null)} />
       ) : (
         <div className="space-y-4">
@@ -333,6 +346,7 @@ export function RegisterForm() {
   const router = useRouter();
   const { busy, error, run } = useSubmit();
   const [sent, setSent] = useState<{ email: string; delivery: 'email' | 'none'; cooldown: number } | null>(null);
+  const inviteOnly = !extra?.signupOpen;
   useEffect(() => {
     if (hydrated && user) router.replace(nextPath());
   }, [hydrated, user, router]);
@@ -341,20 +355,21 @@ export function RegisterForm() {
     const f = new FormData(e.currentTarget);
     const email = String(f.get('email') ?? '').trim();
     void run(
-      () => post('register', { email, password: f.get('password'), displayName: f.get('displayName'), locale: lang }),
+      () => post('register', { email, password: f.get('password'), displayName: f.get('displayName'), locale: lang, ...(inviteOnly ? { inviteCode: String(f.get('inviteCode') ?? '').trim().toUpperCase() } : {}) }),
       (r) => setSent({ email, delivery: r.delivery ?? 'email', cooldown: r.cooldown ?? 60 }),
     );
   };
   return (
     <Shell eyebrow={t('Платформ', 'Platform')} title={t('Бүртгэл.', 'Join.')} aside={t('Имэйлээ баталгаажуулаад бүртгэлээ ашиглана. Хакатонд оролцох бүртгэл тусдаа нээгдэнэ.', 'Name, email, password — then confirm your email. Applying to the hackathon is a separate step inside the platform.')}>
-      {!extra?.signupOpen && !sent ? (
-        <p role="status">Шинэ бүртгэл одоогоор хаалттай. <Link href="/login" className="link-underline font-semibold">Одоо байгаа бүртгэлээр нэвтрэх</Link></p>
-      ) : sent ? (
+      {sent ? (
         <CheckInbox email={sent.email} delivery={sent.delivery} initialCooldown={sent.cooldown} onBack={() => setSent(null)} />
       ) : (
         <div className="space-y-4">
-          <GoogleButton />
+          {inviteOnly ? (
+            <p role="status" className="rounded-md border border-charcoal bg-paper p-3 text-sm">{t('Нийтийн бүртгэл одоогоор хаалттай. Хаалттай туршилтын урилга авсан бол имэйлээ болон кодоо оруулна уу.', 'Public sign-up is closed. If you received a private testing invitation, enter your email and code.')} <Link href="/login" className="link-underline font-semibold">{t('Нэвтрэх', 'Sign in')}</Link></p>
+          ) : <GoogleButton />}
           <form onSubmit={onSubmit} className="space-y-4" noValidate>
+            {inviteOnly && <Field id="inviteCode" required autoComplete="off" maxLength={20} label={t('Урилгын код', 'Invitation code')} hint={t('Жишээ: ABCD-EFGH-JKLM. Зөвхөн урилга ирсэн имэйлд ажиллана.', 'e.g. ABCD-EFGH-JKLM. Works only for the invited address.')} />}
             <Field id="displayName" autoComplete="name" required minLength={2} maxLength={40} label={t('Нэр', 'Name')} hint={t('Баг, тасалбар дээр харагдана.', 'Shown on your team and ticket.')} />
             <Field id="email" type="email" autoComplete="email" required label={t('Имэйл', 'Email')} />
             <Field id="password" type="password" autoComplete="new-password" required minLength={10} label={t('Нууц үг', 'Password')} hint={t('10-аас доошгүй тэмдэгт.', 'At least 10 characters.')} />
@@ -651,6 +666,7 @@ export function AccountPanel() {
             <KeyRound className="size-4" aria-hidden /> {t('Нууц үг солих', 'Change password')}
           </button>
         </form>
+        <AccountSecurity />
         <button
           type="button"
           className="btn btn-ghost w-full border-t border-line"

@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronRight, ClipboardCheck, Gavel, Home, LifeBuoy, LayoutDashboard, LayoutGrid, LogOut, Package, QrCode, RotateCcw, Send, ShieldAlert, UserPlus, UserRound, Users, WifiOff } from 'lucide-react';
+import { ChevronRight, ClipboardCheck, Gavel, Home, KeyRound, LifeBuoy, LayoutDashboard, LayoutGrid, LogOut, MessagesSquare, Monitor, Package, QrCode, RotateCcw, Send, ShieldAlert, Sparkles, UserPlus, UserRound, Users, WifiOff } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -37,7 +37,7 @@ export const WORKSPACES: Workspace[] = [
       { href: '/builder', label: l('Самбар', 'Dashboard'), icon: Home },
       { href: '/builder/team', label: l('Баг', 'Team'), icon: Users },
       { href: '/builder/submit', label: l('Төсөл илгээх', 'Submit project'), icon: Send },
-      ...(LIVE ? [{ href: '/builder/help', label: l('Тусламж', 'Help'), icon: LifeBuoy }] : []),
+      ...(LIVE ? [{ href: '/builder/help', label: l('Тусламж', 'Help'), icon: LifeBuoy }, { href: '/builder/community', label: l('Асуулт, хариулт', 'Community Q&A'), icon: MessagesSquare }] : []),
     ],
   },
   {
@@ -48,11 +48,20 @@ export const WORKSPACES: Workspace[] = [
     links: [
       { href: '/crew/check-in', label: l('QR check-in', 'QR check-in'), icon: QrCode },
       { href: '/crew/resources', label: l('Нөөц, хоол, бэлэг', 'Equipment, meals, merch'), icon: Package },
-      ...(LIVE ? [{ href: '/crew/help', label: l('Тусламжийн хүсэлт', 'Help requests'), icon: LifeBuoy }] : []),
+      ...(LIVE ? [{ href: '/crew/help', label: l('Тусламжийн хүсэлт', 'Help requests'), icon: LifeBuoy }, { href: '/crew/ops', label: l('Миний үүрэг', 'My duties'), icon: ShieldAlert }] : []),
     ],
   },
   { id: 'judge', label: l('Шүүгч', 'Judge'), home: '/judge', roles: ['judge'], links: [{ href: '/judge', label: l('Үнэлгээний дараалал', 'Review queue'), icon: Gavel }] },
-  { id: 'organizer', label: l('Зохион байгуулагч', 'Organizer'), home: '/organizer', roles: ['organizer', 'admin'], links: [{ href: '/organizer', label: l('Хяналтын самбар', 'Control dashboard'), icon: LayoutDashboard }] },
+  {
+    id: 'organizer',
+    label: l('Зохион байгуулагч', 'Organizer'),
+    home: '/organizer',
+    roles: ['organizer', 'admin'],
+    links: [
+      { href: '/organizer', label: l('Хяналтын самбар', 'Control dashboard'), icon: LayoutDashboard },
+      ...(LIVE ? [{ href: '/organizer/control', label: l('Удирдлагын төв', 'Control center'), icon: Sparkles }, { href: '/stage', label: l('Тайзны дэлгэц', 'Stage display'), icon: Monitor }] : []),
+    ],
+  },
 ];
 
 export const workspaceFor = (path: string) =>
@@ -169,6 +178,15 @@ function LiveGate({ ws, children }: { ws: Workspace; children: ReactNode }) {
         <button type="button" className="btn btn-dark mt-4" onClick={() => void refresh()}>
           {t('Дахин оролдох', 'Try again')}
         </button>
+      </div>
+    );
+  if (!allowed(ws, user?.roles) && user?.mfa?.staffPending)
+    return (
+      <div role="alert" className="anim-rise mx-auto max-w-md rounded-lg border-2 border-charcoal bg-paper p-6 text-center">
+        <KeyRound className="mx-auto size-8 text-cobalt" aria-hidden />
+        <p className="mt-3 text-lg font-bold">{t('Хоёр алхамт баталгаажуулалт шаардлагатай', 'Two-step verification required')}</p>
+        <p className="mt-1 text-sm text-muted">{t('Ажилтны эрх нээгдэхийн тулд баталгаажуулах аппын кодоо оруулна уу.', 'Enter the code from your authenticator app to unlock staff access.')}</p>
+        <Link href="/account#security" className="btn btn-primary mt-4">{t('Код оруулах', 'Enter code')}</Link>
       </div>
     );
   if (!allowed(ws, user?.roles))

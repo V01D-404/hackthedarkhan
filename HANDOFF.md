@@ -1,70 +1,129 @@
-# Hack the Darkhan · Хөгжүүлэлтийн гар дамжуулалт
+# HACK THE DARKHAN — engineering handoff
 
-## Бэлэн болсон
+> Товч (MN): Бүртгэлийн бүрэн маягт, асран хамгаалагчийн цахим зөвшөөрөл + зохион байгуулагчийн баталгаажуулалт, эвентийн
+> өдрийн баг бүрдүүлэлт, Claude-ийн техникийн дүгнэлт, шагнал/гэрчилгээ, удирдлагын төв, crew-ийн үүрэгт хандалт, тайзны
+> дэлгэц, TOTP, урилгаар бүртгэл, мэдээлэл татах/устгах, хадгалах хугацааг хэрэгжүүлж, туршсан. Production нь хуучин
+> хувилбар хэвээр (health 503); Vercel/Supabase-д эзэмшигчийн үйлдэл шаардлагатай (доор).
 
-- Нийтийн нүүрийг `066be009`-ийн WebGL баримал, гүйлгэхэд хөдөлдөг хэсгүүд, чиглэл сонгох самбар, цэс, хөлийн хэсэг, хуудас солигдох хөдөлгөөнтэй нь сэргээсэн. Үүсгэн байгуулагчид, хамтын ажиллагаа, бүртгэлийн бодит төлөвийг эх загварт оруулсан.
-- Хүслэнгийн танилцуулгын эх MP4-ийг вебд зориулж H.264, 1280 × 720 болгож, дуугүй тоглуулахаар багцалсан. Хөтөч зөвшөөрвөл автоматаар тоглоно. Хөдөлгөөн багасгах горим, дата хэмнэлтэд хэрэглэгч өөрөө тоглуулна. Нэвтрэлт, бүртгэл, нууц үг сэргээх дэлгэц дээр ижил тоглуулагчтай.
-- Эвентийн бүртгэл таван алхамтай. Сонголтын ноорог баталгаажсан хэрэглэгчийн бүртгэлд хадгалагдаж, хуудсаа дахин нээхэд сэргээгдэнэ. Асран хамгаалагчийн мэдээлэл болон зөвшөөрлийг зөвхөн эцсийн хүсэлтээр илгээнэ. Амжилттай бүртгүүлэхэд нооргийг устгана.
-- Шууд бүртгэл нийт болон чиглэлийн багтаамжийг нэг transaction-д шалгана. Асран хамгаалагчийн баталгаажуулалт суудал хадгалахгүй. Амжилттай бүртгэл нэг тасалбар, бүтээгчийн эрх үүсгэнэ. Давтан хүсэлт шинэ тасалбар үүсгэхгүй. Хуучин бүртгэл, аудит хадгалагдсан.
-- Hosted account болон эвентийн бүртгэл анхнаасаа хаалттай. Ажилтны эрхэд баталгаажсан имэйл, DB role, серверийн allowlist зэрэг хэрэгтэй. Нэвтрэх буцах замыг нэг газраас шалгана. Hosted outbox нь HTTP-ээр нууц холбоос гаргахгүй.
-- Бүтээгчийн дэвтэр, тусламж/ментор/тоног төхөөрөмжийн хувийн хүсэлт, ажилтны хариу ба мэдэгдэл нэмэгдсэн. Камерын QR нь зөвхөн нэвтрүүлэх зам дээр ажиллах зөвшөөрөлтэй. Гар ажиллагаа хэвээр.
-- Экспод оруулахад багийн зөвшөөрөл болон зохион байгуулагчийн баталгаа шаардлагатай. Хувийн файлууд, нотолгоо, гадаад холбоос нийтэд гарахгүй. Онооны нийтлэл төслийн зөвшөөрлийг өөрчлөхгүй. Шүүгчийн зөрчил/татгалзал evidence таталтыг хаана.
-- Тарвага туслах хуудасны буланд нээгдэж, цаад агуулгыг ашиглах боломжтой. Түгээмэл асуултад локал хариулна. Түлхүүртэй үед зөвхөн урьдчилан тодорхойлсон нийтийн сэдвийг Anthropic руу илгээнэ. Түүхий асуулт болон профайл дамжуулахгүй. Өдөрт хэрэглэгч/нэргүй хүсэлт гаргагчид 10, нийт 100 хүсэлтийг DB дээр хамтад нь тооцож, token хэрэглээг нэгтгэн хадгална.
+## Session 2026-11-29 (Claude Code)
+- **Start commit:** `167c548` (Codex `codex/htd-workshop`, fast-forwarded onto `nero/dazzling-fermi-knutp3`; nothing discarded).
+- **Branch:** `nero/dazzling-fermi-knutp3` (pushed). End commit: see `git log` — the commit containing this file.
+- Rules for all agents now live in `AGENTS.md`; `CLAUDE.md` points there.
 
-## Supabase
+## What now works (verified by tests and in a browser)
+- **Registration (7 steps)** `src/features/apply/live-apply.tsx`, `src/lib/registration.ts`: name/phone/age band; education,
+  school/org, grade, province, travel (conditional transport/arrival/departure/guidance); skills, interests; category, team
+  preference, team code, event-day matching opt-in; food, T-shirt size, restricted allergies/dietary/accessibility/comfort;
+  emergency contact; guardian block for minors (name, relationship, phone, email, drop-off/pick-up); rules, privacy and
+  cross-border notices (required), media and Expo permissions (optional, withdrawable). Progress, back navigation, validation,
+  final review. Only non-sensitive answers autosave to the server draft (never localStorage).
+- **Direct enrollment** `src/server/enrollment.ts`: one locked transaction checks lifecycle gate, verified email, approved
+  policy version, total + category capacity, then issues exactly one ticket (idempotent). Restricted data is stored in
+  `participant_sensitive`. Team code joins that team if same category + age cohort and not full.
+- **Guardian consent:** link emailed to the guardian's own address → `/guardian` page (first name only, policy version, DRAFT
+  label) → confirm or withdraw → organizer verifies independently (call-back or written form) → automatic enrollment if seats
+  remain. Pending consent holds no seat. Withdrawal revokes ticket/registration and keeps the record. Not presented as an
+  e-signature.
+- **Event-day team formation** `src/lib/matching.ts` + `startMatching/respondMatch/moveMatchMember/finalizeMatching`: pool =
+  checked in, not checked out, opted in, no team, not in an open suggestion. Hard constraints: same category, same age cohort,
+  2–4 members, no duplicates (re-validated before insert). Deterministic scoring (skill coverage, experience balance,
+  interests). Optional Claude ranking: one bounded batch, anonymous profiles, may only pick among engine-produced partitions.
+  Each member accepts/declines; all accept → team created in the same transaction with a free table. Organizer console:
+  pool, suggestions, answers, unmatched, manual moves (same cohort only), finalize/cancel.
+- **Judging:** Claude-assisted technical review (`src/server/ai-review.ts`): team consent checkbox on the submission form,
+  GitHub repo, organizer switch + daily budget; allow-listed files only (README/code/tests/manifests; denies .env, keys,
+  lockfiles, binaries, build dirs), secrets/emails/phones redacted, repo text marked untrusted, nothing executed; structured
+  observations (architecture, quality, completeness, functionality/testing evidence, defects, claimed vs demonstrated, file
+  references, limitations, confidence) and suggested functionality/feasibility subscores only; cached per
+  project revision + model + rubric version; a judge/organizer must verify with a note. Equivalent **human evidence checklist**
+  for all project types. Awards: one per category + Grand Prize, only for projects whose scores are all locked.
+  Certificates after publication (participation for checked-in people, winner certificates), public verification at
+  `/certificates?code=…`, revocation.
+- **Organizer control center** `/organizer/control`: team formation; guardian verification queue + stats (education, schools,
+  province, sizes) + registrations + CSV; results/awards/publication/certificates; incidents, tables/seating, merch stock,
+  run of show; sponsors (public only when approved AND published) + deliverables; school invitations; approved budget lines,
+  expenses, funding (+CSV); moderated Q&A + reports + personal-data requests; event facts (confirmed flags), Teams/Discord
+  links, AI switches/budgets/usage, staff duties, policy versions (draft → admin records owner approval), retention + legal
+  hold + purge (admin), founder invitations (admin).
+- **Crew** `/crew/ops`: duty-scoped (food → meal counts + allergies; merch → sizes + stock; safety → incidents + emergency
+  contacts; check-in → minor handover plans + tables). Check-out of a minor requires recording who collected them.
+- **Participant dashboard:** Tarvaga greeting with one next action, team code/table, event-day matching opt-in and suggestion
+  review, certificates, Teams/Discord (Discord hidden for the under-13 band), optional consents. **Community Q&A**
+  (`/builder/community`) is pre-moderated, anonymous when published, reportable. **Stage display** `/stage`.
+- **Accounts:** TOTP two-step verification (setup with QR, login step, staff roles held back until passed in hosted mode or
+  with `HTD_REQUIRE_MFA=1`); invite-only sign-up while public sign-up is closed (single-use, email-bound, expiring, hashed);
+  JSON export; self-service deletion (becomes a reviewed request during/after the event or under legal hold; last admin
+  protected); data requests. `npm run db:admin` no longer promotes an existing account unless its own password matches and
+  it is verified.
+- **Tarvaga AI** now uses the official SDK via `src/server/ai.ts`; same privacy rule (curated public topics only), DB quotas
+  (configurable 100/day global, 10/day per caller), day cache for public topic answers, token aggregation, no retries.
+- **Health:** `/api/health` returns a coarse `reason` (config | tls | auth | timeout | schema | unreachable). Hosted pool:
+  max 2 connections, verified TLS with optional `DATABASE_CA_CERT`.
 
-Зориулалтын төсөл `tctdrgyxyicaembagnzp` · `hack-the-darkhan` · Токио. Таван Drizzle migration бүртгэгдсэн. Нооргийн хүснэгт дээр RLS идэвхтэй, нэргүй хэрэглэгч унших эрхгүй, `htd_app` бичих эрхтэйг SQL-ээр шалгасан. `ops/supabase-private.sql` нь application хүснэгтүүд дээр RLS асааж, нийтийн API эрхийг хаадаг. `htd_app` нь хязгаарлагдсан runtime login. Audit хүснэгтэд устгах болон засах эрхгүй.
+## Database migrations
+- `drizzle/0005_platform_completion.sql` — **additive only** (new tables + nullable/defaulted columns; no drops/renames).
+- `ops/supabase-private.sql` now loops over every table in `public` (RLS on, `anon/authenticated` revoked, `htd_runtime`
+  DML via backend policy). Re-run it after each migration.
 
-SQL удирдлагын холболтоор synthetic мөр бичиж, дахин уншаад устгасан. `project-evidence` нь private bucket, 4 MB хязгаар, PNG/JPEG/WebP/PDF төрөлтэй. Workspace-ээс transaction pooler руу TCP хугацаа дууссан. Vercel-ээс DB холболт болон provider дээр файлын upload/download-ийг баталгаажуулаагүй.
+## Tests (this session, local, synthetic data only)
+- `npm run typecheck` ✓ · `npm run lint` ✓ (0 problems) · `npm run build:all` ✓
+- Playwright full suite: **90 passed, 1 skipped, 2 failed** on the first run — the 2 failures were the live browser journey
+  driving the old 5-step form; after updating that test (and fixing a real bug it exposed: size/education errors were not
+  shown client-side) the live + api projects re-ran: **40 passed, 1 skipped**.
+- New: `tests/unit/platform-logic.spec.ts` (matching constraints/determinism, TOTP RFC 6238 vector, AI-review file filter +
+  redaction, registration conditionals) and `tests/api/platform.spec.ts` (guardian flow + seat rules, restricted-data scoping,
+  CSV safety, team formation + IDOR, AI review refusal without key, award locks, certificates, TOTP, invitations, Q&A
+  moderation, export/deletion, retention gate, sponsor visibility).
+- Run with `PW_EXECUTABLE_PATH=/opt/pw-browsers/chromium npm test` where Edge is not installed.
 
-Шинэ орчинд database owner-ийн session/direct connection-оор `npm run db:migrate` ажиллуулж, дараа нь RLS/policies-г шалгана. Runtime нь `htd_app` болон transaction pooler ашиглана. DB backup/PITR-г Supabase төлөвлөгөөнөөс шалгаж, restore rehearsal хийнэ. Storage backup, цэвэрлэгээ, хэрэглэгчийн өгөгдөл хадгалах хугацааг тусдаа батална.
+## Visual QA (real browser, local live server with fictional fixtures)
+`node scripts/qa-platform.mjs http://localhost:3200 1440,390` — no horizontal overflow, no console errors (only the expected
+410 on an invalid guardian link). Curated captures in `qa/platform/`: home (3D sculpture intact), login video (390),
+builder dashboard, registration (390), populated team formation, populated stage, mobile suggestion card, people & consent,
+settings, judge, crew duties, account, finance. Fixed during QA: stale "we don't ask phone/school" header, untranslated status
+codes, tall mobile greeting banner, raw skill ids.
+
+## Supabase (`tctdrgyxyicaembagnzp`, Tokyo)
+- **Not verified this session:** the Supabase connector here has no permission on that project, so migration 0005 is **not
+  applied** and RLS was not re-run. Owner/next agent: with the owner connection run `npm run db:migrate`
+  (`DATABASE_MIGRATION_URL`), then `ops/supabase-private.sql`, then check advisors. Storage upload/download and backups/PITR
+  remain unverified.
 
 ## Vercel
+- `https://hackthedarkhan.vercel.app/api/health` → **503 `{"ok":false,"db":false}`** (old build; no `reason` field). The
+  previous preview is behind Vercel Authentication. The Vercel connector needs re-authentication, so project settings and
+  env vars were not read and **nothing was deployed or promoted**.
+- Owner dashboard actions (Project → Settings → Environment Variables, Production): set `DATABASE_URL` (runtime role, pooler
+  6543), `DATABASE_CA_CERT`, `APP_URL=https://hackthedarkhan.vercel.app`, `HTD_STAFF_EMAILS`, email provider vars,
+  keep `HTD_ACCOUNT_CREATION=closed`, `HTD_ENROLLMENT=closed`, `AI_ENABLED=0` until ready. If the earlier automated approval
+  rejection repeats, approve it in the dashboard yourself — agents must not bypass it. Then redeploy and read
+  `/api/health` `reason`.
 
-Vercel production-ийн орчны хувьсагч өөрчлөх хүсэлтийг автомат хяналт татгалзсан. Одоогийн нийтийн хувилбар хуучин commit дээр байна, health нь HTTP 503 буцаасан. Үйлдлийг дахин хийхээс өмнө production environment өөрчлөхийг owner тусад нь баталгаажуулна.
+## Environment variable names (values never recorded here)
+`DATABASE_URL` `DATABASE_MIGRATION_URL` `DATABASE_CA_CERT` `APP_URL` `SUPABASE_URL` `SUPABASE_SECRET_KEY`
+`SUPABASE_STORAGE_BUCKET` `HTD_STAFF_EMAILS` `HTD_ACCOUNT_CREATION` `HTD_ENROLLMENT` `HTD_CONSENT_VERSION` `HTD_INVITES`
+`HTD_REQUIRE_MFA` `HTD_HOSTED` `RESEND_API_KEY` `EMAIL_FROM` `SMTP_HOST` `SMTP_PORT` `SMTP_USER` `SMTP_PASS`
+`GOOGLE_CLIENT_ID` `GOOGLE_CLIENT_SECRET` `AI_ENABLED` `ANTHROPIC_API_KEY` `ANTHROPIC_MODEL` `ANTHROPIC_MATCHING_MODEL`
+`ANTHROPIC_REVIEW_MODEL` `GITHUB_REVIEW_TOKEN` `ADMIN_EMAIL` `ADMIN_PASSWORD` (one-time bootstrap only).
+Defaults: guide/matching `claude-haiku-5-5`, review `claude-opus-5-5` (server-side refusal fallback enabled for non-Haiku).
 
-Runtime тохиргоо `DATABASE_URL`, `APP_URL`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `SUPABASE_STORAGE_BUCKET`, `HTD_STAFF_EMAILS`. `DATABASE_MIGRATION_URL` нь migration ажиллуулах орчинд хэрэгтэй. `HTD_ACCOUNT_CREATION=closed`, `HTD_ENROLLMENT=closed`, `AI_ENABLED=0` эхлэх тохиргоо. `HTD_CONSENT_VERSION`-ийг батлагдсан зөвшөөрлийн бодлого гарсны дараа тохируулна.
+## Blockers (need the owner)
+1. Supabase migration 0005 + RLS re-run (no connector permission here).
+2. Vercel production env + redeploy (connector needs re-auth; provider approval must be done by the owner).
+3. Approved rules/privacy/guardian policy texts recorded in the console, and `HTD_CONSENT_VERSION` set — hosted registration
+   cannot open before this. Legal review, provider/processing-location approval, institutional permission.
+4. Email provider (Resend domain or SMTP) — hosted sign-up and guardian links need real delivery.
 
-Имэйлд `RESEND_API_KEY` болон `EMAIL_FROM`, эсвэл одоогийн SMTP хувьсагчид. Google ашиглах бол `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. AI-г ашиглах бол owner `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` оруулж, хүсвэл `AI_ENABLED=1` болон зохион байгуулагчийн тохиргоог идэвхжүүлнэ. Видео `public/media/htd-intro.mp4`-д багтсан. Нууц утгыг зөвхөн provider dashboard-аар оруулна.
+## Unfinished / known gaps
+- Malware scanning/quarantine for uploads is not implemented (type sniffing + size limits + private storage only).
+- Categories can be renamed/re-capacitated but not added (ids are fixed enums across demo + live).
+- Equipment request → lending is still a support request + crew loan, not one linked record.
+- Live AI review/matching were not exercised against the real API (no key in this environment); the no-key paths are tested.
+- Public `/schedule` page still shows the static proposed schedule; the managed run of show appears on `/stage` and dashboards.
+- Founder photos: designed placeholders remain until approved photos are supplied.
+- Drive handoff sync pending (no Drive write performed this session).
 
-## Үлдсэн ажил
-
-- Бүртгэлийн нэмэлт талбарууд, аялал, хоол, хүртээмжийн мэдээлэлд хэн хандах болон хэзээ устгах зохицуулалт. Эвентийн өдөр багуудыг багцаар санал болгож, гишүүн бүрээс баталгаа авах урсгал. Одоо сайн дурын санал, урилга, баг үүсгэх боломжууд ажиллана.
-- Provider хүргэлт, хадгалалтын файл хөдөлгөөн, pooled холболт болон утасны camera-г бодит орчинд шалгах. Malware scan/quarantine болон backup restore баталгаажуулах.
-- Guardian-ийн бүрэн e-consent, админд тусгай MFA, account export/deletion ба retention UI. Одоогоор staff-д серверийн allowlist ашиглаж байна.
-- Олон нийтэд зөвшөөрөлтэй Q&A болон report/moderation, Teams/Discord тохиргоо. Хувийн хүсэлтийн queue ажиллана.
-- Grand Prize, гэрчилгээ, тайзны самбар, суудал, хувцасны хэмжээ, incident бүртгэл, сургуулийн урилга, ивээн тэтгэгчийн өгөгдлийн удирдлага, төсөв ба зардал. Сонгосон нотолгоонд тулгуурласан шүүгчийн AI зөвлөгөө.
-- Хамтын ажиллагааны хэсэгт нийтлэх албан ёсны холбоо барих сувгийг батлах.
-- Бүртгэл нээхээс өмнө эзэмшигч эвентийн дүрэм, насны хамгаалалт, асран хамгаалагч, venue, хугацаа, багтаамж болон operational татан авалтыг батална.
-
-## Дахин ажиллуулах
-
-- Локал шалгалт `npm ci`, `npm run typecheck`, `npm run lint`, `npm run build:all`, `npm test`.
-- Суулгасан Chromium ашиглах бол `PW_EXECUTABLE_PATH=/usr/bin/chromium npm test`. Live тестүүд дотроо synthetic PGlite ашиглана. Hosted сангийн URL, production mail provider-ийг тестийн орчинд дамжуулахгүй.
-- Demo `npm run build:demo` дараа `npm run start:demo`. Эвентийн бэлтгэлд public account болон enrollment gate-ийг хаалттай байлгана.
-- Hosted smoke `POST /api/auth/register` → 403, PostgreSQL тохиргоогүй үед `GET /api/health` → 503, `GET /api/admin/outbox` → 404.
-- Эхний админ хэрэгтэй бол зөвшөөрсөн орчинд `ADMIN_EMAIL` болон `ADMIN_PASSWORD`-оор нэг удаа bootstrap хийж, дараа нь тэдгээрийг орчноос авна. Hosted эрх ашиглах баталгаажсан имэйлийг `HTD_STAFF_EMAILS`-д оруулна.
-- GitHub ажлын салбар `codex/htd-workshop`.
-
-
-## Хөтчийн зураг
-
-| Дэлгэц | 1440 px | 390 px |
-| --- | --- | --- |
-| Эх хувилбарын нүүр | [Нүүр](qa/recovery/original-home-1440.png) | [Нүүр](qa/recovery/original-home-390.png) |
-| Сэргээсэн нүүр | [Нүүр](qa/recovery/restored-home-1440.png) | [Нүүр](qa/recovery/restored-home-390.png) |
-| Гүйлгэлтийн үеийн нүүр | [Зорилго](qa/recovery/restored-scroll-1440.png) | [Зорилго](qa/recovery/restored-scroll-390.png) |
-| Оролцогчийн самбар | [Самбар](qa/recovery/builder-1440.png) | [Самбар](qa/recovery/builder-390.png) |
-| Зохион байгуулагчийн самбар | [Самбар](qa/recovery/organizer-1440.png) | [Самбар](qa/recovery/organizer-390.png) |
-| Чиглэл сонгосон | [Чиглэл](qa/recovery/restored-tracks-1440.png) | [Чиглэл](qa/recovery/restored-tracks-390.png) |
-| Видео тоглож буй нэвтрэлт | [Нэвтрэлт](qa/recovery/auth-playing-1440.png) | [Нэвтрэлт](qa/recovery/auth-playing-390.png) |
-| Тарвага туслах | [Харилцан яриа](qa/recovery/tarvaga-chat-1440.png) | [Харилцан яриа](qa/recovery/tarvaga-chat-390.png) |
-
-Эдгээр зургийг дотоод туршилтын орчинд авсан. Тэнд зөвхөн зохиомол бүртгэл ашигласан.
-
-## Код ба баталгаажуулалт
-
-- Хэрэгжүүлэлтийн commit [`c721f3d`](https://github.com/V01D-404/hackthedarkhan/commit/c721f3da9fad0f9dd3be654072cc094c271e125f). Ажлын салбар `codex/htd-workshop`.
-- TypeScript, ESLint болон live/demo build амжилттай. Бодит MP4 локал хөтөч дээр тоглож, түр зогссон. 1440 болон 390 px-д дуугүй автоматаар тоглох, хөдөлгөөн багасгасан үед гараар тоглуулахыг шалгасан.
-- WebGL идэвхтэй эх болон сэргээсэн нүүрийг 1440, 390 px-д харьцуулж, чиглэл сонгох, гүйлгэх хөдөлгөөн, меню, Тарвага туслахыг шалгасан. 390 px-д Тарваганы товч аяллын удирдлагын дээр байрлаж, бүртгэлийн товчийг дарах боломжтой.
-- Playwright-ийн 79 шалгалт амжилттай. 360–1920 px-ийн өргөний шалгалтыг нэг удаа ажиллуулсан тул гар утасны давхардсан хувилбарыг алгассан.
+## Next concrete action
+Owner: re-authenticate Vercel and Supabase connectors (or run the steps above yourself) → apply migration 0005 + RLS →
+set production env → redeploy → `curl /api/health` → create the first admin with `npm run db:admin` (one-time), enable
+TOTP, add founders with **Control center → Settings → Private testing invitations**, add their emails to `HTD_STAFF_EMAILS`.

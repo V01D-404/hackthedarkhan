@@ -185,6 +185,7 @@ export async function organizerOps(user: SessionUser) {
     db.select().from(s.certificates).orderBy(desc(s.certificates.createdAt)).limit(400),
     rows<{ id: string; name: string; total: number; given: number }>(await db.execute(sql`select i.id, i.name, i.total, (select count(*)::int from merchandise_distributions d where d.item_id = i.id) as given from merchandise_inventory i order by i.id`)),
   ]);
+  const tableTeams = rows<{ id: string; team: string | null }>(await db.execute(sql`select v.id, t.name as team from venue_tables v left join teams t on t.table_id = v.id`));
   // Team formation: latest session with proposals, the current pool and who is left over.
   const [session] = await db.select().from(s.matchingSessions).orderBy(desc(s.matchingSessions.createdAt)).limit(1);
   const proposals = session ? await db.select().from(s.matchingProposals).where(eq(s.matchingProposals.sessionId, session.id)) : [];
@@ -235,7 +236,7 @@ export async function organizerOps(user: SessionUser) {
     qa: qa.map((q) => ({ id: q.id, question: q.question, answer: q.answer, status: q.status, reports: reports.filter((r) => r.postId === q.id).map((r) => r.reason) })),
     dataRequests: requests.map((r) => ({ id: r.id, kind: r.kind, detail: r.detail, status: r.status, resolution: r.resolution, at: fmtTime(r.createdAt) })),
     policies: policies.map((p) => ({ id: p.id, kind: p.kind, version: p.version, titleMn: p.titleMn, titleEn: p.titleEn, bodyMn: p.bodyMn, bodyEn: p.bodyEn, status: p.status })),
-    duties, tables, schedule, merch, invites,
+    duties, tables: tables.map((tb) => ({ ...tb, team: tableTeams.find((x) => x.id === tb.id)?.team ?? null })), schedule, merch, invites,
   };
 }
 
