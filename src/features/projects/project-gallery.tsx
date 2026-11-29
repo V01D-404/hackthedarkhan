@@ -26,7 +26,7 @@ export function ProjectsIntro() {
       <>
         <p className="eyebrow text-muted">{t('Төслийн галерей', 'Project gallery')}</p>
         <h1 className="display-xl mt-4 text-[clamp(3rem,9vw,6.5rem)]">{t('Экспо.', 'Expo.')}</h1>
-        <p className="mt-6 max-w-2xl text-lg leading-8 text-muted">{t('Төслүүд үр дүн нийтлэгдсэний дараа энд гарна.', 'Projects appear here once results are published.')}</p>
+        <p className="mt-6 max-w-2xl text-lg leading-8 text-muted">{t('Зөвшөөрөлтэй, баталгаажсан төслүүд энд гарна.', 'Projects appear here once results are published.')}</p>
       </>
     );
   return (
@@ -56,7 +56,7 @@ export function ProjectGallery() {
   const [cat, setCat] = useState<CategoryId | 'all'>('all');
   const [kind, setKind] = useState<ProjectKind | 'all'>('all');
 
-  const submitted = state.projects.filter((p) => p.status === 'submitted');
+  const submitted = state.projects.filter((p) => p.status === 'submitted' && (!LIVE || p.publicProject));
   const list = useMemo(() => submitted.filter((p) => (cat === 'all' || p.category === cat) && (kind === 'all' || p.kind === kind)), [submitted, cat, kind]);
   const leaders = state.resultsPublished ? categoryLeaders(state) : [];
   const leaderIds = new Set(leaders.map((x) => x.leader?.project.id).filter(Boolean));

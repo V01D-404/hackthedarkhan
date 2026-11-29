@@ -13,6 +13,8 @@ import { StoreGate } from '@/components/ui/store-gate';
 import { EVENT, SCHEDULE } from '@/lib/demo/config';
 import { currentApplicant, membersOf, pendingInvites, projectOfTeam, readiness, teamOf } from '@/lib/demo/selectors';
 import { useDemo } from '@/lib/demo/store';
+import { NotificationList } from '@/features/support/support-panel';
+import { TarvagaGuide } from '@/features/guide/tarvaga-guide';
 import { TicketCard } from '@/features/ticket/ticket-card';
 import { l } from '@/lib/i18n/core';
 import { useLang } from '@/lib/i18n/lang';
@@ -24,14 +26,16 @@ const NOTICES = [
 ];
 
 export function BuilderDashboard() {
-  const { state } = useDemo();
+  const { state, user } = useDemo();
   const { t } = useLang();
   const me = currentApplicant(state);
   return (
     <>
-      <PageHeader eyebrow="Builder" status={<DemoTag />} title={me ? t(`Сайн уу, ${me.displayName}`, `Hi, ${me.displayName}`) : t('Builder самбар', 'Builder dashboard')}
+      <TarvagaGuide />
+      <Image src={ASSETS.mascot.src} alt="" width={48} height={70} className="mb-2 h-16 w-auto motion-safe:animate-[workshop-arrive_.55s_ease-out]" />
+      <PageHeader eyebrow="Бүтээгч" status={LIVE ? undefined : <DemoTag />} title={me || user ? 'Сайн уу, ' + (me?.displayName ?? user?.displayName) : 'Бүтээгчийн самбар'}
         lede={LIVE ? undefined : t('Тасалбар, баг, хуваарь, илгээлт — нэг дор. Бүх мэдээлэл зохиомол, зөвхөн энэ браузерт.', 'Ticket, team, schedule and submission in one place. Everything is fictional and stays in this browser.')} />
-      <StoreGate>{me ? <Dashboard /> : <NoApplicant />}</StoreGate>
+      <StoreGate>{me && (!LIVE || me.status === 'accepted') ? <Dashboard /> : <NoApplicant />}</StoreGate>
     </>
   );
 }
@@ -41,14 +45,14 @@ function NoApplicant() {
   return (
     <EmptyState
       icon={<UserPlus />}
-      title={LIVE ? t('Та өргөдөл илгээгээгүй байна', 'You have not applied yet') : t('Энэ demo сешнд өргөдөл алга', 'No application in this demo session')}
+      title={LIVE ? t('Та хакатонд бүртгүүлээгүй байна', 'You have not applied yet') : t('Энэ demo сешнд өргөдөл алга', 'No application in this demo session')}
       action={
         <ButtonLink href="/apply" variant="primary">
-          {t('Бүртгэлийн загвар бөглөх', 'Fill in the application mock-up')} <ArrowRight className="size-4" aria-hidden />
+          {LIVE ? 'Бүртгэлийн төлөв харах' : 'Бүртгэлийн загвар бөглөх'} <ArrowRight className="size-4" aria-hidden />
         </ButtonLink>
       }
     >
-      {t('Builder самбар нь бүртгэлийн загвар илгээсний дараа QR тасалбартайгаа нээгдэнэ.', 'The builder dashboard opens with your QR ticket once the application mock-up is sent.')}
+      {LIVE ? 'Шаардлага хангасан бүртгэл баталгаажмагц тасалбар бэлэн болно.' : 'Туршилтын бүртгэлээр жишээ тасалбар гарна.'}
     </EmptyState>
   );
 }
@@ -61,7 +65,7 @@ function Dashboard() {
   const members = membersOf(state, team);
   const pending = pendingInvites(state, team?.id);
   const project = projectOfTeam(state, team?.id);
-  const steps = readiness(state, me);
+  const steps = readiness(state, me, LIVE);
   const done = steps.filter((s) => s.done).length;
   const nextStep = steps.find((s) => !s.done);
 
@@ -70,7 +74,7 @@ function Dashboard() {
       <div className="space-y-6 xl:col-span-8">
         {/* Closure: partial progress makes the whole journey legible */}
         <Panel
-          title={t('Бэлэн байдал', 'Readiness')}
+          title={t('Бүтээгчийн дэвтэр', 'Readiness')}
           eyebrow={t(`${done}/${steps.length} алхам`, `${done}/${steps.length} steps`)}
           id="readiness"
           actions={
@@ -188,7 +192,7 @@ function Dashboard() {
       </div>
 
       <div className="space-y-6 xl:col-span-4">
-        {(!LIVE || me.ticketToken) && <TicketCard applicant={me} />}
+        {(!LIVE || me.ticketToken) && <div id="ticket"><TicketCard applicant={me} /></div>}
         <Panel title="Merch" eyebrow={t('Концепц', 'Concept')} id="merch" bodyClassName="p-0">
           <div className="relative">
             <Image src={ASSETS.badges.src} width={ASSETS.badges.w} height={ASSETS.badges.h} alt={t('BUILDER, CREW бэйж ба тарвага стикер — концепц mockup', 'BUILDER and CREW badges and marmot stickers — concept mockup')} sizes="(min-width: 1280px) 30vw, 100vw" className="aspect-[16/9] w-full object-cover" />
@@ -201,7 +205,9 @@ function Dashboard() {
             <StatusTag tone={me.checkIn.merch ? 'success' : 'neutral'}>{me.checkIn.merch ? t('Авсан', 'Received') : t('Check-in үед', 'At check-in')}</StatusTag>
           </div>
         </Panel>
+        {LIVE && <NotificationList />}
         <Panel title={t('Тусламж', 'Help')} eyebrow={t('Эвентийн өдөр', 'Event day')} id="help">
+          {LIVE && <Link href="/builder/help" className="link-underline mb-3 inline-block">Ментор, төхөөрөмж эсвэл тусламж хүсэх</Link>}
           <p className="flex gap-2 text-sm leading-6 text-muted">
             <LifeBuoy className="mt-0.5 size-4 shrink-0 text-cobalt" aria-hidden />
             {t(

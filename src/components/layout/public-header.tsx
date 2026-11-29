@@ -6,7 +6,6 @@ import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { Wordmark } from '@/components/brand/brand';
 import { MiniSculpture, RayBurst, type MiniPose } from '@/components/signal/signal';
-import { LangSwitch } from '@/components/ui/lang-switch';
 import { cx } from '@/components/ui/primitives';
 import { LIVE } from '@/lib/app-mode';
 import { EVENT } from '@/lib/demo/config';
@@ -19,7 +18,7 @@ const NAV = [
   { href: '/tracks', label: l('Чиглэлүүд', 'Tracks') },
   { href: '/schedule', label: l('Хуваарь', 'Schedule') },
   { href: '/projects', label: l('Төслүүд', 'Projects') },
-  { href: '/faq', label: l('FAQ', 'FAQ') },
+  { href: '/faq', label: l('Асуулт, хариулт', 'FAQ') },
 ];
 
 // Each destination re-poses the three rays of the mark (same shapes, different arrangement).
@@ -30,7 +29,7 @@ const MENU: { href: string; label: L; note: L; pose: MiniPose }[] = [
   { href: '/tracks', label: l('Чиглэлүүд', 'Tracks'), note: l('Гурван чиглэл', 'Three tracks'), pose: [ray(-26, 30, -97, 0.56), ray(0, 30, -90, 0.6), ray(26, 30, -83, 0.56)] },
   { href: '/schedule', label: l('Хуваарь', 'Schedule'), note: l('08:00 → 20:00', '08:00 → 20:00'), pose: [ray(0, 2, -90, 0.5), ray(0, 2, 30, 0.38), ray(0, 2, 150, 0.26)] },
   { href: '/projects', label: l('Төслүүд', 'Projects'), note: l('Төслийн галерей', 'Project gallery'), pose: [ray(-29, -22, 0, 0.58), ray(-29, 0, 0, 0.58), ray(-29, 22, 0, 0.58)] },
-  { href: '/faq', label: l('FAQ', 'FAQ'), note: l('Асуулт, хариулт', 'Questions, answers'), pose: [ray(-30, 28, -64, 0.66), ray(2, 28, -64, 0.42), ray(22, 28, -64, 0.24)] },
+  { href: '/faq', label: l('Асуулт, хариулт', 'FAQ'), note: l('Асуулт, хариулт', 'Questions, answers'), pose: [ray(-30, 28, -64, 0.66), ray(2, 28, -64, 0.42), ray(22, 28, -64, 0.24)] },
 ];
 
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
@@ -110,7 +109,6 @@ export function PublicHeader() {
               {t(EVENT.monthLabel)} · {t(EVENT.dateStatus)} · {t('Бодит бүртгэл нээгдээгүй', 'Real registration not open')}
             </span>
           </p>
-          <LangSwitch tone="dark" />
         </div>
       </div>
       <div className="relative border-b border-line bg-cream/95 backdrop-blur-[2px]">
@@ -221,7 +219,6 @@ export function PublicHeader() {
           <div className="sm-item flex shrink-0 flex-wrap items-center justify-between gap-4 border-t border-charcoal-3 py-5" style={{ '--i': MENU.length + 1 } as CSSProperties}>
             <span className="flex items-center gap-4">
               <MiniSculpture pose={shown.pose} className="size-12 text-orange lg:hidden" />
-              <LangSwitch tone="dark" size="lg" />
             </span>
             <span className="flex items-center gap-2">
               <Link href="/about#proposal" onClick={close} className="btn border border-charcoal-3 text-on-dark hover:border-on-dark">

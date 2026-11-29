@@ -36,7 +36,12 @@ const nextConfig: NextConfig = {
     ? {}
     : {
         async headers() {
-          return [{ source: '/:path*', headers: securityHeaders }];
+          return [
+            { source: '/:path*', headers: securityHeaders },
+            ...(live ? [{ source: '/crew/check-in', headers: [{
+              key: 'Permissions-Policy', value: 'camera=(self), microphone=(), geolocation=(), payment=()',
+            }] }] : []),
+          ];
         },
       }),
 };

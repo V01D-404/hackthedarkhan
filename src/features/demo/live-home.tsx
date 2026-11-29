@@ -14,8 +14,8 @@ import { l, type L } from '@/lib/i18n/core';
 import { useLang } from '@/lib/i18n/lang';
 
 const STATUS: Record<string, { tone: 'info' | 'success' | 'warning' | 'danger'; label: L; next: L }> = {
-  review: { tone: 'info', label: l('Хянагдаж буй', 'In review'), next: l('Зохион байгуулагч хянаж байна.', 'Organizers are reviewing it.') },
-  accepted: { tone: 'success', label: l('Хүлээн авсан', 'Accepted'), next: l('Багаа бүрдүүлээд төслөө бэлдээрэй.', 'Build your team and get your project ready.') },
+  review: { tone: 'info', label: l('Зөвшөөрөл шаардлагатай', 'In review'), next: l('Асран хамгаалагчийн зөвшөөрлийн төлөвөө шалгана уу.', 'Organizers are reviewing it.') },
+  accepted: { tone: 'success', label: l('Бүртгэгдсэн', 'Accepted'), next: l('Багаа бүрдүүлээд төслөө бэлдээрэй.', 'Build your team and get your project ready.') },
   waitlist: { tone: 'warning', label: l('Хүлээлгэд', 'Waitlisted'), next: l('Суудал гарвал мэдэгдэнэ.', 'We will tell you if a seat opens.') },
   rejected: { tone: 'danger', label: l('Татгалзсан', 'Not accepted'), next: l('Энэ удаад хүлээн аваагүй.', 'Not accepted this time.') },
 };
@@ -31,7 +31,7 @@ export function LiveHome() {
 
   return (
     <>
-      <PageHeader eyebrow="Event OS" status={<StatusTag tone="pending">{t(lifecycleLabel(extra?.lifecycle))}</StatusTag>} title={t(`Сайн уу, ${user.displayName}`, `Hi, ${user.displayName}`)} />
+      <PageHeader eyebrow="Эвентийн хэсэг" status={<StatusTag tone="pending">{t(lifecycleLabel(extra?.lifecycle))}</StatusTag>} title={t(`Сайн уу, ${user.displayName}`, `Hi, ${user.displayName}`)} />
       {!user.emailVerified && (
         <Link href="/account" className="anim-rise mb-6 flex items-center gap-3 rounded-md border border-dashed border-warning bg-warning-soft p-4 font-semibold text-warning">
           <MailWarning className="size-5 shrink-0" aria-hidden />
@@ -49,7 +49,7 @@ export function LiveHome() {
                 <p className="text-muted">{extra?.applicationsOpen ? t('Та өргөдөл илгээгээгүй байна.', 'You have not applied yet.') : t('Өргөдөл хүлээн авах хугацаа нээгдээгүй.', 'Applications are not open.')}</p>
                 {extra?.applicationsOpen && (
                   <Link href="/apply" className="btn btn-primary">
-                    {t('Өргөдөл илгээх', 'Apply')} <ArrowRight className="size-4" aria-hidden />
+                    {t('Бүртгүүлэх', 'Apply')} <ArrowRight className="size-4" aria-hidden />
                   </Link>
                 )}
               </div>

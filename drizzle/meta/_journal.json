@@ -15,6 +15,20 @@
       "when": 1795859196516,
       "tag": "0001_motionless_sauron",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795958144956,
+      "tag": "0002_workshop_controls",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795958722313,
+      "tag": "0003_private_support",
+      "breakpoints": true
     }
   ]
 }

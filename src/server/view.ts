@@ -1,8 +1,9 @@
 // Role-scoped read model. Every screen renders from ONE object shaped like the client store's
 // DemoState, but here it is built from PostgreSQL and filtered by what this user may see.
 // Nothing outside the caller's scope is ever serialised (protection against IDOR / over-fetching).
-import { asc, desc, eq, isNull } from 'drizzle-orm';
+import { asc, desc, eq, isNull, sql } from 'drizzle-orm';
 import type { Applicant, Assignment, DemoState, EquipmentItem, Invite, JudgeProfile, Loan, LogEntry, LogKind, Project, Score, Team } from '@/lib/demo/types';
+import { accountCreationEnabled, enrollmentEnabled, hosted } from './access-policy';
 import { hasRole, type SessionUser } from './auth/session';
 import { EVENT_ID, getDb, schema } from './db/client';
 import type { Lifecycle, Role } from './db/schema';
@@ -18,10 +19,17 @@ export interface LiveExtra {
   /** Sign-in options and whether this server can deliver email at all. */
   auth: { google: boolean; email: boolean };
   applicationsOpen: boolean;
+  signupOpen: boolean;
+  guideEnabled?: boolean;
+  notifications?: { id: string; message: string; read: boolean }[];
+  support?: { id: string; kind: 'help' | 'mentor' | 'equipment'; message: string; answer: string | null; resolved: boolean }[];
+  supportDesk?: LiveExtra['support'];
+  trackSeats: { id: string; capacity: number; used: number }[];
   me: null | {
     applicationStatus: string | null;
     guardianRequired: boolean;
     guardianVerified: boolean;
+    guardianRecorded: boolean;
     emailVerified: boolean;
   };
   announcements: { id: string; title: string; body: string; audience: string; at: string }[];
@@ -138,32 +146,33 @@ export async function buildView(user: SessionUser | null): Promise<{ state: Demo
   // ── projects, judging ──
   const published = settings.resultsPublished;
   const myAssignments = asgRows.filter((a) => isJudge && a.judgeId === user!.id);
-  const visibleProject = (p: (typeof projectRows)[number]) =>
-    isOrg || (myTeamId && p.teamId === myTeamId) || myAssignments.some((a) => a.projectId === p.id && p.status === 'submitted') || (published && p.status === 'submitted');
-  const assetsByProject = new Map<string, string[]>();
-  for (const a of assets) assetsByProject.set(a.projectId, [...(assetsByProject.get(a.projectId) ?? []), a.fileName]);
-  const projects: Project[] = projectRows.filter(visibleProject).map((p) => ({
-    id: p.id,
-    teamId: p.teamId,
-    status: p.status,
-    title: p.title,
-    category: p.trackId as Project['category'],
-    kind: p.kind,
-    problem: p.problem,
-    solution: p.solution,
-    evidence: p.evidence,
-    repoUrl: p.repoUrl,
-    demoUrl: p.demoUrl,
-    mockFiles: assetsByProject.get(p.id) ?? [],
-    aiUse: p.aiUse,
-    aiDetail: p.aiDetail,
-    priorWork: p.priorWork,
-    priorWorkDetail: p.priorWorkDetail,
-    updatedAt: fmtTime(p.updatedAt) ?? '',
-    submittedAt: fmtTime(p.submittedAt),
-    origin: myTeamId && p.teamId === myTeamId ? 'session' : 'seed',
-  }));
-  const projectIds = new Set(projects.map((p) => p.id));
+  const activeAssignments = myAssignments.filter((assignment) => assignment.status === 'open' && !conflicts.some((conflict) => conflict.assignmentId === assignment.id));
+  const privateProject = (project: (typeof projectRows)[number]) =>
+    isOrg || project.teamId === myTeamId || (project.status === 'submitted' && activeAssignments.some((a) => a.projectId === project.id));
+  const publicProject = (project: (typeof projectRows)[number]) =>
+    project.status === 'submitted' && project.expoConsent && project.expoApproved;
+  const assetsByProject = new Map<string, { id: string; name: string }[]>();
+  for (const asset of assets) {
+    const files = assetsByProject.get(asset.projectId) ?? [];
+    files.push({ id: asset.id, name: asset.fileName });
+    assetsByProject.set(asset.projectId, files);
+  }
+  const projects: Project[] = projectRows.filter((p) => privateProject(p) || publicProject(p)).map((p) => {
+    const internal = privateProject(p);
+    const files = internal ? assetsByProject.get(p.id) ?? [] : [];
+    return {
+      id: p.id, teamId: p.teamId, status: p.status, title: p.title,
+      category: p.trackId as Project['category'], kind: p.kind, problem: p.problem, solution: p.solution,
+      evidence: internal ? p.evidence : '', repoUrl: internal ? p.repoUrl : '', demoUrl: internal ? p.demoUrl : '',
+      mockFiles: files.map((asset) => asset.name), privateFiles: files,
+      aiUse: internal ? p.aiUse : 'none', aiDetail: internal ? p.aiDetail : '',
+      priorWork: internal && p.priorWork, priorWorkDetail: internal ? p.priorWorkDetail : '',
+      expoConsent: internal && p.expoConsent, expoApproved: internal && p.expoApproved, publicProject: publicProject(p),
+      updatedAt: fmtTime(p.updatedAt) ?? '', submittedAt: fmtTime(p.submittedAt),
+      origin: myTeamId && p.teamId === myTeamId ? 'session' : 'seed',
+    };
+  });
+  const projectIds = new Set(projects.filter((p) => p.publicProject).map((p) => p.id));
 
   const conflictOf = new Map(conflicts.map((c) => [c.assignmentId, c.reason]));
   const asgVisible = asgRows.filter((a) => isOrg || (isJudge && a.judgeId === user!.id));
@@ -253,23 +262,39 @@ export async function buildView(user: SessionUser | null): Promise<{ state: Demo
     merchTotal: merchInv[0]?.total ?? 0,
     submissionDeadline: settings.submissionDeadline?.toISOString() ?? null,
     auth: { google: googleEnabled(), email: emailTransport() !== 'none' },
-    applicationsOpen: lifecycle === 'REGISTRATION_OPEN' || lifecycle === 'INTERNAL_TESTING',
+    signupOpen: accountCreationEnabled(),
+    guideEnabled: isOrg ? settings.guideEnabled : undefined,
+    applicationsOpen: enrollmentEnabled() && (lifecycle === 'REGISTRATION_OPEN' || (!hosted() && process.env.HTD_ENROLLMENT === 'local-test' && lifecycle === 'INTERNAL_TESTING')),
+    trackSeats: (await db.select().from(s.tracks).where(eq(s.tracks.eventId, EVENT_ID))).map((track) => ({
+      id: track.id, capacity: track.proposedSeats, used: live.filter(({ a }) => a.trackId === track.id && a.status === 'accepted').length,
+    })),
     me: null,
     announcements: announcements
       .filter((a) => a.audience === 'all' || isOrg || (a.audience === 'builders' && isBuilder) || (a.audience === 'crew' && isCrew) || (a.audience === 'judges' && isJudge))
       .map((a) => ({ id: a.id, title: a.title, body: a.body, audience: a.audience, at: fmtTime(a.publishedAt) ?? '' })),
   };
   if (user) {
+    const [notices, support, supportDesk] = await Promise.all([
+      db.select().from(s.notifications).where(eq(s.notifications.userId, user.id)).orderBy(desc(s.notifications.createdAt)).limit(15),
+      db.select().from(s.supportRequests).where(eq(s.supportRequests.userId, user.id)).orderBy(sql`${s.supportRequests.resolvedAt} asc nulls first`, desc(s.supportRequests.createdAt)).limit(100),
+      isCrew ? db.select().from(s.supportRequests).orderBy(desc(s.supportRequests.createdAt)).limit(100) : [],
+    ]);
+    extra.notifications = notices.map((row) => ({ id: row.id, message: row.messageMn, read: !!row.readAt }));
+    const mapSupport = (row: typeof s.supportRequests.$inferSelect) => ({ id: row.id, kind: row.kind, message: row.message, answer: row.answer, resolved: !!row.resolvedAt });
+    extra.support = support.map(mapSupport);
+    if (isCrew) extra.supportDesk = supportDesk.map(mapSupport);
     const consents = myApp || isOrg ? await db.select().from(s.consentRecords).where(eq(s.consentRecords.kind, 'guardian')) : [];
-    const mine = myApp ? consents.find((c) => c.applicationId === myApp.id) : undefined;
+    const policyVersion = process.env.HTD_CONSENT_VERSION ?? 'TEST';
+    const mine = myApp ? consents.find((c) => c.applicationId === myApp.id && c.policyVersion === policyVersion) : undefined;
     extra.me = {
       applicationStatus: myApp?.status ?? null,
       guardianRequired: !!myApp && myApp.ageBand !== 'Open',
       guardianVerified: !!mine?.verifiedAt,
+      guardianRecorded: !!mine,
       emailVerified: user.emailVerified,
     };
     if (isOrg) {
-      extra.consent = Object.fromEntries(consents.filter((c) => c.applicationId).map((c) => [c.applicationId!, { guardian: true, verified: !!c.verifiedAt, guardianName: c.guardianName ?? '', guardianContact: c.guardianContact ?? '' }]));
+      extra.consent = Object.fromEntries(consents.filter((c) => c.applicationId && c.policyVersion === policyVersion).map((c) => [c.applicationId!, { guardian: true, verified: !!c.verifiedAt, guardianName: c.guardianName ?? '', guardianContact: c.guardianContact ?? '' }]));
       const us = await db
         .select({ id: s.users.id, email: s.users.email, v: s.users.emailVerifiedAt, d: s.users.disabledAt, f: s.users.isFixture, name: s.userProfiles.displayName })
         .from(s.users)

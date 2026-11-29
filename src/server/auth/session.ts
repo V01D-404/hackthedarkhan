@@ -3,6 +3,7 @@ import { and, eq, gt } from 'drizzle-orm';
 import { cookies } from 'next/headers';
 import { getDb, schema } from '../db/client';
 import type { Role } from '../db/schema';
+import { staffAllowed } from '../access-policy';
 import { env } from '../env';
 import { forbidden, unauthorized } from '../http';
 import { hashToken, newToken } from './password';
@@ -65,7 +66,7 @@ export async function loadUser(userId: string): Promise<SessionUser | null> {
     .where(eq(schema.users.id, userId));
   if (!u || u.disabled) return null;
   const roles = await db.select({ role: schema.userRoles.role }).from(schema.userRoles).where(eq(schema.userRoles.userId, userId));
-  return { id: u.id, email: u.email, displayName: u.displayName ?? u.email.split('@')[0], emailVerified: !!u.verified, roles: roles.map((r) => r.role), isFixture: u.isFixture };
+  return { id: u.id, email: u.email, displayName: u.displayName ?? u.email.split('@')[0], emailVerified: !!u.verified, roles: roles.map((r) => r.role).filter((role) => role === 'applicant' || role === 'builder' || (!!u.verified && staffAllowed(u.email))), isFixture: u.isFixture };
 }
 
 /** The signed-in user, or null. Roles are read from the database on every request — never from the client. */

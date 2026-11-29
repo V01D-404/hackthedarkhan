@@ -4,11 +4,13 @@
 // Accounts are open to everyone and activated by a link sent to the address; Google Sign-In is offered
 // when the server has it configured. Applying to the hackathon is a separate step inside the platform.
 import { ArrowRight, CircleAlert, KeyRound, LoaderCircle, LogOut, MailCheck, MailWarning, RotateCw, ShieldCheck } from 'lucide-react';
+import Image from 'next/image';
+import { ASSETS } from '@/components/brand/assets';
+import { safeReturnPath } from '@/lib/safe-return';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Container } from '@/components/public/sections';
-import { Reveal } from '@/components/motion/reveal';
 import { StatusTag } from '@/components/ui/primitives';
 import { useToast } from '@/components/ui/toast';
 import { useDemo } from '@/lib/demo/store';
@@ -40,18 +42,50 @@ export const lifecycleLabel = (v: string | undefined): L => (v && LIFECYCLE_LABE
 function Shell({ eyebrow, title, children, aside }: { eyebrow: ReactNode; title: ReactNode; children: ReactNode; aside?: ReactNode }) {
   return (
     <section className="border-b border-line">
-      <Container className="grid gap-10 py-14 lg:grid-cols-12 lg:py-20">
-        <Reveal className="lg:col-span-6">
-          <p className="eyebrow text-muted">{eyebrow}</p>
-          <h1 className="display-xl mt-4 text-[clamp(3rem,8vw,5.5rem)]">{title}</h1>
-          {aside && <div className="mt-6 max-w-md text-[1.0625rem] leading-7 text-muted">{aside}</div>}
-        </Reveal>
-        <Reveal delay={80} className="lg:col-span-5 lg:col-start-8">
-          <div className="rounded-lg border-2 border-charcoal bg-paper p-6 shadow-[8px_8px_0_0_var(--color-charcoal)] sm:p-8">{children}</div>
-        </Reveal>
+      <Container className="grid items-center gap-8 py-10 lg:grid-cols-[minmax(0,27rem)_1fr] lg:gap-14 lg:py-16">
+        <div className="rounded-xl border-2 border-charcoal bg-paper p-5 shadow-[5px_5px_0_var(--color-charcoal)] sm:p-8">
+          <p className="text-sm font-bold text-cobalt">{eyebrow}</p>
+          <h1 className="mt-2 font-display text-5xl leading-none font-black">{title}</h1>
+          {aside && <div className="mt-3 leading-relaxed text-muted">{aside}</div>}
+          <div className="mt-6">{children}</div>
+        </div>
+        <IntroPanel />
       </Container>
     </section>
   );
+}
+
+function IntroPanel() {
+  const video = useRef<HTMLVideoElement>(null);
+  const [playing, setPlaying] = useState(false);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    const motion = window.matchMedia('(prefers-reduced-motion: no-preference) and (min-width: 1024px)');
+    const sync = () => {
+      if (motion.matches && !('connection' in navigator && (navigator.connection as { saveData?: boolean }).saveData)) {
+        void video.current?.play().catch(() => undefined);
+      } else {
+        video.current?.pause();
+      }
+    };
+    sync();
+    motion.addEventListener('change', sync);
+    return () => motion.removeEventListener('change', sync);
+  }, []);
+
+  const available = process.env.NEXT_PUBLIC_HTD_INTRO === '1' && !failed;
+  return <div className="relative grid aspect-video place-items-center overflow-hidden rounded-xl border-2 border-charcoal bg-orange-soft">
+    <Image src={ASSETS.campaign.src} width={ASSETS.campaign.w} height={ASSETS.campaign.h} alt="Бүтээгчдийн цехийн хувцас, наалт, бэйжийн загвар" className="size-full object-cover" />
+    {available && <>
+      <video ref={video} src="/media/htd-intro.mp4" poster={ASSETS.campaign.src} muted playsInline loop preload="none"
+        onError={() => setFailed(true)} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
+        className="absolute inset-0 hidden size-full bg-charcoal object-contain lg:block" />
+      <button type="button" className="btn btn-primary absolute right-3 bottom-3 hidden lg:inline-flex"
+        onClick={() => playing ? video.current?.pause() : void video.current?.play().catch(() => undefined)}>
+        {playing ? 'Түр зогсоох' : 'Тоглуулах'}
+      </button>
+    </>}
+  </div>;
 }
 
 function Field({ id, label, hint, ...rest }: { id: string; label: ReactNode; hint?: ReactNode } & React.ComponentProps<'input'>) {
@@ -100,8 +134,7 @@ function ErrorNote({ error }: { error: L | null }) {
 
 const nextPath = () => {
   if (typeof window === 'undefined') return '/demo';
-  const n = new URLSearchParams(window.location.search).get('next');
-  return n && n.startsWith('/') && !n.startsWith('//') ? n : '/demo'; // same-site paths only
+  return safeReturnPath(new URLSearchParams(window.location.search).get('next'));
 };
 
 /** Counts down from `start` seconds; `arm(n)` restarts it. */
@@ -251,7 +284,7 @@ export function LoginForm() {
     );
   };
   return (
-    <Shell eyebrow={t('Платформ', 'Platform')} title={t('Нэвтрэх.', 'Sign in.')} aside={t('Өргөдөл, баг, тасалбар, илгээлт — нэг бүртгэлээр.', 'Application, team, ticket and submission — one account.')}>
+    <Shell eyebrow={t('Платформ', 'Platform')} title={t('Нэвтрэх.', 'Sign in.')} aside={t('Баг, тасалбар, бүтээлээ нэг дороос удирдаарай.', 'Application, team, ticket and submission — one account.')}>
       {unverified ? (
         <CheckInbox email={unverified} delivery="email" initialCooldown={0} onBack={() => setUnverified(null)} />
       ) : (
@@ -281,7 +314,7 @@ export function LoginForm() {
 
 export function RegisterForm() {
   const { t, lang } = useLang();
-  const { user, hydrated } = useDemo();
+  const { user, hydrated, extra } = useDemo();
   const router = useRouter();
   const { busy, error, run } = useSubmit();
   const [sent, setSent] = useState<{ email: string; delivery: 'email' | 'none'; cooldown: number } | null>(null);
@@ -298,8 +331,10 @@ export function RegisterForm() {
     );
   };
   return (
-    <Shell eyebrow={t('Платформ', 'Platform')} title={t('Бүртгэл.', 'Join.')} aside={t('Нэр, имэйл, нууц үг — тэгээд имэйлээ баталгаажуулна. Хакатонд оролцох өргөдөл нь платформ доторх тусдаа алхам.', 'Name, email, password — then confirm your email. Applying to the hackathon is a separate step inside the platform.')}>
-      {sent ? (
+    <Shell eyebrow={t('Платформ', 'Platform')} title={t('Бүртгэл.', 'Join.')} aside={t('Имэйлээ баталгаажуулаад бүртгэлээ ашиглана. Хакатонд оролцох бүртгэл тусдаа нээгдэнэ.', 'Name, email, password — then confirm your email. Applying to the hackathon is a separate step inside the platform.')}>
+      {!extra?.signupOpen && !sent ? (
+        <p role="status">Шинэ бүртгэл одоогоор хаалттай. <Link href="/login" className="link-underline font-semibold">Одоо байгаа бүртгэлээр нэвтрэх</Link></p>
+      ) : sent ? (
         <CheckInbox email={sent.email} delivery={sent.delivery} initialCooldown={sent.cooldown} onBack={() => setSent(null)} />
       ) : (
         <div className="space-y-4">

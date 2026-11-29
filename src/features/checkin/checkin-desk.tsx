@@ -1,5 +1,6 @@
 'use client';
 
+import { CameraScanner } from './camera-scanner';
 import { LIVE } from '@/lib/app-mode';
 import { CircleAlert, CircleCheck, CircleX, LogOut, ScanLine, Search, Shirt } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
@@ -24,9 +25,9 @@ export function CheckInDesk() {
   return (
     <>
       <PageHeader
-        eyebrow="Crew · Check-in"
-        status={<DemoTag />}
-        title="QR check-in"
+        eyebrow="Үйл ажиллагаа"
+        status={LIVE ? undefined : <DemoTag />}
+        title="Тасалбараар нэвтрүүлэх"
         lede={LIVE ? t('Тасалбарын код нь санамсаргүй, нэргүй. Давхар оролтыг сервер хаана.', 'Ticket codes are random and anonymous. The server blocks duplicate entry.') : t(
           'Токен нь нэргүй, зохиомол. Камер заавал биш — гараар оруулах нь үргэлж ажиллана. Энд хийсэн өөрчлөлт builder болон зохион байгуулагчийн самбарт шууд тусна.',
           'Tokens are anonymous and fictional. A camera is optional — manual entry always works. Changes here show up instantly on the builder and organizer dashboards.',
@@ -119,6 +120,7 @@ function Desk() {
                 </>
               )}
 
+              {LIVE && <CameraScanner onCode={(code) => void submitToken(code)} />}
               <form
                 className="flex flex-col"
                 onSubmit={(e) => {

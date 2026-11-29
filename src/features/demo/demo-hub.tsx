@@ -69,7 +69,7 @@ export function DemoHub() {
               </button>
             ) : (
               <button type="button" className="btn btn-lg btn-primary" onClick={() => start(0)}>
-                <Play className="size-5" aria-hidden /> Start Tour
+                <Play className="size-5" aria-hidden /> Аялал эхлүүлэх
               </button>
             )}
           </StoreGate>

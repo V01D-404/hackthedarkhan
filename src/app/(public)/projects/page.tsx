@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { Container } from '@/components/public/sections';
 import { ProjectGallery, ProjectsIntro } from '@/features/projects/project-gallery';
 
-export const metadata: Metadata = { title: 'DEMO төслүүд / DEMO projects' };
+export const metadata: Metadata = { title: 'DEMO төслүүд' };
 
 export default function ProjectsPage() {
   return (

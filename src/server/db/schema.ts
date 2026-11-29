@@ -131,6 +131,7 @@ export const eventSettings = pgTable(
     maxTeamSize: integer('max_team_size').notNull().default(4),
     submissionsLocked: boolean('submissions_locked').notNull().default(false),
     submissionDeadline: ts('submission_deadline'), // enforced server-side when set
+    guideEnabled: boolean('guide_enabled').notNull().default(false),
     resultsPublished: boolean('results_published').notNull().default(false),
     allowLeaveTeamAfterSubmit: boolean('allow_leave_team_after_submit').notNull().default(false),
     updatedAt: updatedAt(),
@@ -419,6 +420,8 @@ export const projects = pgTable(
     aiDetail: text('ai_detail').notNull().default(''),
     priorWork: boolean('prior_work').notNull().default(false),
     priorWorkDetail: text('prior_work_detail').notNull().default(''),
+    expoConsent: boolean('expo_consent').notNull().default(false),
+    expoApproved: boolean('expo_approved').notNull().default(false),
     submittedAt: ts('submitted_at'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -580,3 +583,16 @@ export const rateLimits = pgTable('rate_limits', {
   count: integer('count').notNull().default(0),
   resetAt: ts('reset_at').notNull(),
 });
+
+export const supportRequests = pgTable('support_requests', {
+  id: id(),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  kind: text('kind').$type<'help' | 'mentor' | 'equipment'>().notNull(),
+  message: text('message').notNull(),
+  answer: text('answer'),
+  resolvedAt: ts('resolved_at'),
+  createdAt: createdAt(),
+}, (t) => [
+  index('support_requests_owner_idx').on(t.userId, t.createdAt),
+  check('support_requests_kind_ck', inList('kind', ['help', 'mentor', 'equipment'])),
+]);

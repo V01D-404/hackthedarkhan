@@ -1,13 +1,12 @@
 'use client';
 
-import { ChevronRight, ClipboardCheck, Gavel, Home, LayoutDashboard, LayoutGrid, LogOut, Package, QrCode, RotateCcw, Send, ShieldAlert, UserPlus, UserRound, Users, WifiOff } from 'lucide-react';
+import { ChevronRight, ClipboardCheck, Gavel, Home, LifeBuoy, LayoutDashboard, LayoutGrid, LogOut, Package, QrCode, RotateCcw, Send, ShieldAlert, UserPlus, UserRound, Users, WifiOff } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { BrandMark } from '@/components/brand/brand';
 import { PageEnter } from '@/components/motion/reveal';
 import { ConfirmDialog } from '@/components/ui/dialog';
-import { LangSwitch } from '@/components/ui/lang-switch';
 import { cx } from '@/components/ui/primitives';
 import { useToast } from '@/components/ui/toast';
 import { lifecycleLabel, signOut } from '@/features/auth/auth-forms';
@@ -28,26 +27,28 @@ export interface Workspace {
 
 export const WORKSPACES: Workspace[] = [
   { id: 'hub', label: LIVE ? l('Нүүр', 'Home') : l('Demo төв', 'Demo hub'), home: '/demo', roles: 'any', links: [{ href: '/demo', label: LIVE ? l('Миний самбар', 'My overview') : l('Аялал ба дүрүүд', 'Tour and roles'), icon: LayoutGrid }] },
-  { id: 'applicant', label: l('Өргөдөл гаргагч', 'Applicant'), home: '/apply', roles: 'any', links: [{ href: '/apply', label: LIVE ? l('Өргөдөл', 'Application') : l('Бүртгэлийн загвар', 'Application mock-up'), icon: UserPlus }] },
+  { id: 'applicant', label: l('Бүртгэл', 'Enrollment'), home: '/apply', roles: 'any', links: [{ href: '/apply', label: LIVE ? l('Хакатоны бүртгэл', 'Enrollment') : l('Бүртгэлийн загвар', 'Application mock-up'), icon: UserPlus }] },
   {
     id: 'builder',
-    label: l('Builder', 'Builder'),
+    label: l('Бүтээгч', 'Builder'),
     home: '/builder',
     roles: 'any',
     links: [
       { href: '/builder', label: l('Самбар', 'Dashboard'), icon: Home },
       { href: '/builder/team', label: l('Баг', 'Team'), icon: Users },
       { href: '/builder/submit', label: l('Төсөл илгээх', 'Submit project'), icon: Send },
+      ...(LIVE ? [{ href: '/builder/help', label: l('Тусламж', 'Help'), icon: LifeBuoy }] : []),
     ],
   },
   {
     id: 'crew',
-    label: l('Crew', 'Crew'),
+    label: l('Үйл ажиллагаа', 'Crew'),
     home: '/crew/check-in',
     roles: ['crew', 'organizer', 'admin'],
     links: [
       { href: '/crew/check-in', label: l('QR check-in', 'QR check-in'), icon: QrCode },
-      { href: '/crew/resources', label: l('Нөөц, хоол, merch', 'Equipment, meals, merch'), icon: Package },
+      { href: '/crew/resources', label: l('Нөөц, хоол, бэлэг', 'Equipment, meals, merch'), icon: Package },
+      ...(LIVE ? [{ href: '/crew/help', label: l('Тусламжийн хүсэлт', 'Help requests'), icon: LifeBuoy }] : []),
     ],
   },
   { id: 'judge', label: l('Шүүгч', 'Judge'), home: '/judge', roles: ['judge'], links: [{ href: '/judge', label: l('Үнэлгээний дараалал', 'Review queue'), icon: Gavel }] },
@@ -213,7 +214,6 @@ export function PlatformShell({ children }: { children: ReactNode }) {
               )}
             </p>
             <div className="flex shrink-0 items-center gap-2">
-              <LangSwitch tone="dark" />
               <DemoResetButton />
             </div>
           </div>
@@ -243,7 +243,7 @@ export function PlatformShell({ children }: { children: ReactNode }) {
               <span aria-hidden className="hidden h-8 w-px bg-line-strong sm:block" />
               <nav aria-label={t('Байршил', 'Breadcrumb')} className="min-w-0">
                 <ol className="flex items-center gap-1 text-sm">
-                  <li className="hidden text-muted md:block">Event OS</li>
+                  <li className="hidden text-muted md:block">Эвентийн хэсэг</li>
                   <li aria-hidden className="hidden text-muted md:block">
                     <ChevronRight className="size-4" />
                   </li>

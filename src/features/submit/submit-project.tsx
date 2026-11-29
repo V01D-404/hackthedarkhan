@@ -105,6 +105,7 @@ const toDraft = (p: Project, lang: Lang): ProjectDraft => ({
   aiDetail: pick(p.aiDetail, lang),
   priorWork: p.priorWork,
   priorWorkDetail: pick(p.priorWorkDetail, lang),
+  expoConsent: p.expoConsent,
 });
 
 const KIND_OPTS: { id: ProjectKind; label: L; hint: L; icon: typeof Code2 }[] = [
@@ -357,7 +358,7 @@ function SubmitForm() {
                 </Field>
               </div>
               {LIVE ? (
-                <EvidenceUpload files={existing?.mockFiles.map((f) => t(f)) ?? []} disabled={locked} />
+                <EvidenceUpload files={existing?.privateFiles ?? []} disabled={locked} />
               ) : (
               <div>
                 <label htmlFor="mock-file" className="field-label">
@@ -437,6 +438,10 @@ function SubmitForm() {
           <Button variant="outline" disabled={locked} onClick={() => act(A.saveDraft(d))}>
             <Save className="size-4" aria-hidden /> {t('Ноорог хадгалах', 'Save draft')}
           </Button>
+          {LIVE && <label className="choice mb-3">
+            <input type="checkbox" checked={d.expoConsent ?? false} onChange={(event) => set('expoConsent', event.target.checked)} />
+            <span>Зохион байгуулагч баталбал төслийн нэр, багийн нэр, асуудал ба шийдлийг үзэсгэлэнд нийтлэхийг зөвшөөрнө. Энд хувийн мэдээлэл оруулахгүй.</span>
+          </label>}
           <button type="submit" className="btn btn-primary btn-lg" disabled={locked}>
             <Send className="size-4" aria-hidden /> {t('DEMO илгээх', 'Submit DEMO')}
           </button>

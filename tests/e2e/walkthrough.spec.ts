@@ -18,7 +18,7 @@ test('5-minute tour: apply → team → QR → submit → judge → organizer', 
   const mobile = test.info().project.name.includes('mobile');
 
   await freshStart(page);
-  await page.getByRole('button', { name: 'Start Tour' }).click();
+  await page.getByRole('button', { name: 'Аялал эхлүүлэх' }).click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole('heading', { level: 1, name: /Hack the/i })).toBeVisible();
   await shot(page, '01-home');

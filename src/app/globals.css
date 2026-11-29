@@ -401,3 +401,8 @@ input[type='number']::-webkit-outer-spin-button {
     min-width: 0;
   }
 }
+
+@keyframes workshop-arrive {
+  from { transform: translateY(8px) rotate(-2deg); }
+  to { transform: none; }
+}

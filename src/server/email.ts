@@ -1,6 +1,7 @@
 // Outgoing mail. Every message is recorded in email_outbox, then delivered through the configured
 // transport: SMTP (SMTP_HOST…) first, otherwise the Resend HTTP API (RESEND_API_KEY). With neither
 // configured nothing is delivered and the row says so (transport "none") — delivery is never simulated.
+import { hosted } from './access-policy';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { eq } from 'drizzle-orm';
@@ -32,7 +33,7 @@ export interface Mail {
 export async function sendEmail(mail: Mail): Promise<{ sent: boolean; transport: Transport }> {
   const db = await getDb();
   const transport = emailTransport();
-  const [row] = await db.insert(schema.emailOutbox).values({ toEmail: mail.to, subject: mail.subject, body: mail.text, transport }).returning({ id: schema.emailOutbox.id });
+  const [row] = await db.insert(schema.emailOutbox).values({ toEmail: mail.to, subject: mail.subject, body: hosted() ? '[body omitted in hosted mode]' : mail.text, transport }).returning({ id: schema.emailOutbox.id });
   if (transport === 'none') return { sent: false, transport };
   const e = env();
   try {

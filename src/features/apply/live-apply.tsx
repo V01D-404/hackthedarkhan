@@ -10,17 +10,17 @@ import { cx, FieldError, Panel, StatusTag, trackSwatch } from '@/components/ui/p
 import { useToast } from '@/components/ui/toast';
 import { TicketCard } from '@/features/ticket/ticket-card';
 import { A, type ApplicationForm } from '@/lib/demo/actions';
-import { AFFILIATIONS, AGE_BANDS, CATEGORIES, categorySub, EXPERIENCE, SKILLS } from '@/lib/demo/config';
-import { categorySeatsUsed, currentApplicant } from '@/lib/demo/selectors';
+import { AFFILIATIONS, AGE_BANDS, CATEGORIES, EXPERIENCE, SKILLS } from '@/lib/demo/config';
+import { currentApplicant } from '@/lib/demo/selectors';
 import { useDemo } from '@/lib/demo/store';
 import { validateApplication } from '@/lib/demo/transitions';
-import type { Skill } from '@/lib/demo/types';
+import type { Applicant, Skill } from '@/lib/demo/types';
 import { l, type L } from '@/lib/i18n/core';
 import { useLang } from '@/lib/i18n/lang';
 
 const BANNER: Record<string, { cls: string; title: L; text: L }> = {
-  review: { cls: 'border-cobalt/40 bg-cobalt-soft text-cobalt-ink', title: l('Өргөдөл хүлээн авлаа — хянагдаж байна', 'Application received — in review'), text: l('Зохион байгуулагч багтаамж, насны бүлгийн дүрмийн дагуу шийднэ.', 'Organizers decide based on capacity and age-band rules.') },
-  accepted: { cls: 'border-success/40 bg-success-soft text-success', title: l('Хүлээн авсан', 'Accepted'), text: l('Таны тасалбар бэлэн. Одоо багаа бүрдүүлээрэй.', 'Your ticket is ready. Build your team next.') },
+  review: { cls: 'border-cobalt/40 bg-cobalt-soft text-cobalt-ink', title: l('Зөвшөөрөл шаардлагатай', 'Consent required'), text: l('Асран хамгаалагчийн зөвшөөрөл баталгаажмагц бүртгэлээ дуусгана уу. Одоогоор суудал хадгалаагүй.', 'Complete registration once guardian consent is verified. No seat is held.') },
+  accepted: { cls: 'border-success/40 bg-success-soft text-success', title: l('Бүртгэл баталгаажсан', 'Registered'), text: l('Таны тасалбар бэлэн. Одоо багаа бүрдүүлээрэй.', 'Your ticket is ready. Build your team next.') },
   waitlist: { cls: 'border-warning/50 bg-warning-soft text-warning', title: l('Хүлээлгийн жагсаалтад', 'On the waitlist'), text: l('Суудал гарвал мэдэгдэнэ.', 'We will tell you if a seat opens.') },
   rejected: { cls: 'border-danger/40 bg-danger-soft text-danger', title: l('Энэ удаад хүлээн аваагүй', 'Not accepted this time'), text: l('Сонирхсонд баярлалаа.', 'Thank you for your interest.') },
 };
@@ -31,6 +31,9 @@ export function LiveApply() {
   const me = currentApplicant(state);
   if (!user) return null;
 
+  if (me?.status === 'review' && extra?.applicationsOpen && (!extra.me?.guardianRequired || extra.me.guardianVerified || !extra.me.guardianRecorded)) {
+    return <Form existing={me} guardianRecorded={extra.me?.guardianRecorded ?? false} />;
+  }
   if (me) {
     const b = BANNER[me.status] ?? BANNER.review;
     return (
@@ -61,7 +64,7 @@ export function LiveApply() {
     return (
       <div className="anim-rise max-w-xl rounded-lg border-2 border-charcoal bg-paper p-6">
         <StatusTag tone="pending">{t('Нээгдээгүй', 'Not open')}</StatusTag>
-        <p className="mt-3 text-lg font-bold">{t('Өргөдөл хүлээн авах хугацаа нээгдээгүй байна.', 'Applications are not open yet.')}</p>
+        <p className="mt-3 text-lg font-bold">{t('Хакатоны бүртгэл хаалттай байна.', 'Applications are not open yet.')}</p>
         <p className="mt-1 text-sm text-muted">{t('Огноо, байршил, зөвшөөрөл баталгаажсаны дараа нээгдэнэ.', 'They open once the date, venue and approvals are confirmed.')}</p>
       </div>
     );
@@ -69,7 +72,7 @@ export function LiveApply() {
     return (
       <Link href="/account" className="anim-rise flex max-w-xl items-center gap-3 rounded-lg border-2 border-warning bg-warning-soft p-5 font-semibold text-warning">
         <MailWarning className="size-6 shrink-0" aria-hidden />
-        {t('Өргөдөл илгээхийн өмнө имэйлээ баталгаажуулна уу.', 'Verify your email before applying.')}
+        {t('Бүртгүүлэхийн өмнө имэйлээ баталгаажуулна уу.', 'Verify your email before applying.')}
         <ArrowRight className="ml-auto size-4" aria-hidden />
       </Link>
     );
@@ -90,13 +93,13 @@ function Group({ n, title, children }: { n: string; title: ReactNode; children: 
   );
 }
 
-function Form() {
-  const { state, user } = useDemo();
+function Form({ existing, guardianRecorded = false }: { existing?: Applicant; guardianRecorded?: boolean }) {
+  const { extra, user } = useDemo();
   const { act, notify } = useToast();
   const { t } = useLang();
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<Record<string, L>>({});
-  const [d, setD] = useState<Draft>({ displayName: user!.displayName, ageBand: '', experience: '', skills: [], category: '', affiliation: '', teamPreference: '', openToTeam: true, consentExample: false, guardianExample: false, guardianName: '', guardianContact: '' });
+  const [d, setD] = useState<Draft>({ displayName: user!.displayName, ageBand: existing?.ageBand ?? '', experience: existing?.experience ?? '', skills: existing?.skills ?? [], category: existing?.category ?? '', affiliation: existing?.affiliation ?? '', teamPreference: existing?.teamPreference ?? '', openToTeam: existing?.openToTeam ?? false, consentExample: false, guardianExample: guardianRecorded, guardianName: '', guardianContact: '' });
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => {
     setD((x) => ({ ...x, [k]: v }));
     setErrors((e) => {
@@ -110,8 +113,8 @@ function Form() {
 
   const submit = async () => {
     const e = validateApplication(d as unknown as ApplicationForm);
-    if (minor && (d.guardianName ?? '').trim().length < 2) e.guardianName = l('Асран хамгаалагчийн нэрийг бичнэ үү.', 'Enter the guardian’s name.');
-    if (minor && (d.guardianContact ?? '').trim().length < 5) e.guardianContact = l('Асран хамгаалагчийн утас эсвэл имэйлийг бичнэ үү.', 'Enter the guardian’s phone or email.');
+    if (minor && !guardianRecorded && (d.guardianName ?? '').trim().length < 2) e.guardianName = l('Асран хамгаалагчийн нэрийг бичнэ үү.', 'Enter the guardian’s name.');
+    if (minor && !guardianRecorded && (d.guardianContact ?? '').trim().length < 5) e.guardianContact = l('Асран хамгаалагчийн утас эсвэл имэйлийг бичнэ үү.', 'Enter the guardian’s phone or email.');
     setErrors(e);
     if (Object.keys(e).length) {
       notify(l('Дутуу хэсгийг бөглөнө үү.', 'Fill in the missing parts.'), 'error');
@@ -124,7 +127,7 @@ function Form() {
 
   const radio = (name: keyof Draft, value: string, title: ReactNode, sub?: ReactNode) => (
     <label key={value} className="choice">
-      <input type="radio" name={name} value={value} checked={d[name] === value} onChange={() => set(name, value as never)} />
+      <input type="radio" name={name} value={value} checked={d[name] === value} disabled={!!existing && (name === 'ageBand' || name === 'category')} onChange={() => set(name, value as never)} />
       <span className="min-w-0 flex-1">
         <span className="block font-semibold">{title}</span>
         {sub && <span className="mt-0.5 block text-sm text-muted">{sub}</span>}
@@ -161,7 +164,7 @@ function Form() {
           </p>
           <fieldset>
             <legend className="field-label">{t('Насны бүлэг', 'Age band')}</legend>
-            <div className="mt-2 grid gap-2 sm:grid-cols-3">{AGE_BANDS.map((b) => radio('ageBand', b.id, b.label, t(b.range)))}</div>
+            <div className="mt-2 grid gap-2 sm:grid-cols-3">{AGE_BANDS.map((b) => radio('ageBand', b.id, t(b.range)))}</div>
             {err('ageBand')}
           </fieldset>
           <fieldset>
@@ -208,12 +211,12 @@ function Form() {
                   c.id,
                   <span className="flex items-center gap-2">
                     <span aria-hidden className={cx('size-2.5 rounded-[1px]', trackSwatch[c.id])} />
-                    {c.name}
+                    {c.mn}
                   </span>,
                   <>
-                    {t(categorySub(c))}
+
                     <span className="mt-1 block font-mono text-xs">
-                      {categorySeatsUsed(state, c.id)}/{c.proposedSeats}
+                      {extra?.trackSeats.find((track) => track.id === c.id)?.used ?? 0}/{extra?.trackSeats.find((track) => track.id === c.id)?.capacity ?? 0}
                     </span>
                   </>,
                 ),
@@ -248,7 +251,7 @@ function Form() {
             <span className="font-semibold">{t('Оролцогчийн дүрэм, аюулгүй ажиллагааны төслийг уншиж зөвшөөрсөн', 'I have read and accept the draft participant rules and safety guidance')}</span>
           </label>
           {err('consentExample')}
-          {minor && (
+          {minor && !guardianRecorded && (
             <div className="anim-rise space-y-4 rounded-md border border-charcoal p-4">
               <p className="flex items-center gap-2 font-bold">
                 <ShieldCheck className="size-5 text-cobalt" aria-hidden /> {t('18-аас доош — асран хамгаалагч', 'Under 18 — guardian')}
@@ -281,7 +284,7 @@ function Form() {
 
         <div className="flex justify-end border-t border-charcoal pt-6">
           <button type="submit" className="btn btn-primary btn-lg" disabled={busy} data-busy={busy || undefined}>
-            <Send className="size-4" aria-hidden /> {t('Өргөдөл илгээх', 'Send application')}
+            <Send className="size-4" aria-hidden /> {t('Бүртгүүлэх', 'Send application')}
           </button>
         </div>
       </form>

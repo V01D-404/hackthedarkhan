@@ -193,8 +193,10 @@ function Evidence({ project }: { project: Project }) {
             )}
           </div>
           <div>
-            <p className="eyebrow text-muted">{t('Файл (нэр)', 'Files (names)')}</p>
-            {project.mockFiles.length ? (
+            <p className="eyebrow text-muted">{t('Нотолгооны файл', 'Evidence files')}</p>
+            {LIVE && project.privateFiles?.length ? (
+              <ul className="mt-1 space-y-1">{project.privateFiles.map((file) => <li key={file.id}><a className="link-underline" href={`/api/uploads/${file.id}`}>{file.name}</a></li>)}</ul>
+            ) : project.mockFiles.length ? (
               <ul className="mt-1 space-y-1 text-xs">
                 {project.mockFiles.map((f) => (
                   <li key={pick(f, 'en')} className="flex items-center gap-1.5">

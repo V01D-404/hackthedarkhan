@@ -4,6 +4,7 @@ import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { sql } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
+import { hosted } from '../access-policy';
 import { env } from '../env';
 import * as schema from './schema';
 
@@ -17,11 +18,12 @@ const g = globalThis as unknown as { __htdDb?: Promise<Db> };
 
 async function open(): Promise<Db> {
   const e = env();
+  if (hosted() && (!e.DATABASE_URL || !e.APP_URL.startsWith('https://'))) throw new Error('Hosted mode requires PostgreSQL and an HTTPS APP_URL.');
   let db: Db;
   if (e.DATABASE_URL) {
     const { drizzle } = await import('drizzle-orm/node-postgres');
     const { Pool } = await import('pg');
-    const pool = new Pool({ connectionString: e.DATABASE_URL, max: 10 });
+    const pool = new Pool({ connectionString: e.DATABASE_URL, max: hosted() ? 3 : 10, ...(hosted() && { ssl: { rejectUnauthorized: true } }) });
     db = drizzle(pool, { schema }) as unknown as Db;
     // Real PostgreSQL: migrations are applied explicitly with `npm run db:migrate`.
   } else {
@@ -39,7 +41,7 @@ async function open(): Promise<Db> {
   // Optional bootstrap from the environment (see .env.example). Both are idempotent.
   const { bootstrapAdmin, seedFixtures } = await import('../seed');
   if (process.env.ADMIN_EMAIL && process.env.ADMIN_PASSWORD) await bootstrapAdmin(db, process.env.ADMIN_EMAIL, process.env.ADMIN_PASSWORD);
-  if (process.env.SEED_FIXTURES === '1' && process.env.FIXTURE_PASSWORD) await seedFixtures(db, process.env.FIXTURE_PASSWORD);
+  if (!hosted() && process.env.SEED_FIXTURES === '1' && process.env.FIXTURE_PASSWORD) await seedFixtures(db, process.env.FIXTURE_PASSWORD);
   return db;
 }
 

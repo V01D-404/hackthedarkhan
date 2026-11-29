@@ -1,12 +1,14 @@
 // GET /api/admin/outbox — administrators can read queued email (needed while no email provider is configured).
+import { hosted } from '@/server/access-policy';
 import { desc } from 'drizzle-orm';
 import { requireRole, requireUser } from '@/server/auth/session';
 import { getDb, schema } from '@/server/db/client';
-import { handle, json } from '@/server/http';
+import { handle, json, notFound } from '@/server/http';
 
 export const dynamic = 'force-dynamic';
 
 export const GET = handle(async () => {
+  if (hosted()) throw notFound();
   const user = await requireUser();
   requireRole(user, 'admin');
   const db = await getDb();

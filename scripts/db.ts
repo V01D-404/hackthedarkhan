@@ -7,12 +7,13 @@ import path from 'node:path';
 
 async function main() {
   const cmd = process.argv[2];
-  if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required for the db CLI (the embedded dev database is managed by the server itself).');
+  const migrationUrl = process.env.DATABASE_MIGRATION_URL ?? process.env.DATABASE_URL;
+  if (!(cmd === 'migrate' ? migrationUrl : process.env.DATABASE_URL)) throw new Error('DATABASE_URL is required for the db CLI (the embedded dev database is managed by the server itself).');
   if (cmd === 'migrate') {
     const { drizzle } = await import('drizzle-orm/node-postgres');
     const { migrate } = await import('drizzle-orm/node-postgres/migrator');
     const { Pool } = await import('pg');
-    const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+    const pool = new Pool({ connectionString: migrationUrl });
     await migrate(drizzle(pool), { migrationsFolder: path.join(process.cwd(), 'drizzle') });
     await pool.end();
     console.log('Migrations applied.');

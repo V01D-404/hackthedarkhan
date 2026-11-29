@@ -4,6 +4,7 @@
 import { and, eq, gt, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import { l } from '@/lib/i18n/core';
+import { assertAccountCreation, hosted } from './access-policy';
 import { audit } from './audit';
 import { hashPassword, hashToken, newToken, verifyPassword } from './auth/password';
 import { createSession, destroyAllSessions } from './auth/session';
@@ -32,7 +33,7 @@ export const changePasswordSchema = z.object({ current: z.string().min(1).max(20
 /** Seconds between two verification emails to the same address. */
 export const RESEND_COOLDOWN = 60;
 /** Where a freshly verified participant lands. */
-export const DASHBOARD_PATH = '/demo';
+export const DASHBOARD_PATH = '/builder';
 
 const cooldownError = () => new HttpError(429, l(`Дахин илгээхээс өмнө ${RESEND_COOLDOWN} секунд хүлээнэ үү.`, `Please wait ${RESEND_COOLDOWN} seconds before sending again.`), 'cooldown');
 const deliveryError = () => new HttpError(502, l('Имэйл илгээж чадсангүй. Хэсэг хугацааны дараа дахин илгээнэ үү.', 'The email could not be sent. Please try sending it again shortly.'), 'email_failed');
@@ -63,6 +64,8 @@ const delivery = () => (emailTransport() === 'none' ? ('none' as const) : ('emai
 
 /** Create an account. Open to everyone; responds identically for new and already-registered addresses. */
 export async function register(input: z.infer<typeof registerSchema>) {
+  assertAccountCreation();
+  if (hosted() && emailTransport() === 'none') throw deliveryError();
   const db = await getDb();
   const [existing] = await db.select({ id: schema.users.id, verified: schema.users.emailVerifiedAt, disabled: schema.users.disabledAt }).from(schema.users).where(eq(schema.users.email, input.email));
   if (!existing) {

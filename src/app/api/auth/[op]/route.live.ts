@@ -1,5 +1,6 @@
 // POST /api/auth/{register|login|logout|verify|resend|forgot|reset|profile|password}
 // GET  /api/auth/{google|google-callback}   (Google Sign-In redirect flow)
+import { assertAccountCreation } from '@/server/access-policy';
 import * as accounts from '@/server/accounts';
 import { NextResponse } from 'next/server';
 import { GoogleError, googleEnabled, googleFinish, googleStart } from '@/server/auth/google';
@@ -17,6 +18,7 @@ export const POST = handle(async (req, ctx: { params: Promise<{ op: string }> })
   const ua = req.headers.get('user-agent');
   switch (op) {
     case 'register': {
+      assertAccountCreation();
       const input = await readJson(req, accounts.registerSchema);
       await rateLimit(`register:${ip}`, 10, 3600);
       return json(await accounts.register(input));

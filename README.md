@@ -3,17 +3,15 @@
 One codebase, two modes:
 
 - **live** (default) — a real full-stack application: PostgreSQL, accounts with email verification and password
-  recovery, server-side roles (applicant, builder, crew, judge, organizer, administrator), applications with organizer
-  review, teams, QR tickets and check-in, project submissions with private uploads, human judging, an organizer
-  control centre and an audited event lifecycle. **Public registration is closed by default** (lifecycle
-  `INTERNAL_TESTING`); only an administrator can open it.
+  recovery, server-side roles (applicant, builder, crew, judge, organizer, administrator), direct enrollment with transactional capacity and separate guardian verification, teams, QR tickets and check-in, project submissions with private uploads, human judging, an organizer
+  control centre and an audited event lifecycle. **Public account creation and enrollment are closed by default.** Activation requires separate server configuration and an administrator lifecycle change.
 - **demo** — the original frontend-only presentation (fictional data in the browser, works offline) for meetings.
 
 Still true in both modes: January 2027 is a target; date, venue, sponsors, funding, capacity and age/consent rules
 are **not confirmed** and are labelled as such. Consent texts are drafts and have not been legally reviewed.
-Nothing is deployed.
+See [HANDOFF.md](HANDOFF.md) for the verified infrastructure and release status.
 
-**Languages:** Mongolian (default) and English — the **MN / EN** switch is on every page.
+**Site language:** Mongolian. Translation data remains available internally for existing contracts.
 
 ## Quick start (Windows PowerShell)
 
@@ -26,7 +24,7 @@ npm run dev
 ```
 
 Open http://localhost:3000. No database install is needed — an embedded PostgreSQL is created in `.data/`.
-Local sign-in details (administrator, fictional test accounts, internal sign-up code) are in `.env.local`
+Local sign-in details (administrator and fictional test accounts) are in `.env.local`
 (git-ignored; see `.env.example`). Test accounts: `organizer@`, `crew@`, `judge-01@`, `builder-k@` … `fixtures.htd.test`.
 
 | Command | What it does |

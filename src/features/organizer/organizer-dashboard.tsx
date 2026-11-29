@@ -29,11 +29,15 @@ export function OrganizerDashboard() {
 function exportCsv(s: DemoState, lang: Lang) {
   const rows = [['display_name', 'age_band', 'category', 'affiliation', 'status', 'team', 'checked_in', 'merch', 'origin']];
   for (const a of s.applicants) rows.push([a.displayName, a.ageBand, a.category, a.affiliation, a.status, pick(byId(s.teams, a.teamId)?.name, lang), a.checkIn.checkedInAt ?? '', String(a.checkIn.merch), a.origin]);
-  const csv = '﻿# SYNTHETIC DEMO DATA — not real participants\n' + rows.map((r) => r.map((c) => `"${c.replace(/"/g, '""')}"`).join(',')).join('\n');
+  const safeCell = (value: string) => {
+    const sanitized = /^[\s\uFEFF]*[=+@-]|^[\t\r\n]/.test(value) ? "'" + value : value;
+    return '"' + sanitized.replaceAll('"', '""') + '"';
+  };
+  const csv = (LIVE ? '\uFEFF' : '\uFEFF# ТУРШИЛТЫН ЗОХИОМОЛ ӨГӨГДӨЛ\n') + rows.map((row) => row.map(safeCell).join(',')).join('\n');
   const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'htd-demo-synthetic-participants.csv';
+  a.download = LIVE ? 'htd-participants.csv' : 'htd-demo-synthetic-participants.csv';
   a.click();
   URL.revokeObjectURL(url);
 }
@@ -68,7 +72,7 @@ function Dashboard() {
               variant="outline"
               onClick={() => {
                 exportCsv(state, lang);
-                notify(l('Зохиомол CSV татагдлаа.', 'Synthetic CSV downloaded.'), 'success');
+                notify(LIVE ? l('Оролцогчдын CSV татагдлаа.', 'Participant CSV downloaded.') : l('Зохиомол CSV татагдлаа.', 'Synthetic CSV downloaded.'), 'success');
               }}
             >
               <Download className="size-4" aria-hidden /> {LIVE ? 'CSV' : t('Зохиомол CSV', 'Synthetic CSV')}
