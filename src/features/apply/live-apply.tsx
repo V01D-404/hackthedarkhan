@@ -4,9 +4,10 @@
 // school name or ID. Under-18 applicants add a guardian contact, which an organizer verifies offline.
 import { ArrowRight, CircleAlert, MailWarning, Send, ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Reveal } from '@/components/motion/reveal';
 import { cx, FieldError, Panel, StatusTag, trackSwatch } from '@/components/ui/primitives';
+import { Stepper } from '@/components/ui/stepper';
 import { useToast } from '@/components/ui/toast';
 import { TicketCard } from '@/features/ticket/ticket-card';
 import { A, type ApplicationForm } from '@/lib/demo/actions';
@@ -100,7 +101,66 @@ function Form({ existing, guardianRecorded = false }: { existing?: Applicant; gu
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<Record<string, L>>({});
   const [d, setD] = useState<Draft>({ displayName: user!.displayName, ageBand: existing?.ageBand ?? '', experience: existing?.experience ?? '', skills: existing?.skills ?? [], category: existing?.category ?? '', affiliation: existing?.affiliation ?? '', teamPreference: existing?.teamPreference ?? '', openToTeam: existing?.openToTeam ?? false, consentExample: false, guardianExample: guardianRecorded, guardianName: '', guardianContact: '' });
+  const steps = ['Миний мэдээлэл', 'Ур чадвар', 'Чиглэл, баг', 'Зөвшөөрөл', 'Нягтлах'];
+  const [step, setStep] = useState(0);
+  const [draftStatus, setDraftStatus] = useState<'loading' | 'ready' | 'saving' | 'saved' | 'error'>('loading');
+  const draftQueue = useRef(Promise.resolve());
+  const draftRevision = useRef(0);
+  const [draftLoaded, setDraftLoaded] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const lockedAgeBand = existing?.ageBand;
+  const lockedCategory = existing?.category;
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch('/api/enrollment-draft', { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error('Draft unavailable');
+        const payload = await response.json();
+        if (!controller.signal.aborted) {
+          if (payload.draft) setD((current) => ({ ...current, ...payload.draft,
+            ...(lockedAgeBand && lockedCategory ? { ageBand: lockedAgeBand, category: lockedCategory } : {}) }));
+          setDraftLoaded(true);
+          setDraftStatus('ready');
+        }
+      }).catch(() => {
+        if (!controller.signal.aborted) {
+          setDraftLoaded(true);
+          setDraftStatus('error');
+        }
+      });
+    return () => controller.abort();
+  }, [lockedAgeBand, lockedCategory]);
+  function move(to: number) {
+    setStep(to);
+    setErrors({});
+    requestAnimationFrame(() => heading.current?.focus());
+  }
+  useEffect(() => {
+    const revision = draftRevision.current;
+    if (!draftLoaded || !revision || busy) return;
+    const timeout = setTimeout(() => {
+      const { ageBand, affiliation, experience, category, teamPreference, skills, openToTeam } = d;
+      draftQueue.current = draftQueue.current.then(async () => {
+        try {
+          const response = await fetch('/api/enrollment-draft', {
+            method: 'PUT', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ageBand, affiliation, experience, category, teamPreference, skills, openToTeam }),
+          });
+          if (draftRevision.current === revision) setDraftStatus(response.ok ? 'saved' : 'error');
+        } catch {
+          if (draftRevision.current === revision) setDraftStatus('error');
+        }
+      });
+    }, 700);
+    return () => clearTimeout(timeout);
+  // Only save when answers change. Loading and in-flight status are purely presentational.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [d.ageBand, d.affiliation, d.experience, d.category, d.teamPreference, d.skills, d.openToTeam, draftLoaded, busy]);
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => {
+    if (k !== 'consentExample' && k !== 'guardianExample' && k !== 'guardianName' && k !== 'guardianContact' && k !== 'displayName') {
+      draftRevision.current += 1;
+      setDraftStatus('saving');
+    }
     setD((x) => ({ ...x, [k]: v }));
     setErrors((e) => {
       const n = { ...e };
@@ -112,14 +172,15 @@ function Form({ existing, guardianRecorded = false }: { existing?: Applicant; gu
   const toggle = (s: Skill) => set('skills', d.skills.includes(s) ? d.skills.filter((x) => x !== s) : [...d.skills, s]);
 
   const submit = async () => {
-    const e = validateApplication(d as unknown as ApplicationForm);
-    if (minor && !guardianRecorded && (d.guardianName ?? '').trim().length < 2) e.guardianName = l('Асран хамгаалагчийн нэрийг бичнэ үү.', 'Enter the guardian’s name.');
-    if (minor && !guardianRecorded && (d.guardianContact ?? '').trim().length < 5) e.guardianContact = l('Асран хамгаалагчийн утас эсвэл имэйлийг бичнэ үү.', 'Enter the guardian’s phone or email.');
+    const e = validateApplication(d as unknown as ApplicationForm, step === 4 ? undefined : step);
+    if (step >= 3 && minor && !guardianRecorded && (d.guardianName ?? '').trim().length < 2) e.guardianName = l('Асран хамгаалагчийн нэрийг бичнэ үү.', 'Enter the guardian’s name.');
+    if (step >= 3 && minor && !guardianRecorded && (d.guardianContact ?? '').trim().length < 5) e.guardianContact = l('Асран хамгаалагчийн утас эсвэл имэйлийг бичнэ үү.', 'Enter the guardian’s phone or email.');
     setErrors(e);
     if (Object.keys(e).length) {
       notify(l('Дутуу хэсгийг бөглөнө үү.', 'Fill in the missing parts.'), 'error');
       return;
     }
+    if (step < 4) { move(step + 1); return; }
     setBusy(true);
     await act(A.submitApplication(d as unknown as ApplicationForm));
     setBusy(false);
@@ -127,7 +188,7 @@ function Form({ existing, guardianRecorded = false }: { existing?: Applicant; gu
 
   const radio = (name: keyof Draft, value: string, title: ReactNode, sub?: ReactNode) => (
     <label key={value} className="choice">
-      <input type="radio" name={name} value={value} checked={d[name] === value} disabled={!!existing && (name === 'ageBand' || name === 'category')} onChange={() => set(name, value as never)} />
+      <input type="radio" name={name} value={value} checked={d[name] === value} disabled={!draftLoaded || (!!existing && (name === 'ageBand' || name === 'category'))} onChange={() => set(name, value as never)} />
       <span className="min-w-0 flex-1">
         <span className="block font-semibold">{title}</span>
         {sub && <span className="mt-0.5 block text-sm text-muted">{sub}</span>}
@@ -147,6 +208,11 @@ function Form({ existing, guardianRecorded = false }: { existing?: Applicant; gu
           void submit();
         }}
       >
+        <div className="mb-5 rounded-lg border border-charcoal bg-paper p-4">
+          <Stepper steps={steps} current={step} orientation="horizontal" onSelect={move} />
+          <h2 ref={heading} tabIndex={-1} className="mt-3 font-display text-3xl font-black">{steps[step]}</h2>
+          <p role="status" className="text-xs text-muted">{draftStatus === 'loading' ? 'Ноорог ачаалж байна…' : draftStatus === 'saving' ? 'Хадгалж байна…' : draftStatus === 'saved' ? 'Ноорог хадгалагдсан' : draftStatus === 'error' ? 'Ноорог хадгалалтыг шалгана уу.' : 'Үндсэн сонголтууд автоматаар хадгалагдана.'}</p>
+        </div>
         {list.length > 0 && (
           <div role="alert" className="anim-shake mb-6 flex gap-3 rounded-md border border-danger/40 bg-danger-soft p-4 text-danger">
             <CircleAlert className="mt-0.5 size-5 shrink-0" aria-hidden />
@@ -158,7 +224,7 @@ function Form({ existing, guardianRecorded = false }: { existing?: Applicant; gu
           </div>
         )}
 
-        <Group n="01" title={t('Та', 'You')}>
+        {step === 0 && (<Group n="01" title={t('Та', 'You')}>
           <p className="text-lg font-bold">
             {user!.displayName} <span className="font-mono text-sm font-normal text-muted">{user!.email}</span>
           </p>
@@ -172,9 +238,9 @@ function Form({ existing, guardianRecorded = false }: { existing?: Applicant; gu
             <div className="mt-2 grid gap-2 sm:grid-cols-2">{AFFILIATIONS.map((a) => radio('affiliation', a.id, t(a.label)))}</div>
             {err('affiliation')}
           </fieldset>
-        </Group>
+        </Group>)}
 
-        <Group n="02" title={t('Ур чадвар', 'Skills')}>
+        {step === 1 && (<Group n="02" title={t('Ур чадвар', 'Skills')}>
           <fieldset>
             <legend className="field-label">{t('Туршлага', 'Experience')}</legend>
             <div className="mt-2 grid gap-2 sm:grid-cols-3">{EXPERIENCE.map((x) => radio('experience', x.id, t(x.label), t(x.hint)))}</div>
@@ -199,9 +265,9 @@ function Form({ existing, guardianRecorded = false }: { existing?: Applicant; gu
             </div>
             {err('skills')}
           </fieldset>
-        </Group>
+        </Group>)}
 
-        <Group n="03" title={t('Чиглэл', 'Track')}>
+        {step === 2 && (<Group n="03" title={t('Чиглэл', 'Track')}>
           <fieldset>
             <legend className="sr-only">{t('Чиглэл', 'Track')}</legend>
             <div className="grid gap-2 md:grid-cols-3">
@@ -237,12 +303,12 @@ function Form({ existing, guardianRecorded = false }: { existing?: Applicant; gu
             <input type="checkbox" checked={d.openToTeam} onChange={(e) => set('openToTeam', e.target.checked)} />
             <span>
               <span className="font-semibold">{t('Багийн санал болголтод харагдахыг зөвшөөрнө', 'Show me in team suggestions')}</span>
-              <span className="mt-0.5 block text-sm text-muted">{t('Зөвхөн ижил насны бүлгийн хүлээн авагдсан оролцогчдод.', 'Only to accepted participants in the same age band.')}</span>
+              <span className="mt-0.5 block text-sm text-muted">{t('Зөвхөн ижил насны бүлэгт бүртгүүлсэн оролцогчдод.', 'Only to accepted participants in the same age band.')}</span>
             </span>
           </label>
-        </Group>
+        </Group>)}
 
-        <Group n="04" title={t('Зөвшөөрөл', 'Consent')}>
+        {step === 3 && (<Group n="04" title={t('Зөвшөөрөл', 'Consent')}>
           <p className="rounded-sm border border-dashed border-warning bg-warning-soft p-3 text-sm font-medium text-warning">
             {t('Дүрэм, зөвшөөрлийн бичиг баримт төслийн шатанд (DRAFT) — хууль зүйн хяналт хийгдээгүй.', 'Rules and consent documents are drafts — not yet legally reviewed.')}
           </p>
@@ -277,14 +343,24 @@ function Form({ existing, guardianRecorded = false }: { existing?: Applicant; gu
                 <span className="font-semibold">{t('Асран хамгаалагч маань оролцохыг зөвшөөрсөн', 'My guardian agrees to my participation')}</span>
               </label>
               {err('guardianExample')}
-              <p className="text-xs text-muted">{t('Зохион байгуулагч асран хамгаалагчтай холбогдож баталгаажуулсны дараа л хүлээн авна. Холбоо барих мэдээллийг зөвхөн зохион байгуулагч харна.', 'You are accepted only after an organizer confirms with your guardian. Only organizers can see the contact.')}</p>
+              <p className="text-xs text-muted">{t('Зохион байгуулагч асран хамгаалагчтай холбогдож баталгаажуулсны дараа бүртгэлээ дуусгана. Холбоо барих мэдээллийг зөвхөн зохион байгуулагч харна.', 'You are accepted only after an organizer confirms with your guardian. Only organizers can see the contact.')}</p>
             </div>
           )}
-        </Group>
+        </Group>)}
 
-        <div className="flex justify-end border-t border-charcoal pt-6">
-          <button type="submit" className="btn btn-primary btn-lg" disabled={busy} data-busy={busy || undefined}>
-            <Send className="size-4" aria-hidden /> {t('Бүртгүүлэх', 'Send application')}
+        {step === 4 && <Panel title="Илгээхээс өмнө нягтлаарай">
+          <dl className="grid gap-2 text-sm">
+            <div><dt className="font-bold">Нэр, имэйл</dt><dd className="break-words">{user?.displayName} · {user?.email}</dd></div>
+            <div><dt className="font-bold">Нас, харьяалал</dt><dd>{t(AGE_BANDS.find((item) => item.id === d.ageBand)?.range ?? '')} · {t(AFFILIATIONS.find((item) => item.id === d.affiliation)?.label ?? '')}</dd></div>
+            <div><dt className="font-bold">Туршлага, ур чадвар</dt><dd>{t(EXPERIENCE.find((item) => item.id === d.experience)?.label ?? '')} · {d.skills.map((skill) => t(SKILLS.find((item) => item.id === skill)?.label ?? skill)).join(', ')}</dd></div>
+            <div><dt className="font-bold">Чиглэл</dt><dd>{CATEGORIES.find((item) => item.id === d.category)?.mn}</dd></div>
+            <div><dt className="font-bold">Багийн сонголт</dt><dd>{d.teamPreference === 'have-team' ? 'Багтай' : d.teamPreference === 'solo' ? 'Ганцаараа' : 'Баг хайж байна'}</dd></div>
+          </dl>
+        </Panel>}
+        <div className="mt-5 flex items-center justify-between gap-3 border-t border-charcoal pt-5">
+          {step > 0 ? <button type="button" className="btn btn-outline" onClick={() => move(step - 1)}>Буцах</button> : <span />}
+          <button type="submit" className="btn btn-primary btn-lg" disabled={busy || !draftLoaded} data-busy={busy || undefined}>
+            {step === 4 ? <><Send className="size-4" aria-hidden /> Бүртгүүлэх</> : 'Үргэлжлүүлэх'}
           </button>
         </div>
       </form>

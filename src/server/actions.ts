@@ -263,6 +263,7 @@ export const ACTIONS = {
       await tx.insert(s.userRoles).values({ userId: user.id, role: 'builder' }).onConflictDoNothing();
       await tx.update(s.applications).set({ status: 'accepted', updatedAt: new Date() }).where(eq(s.applications.id, app.id));
       await tx.insert(s.applicationStatusHistory).values({ applicationId: app.id, fromStatus: existing?.status ?? null, toStatus: 'accepted', actorId: user.id });
+      await tx.delete(s.enrollmentDrafts).where(eq(s.enrollmentDrafts.userId, user.id));
       await audit(tx, user.id, 'enroll', l('Оролцогч бүртгэгдэв.', 'Participant registered.'), 'application', app.id);
       return { message: l('Бүртгэл баталгаажлаа. Таны тасалбар бэлэн.', 'Registered. Your ticket is ready.') };
     },

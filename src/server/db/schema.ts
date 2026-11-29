@@ -596,3 +596,9 @@ export const supportRequests = pgTable('support_requests', {
   index('support_requests_owner_idx').on(t.userId, t.createdAt),
   check('support_requests_kind_ck', inList('kind', ['help', 'mentor', 'equipment'])),
 ]);
+
+export const enrollmentDrafts = pgTable('enrollment_drafts', {
+  userId: text('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
+  answers: jsonb('answers').notNull(),
+  updatedAt: updatedAt(),
+});

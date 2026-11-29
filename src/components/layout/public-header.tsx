@@ -7,9 +7,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProp
 import { Wordmark } from '@/components/brand/brand';
 import { MiniSculpture, RayBurst, type MiniPose } from '@/components/signal/signal';
 import { cx } from '@/components/ui/primitives';
-import { LIVE } from '@/lib/app-mode';
 import { EVENT } from '@/lib/demo/config';
-import { useDemo } from '@/lib/demo/store';
+import { useRegistrationEntry } from '@/features/landing/entry-action';
 import { l, type L } from '@/lib/i18n/core';
 import { useLang } from '@/lib/i18n/lang';
 
@@ -37,7 +36,7 @@ const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayout
 export function PublicHeader() {
   const pathname = usePathname();
   const { t, lang } = useLang();
-  const { user } = useDemo();
+  const cta = useRegistrationEntry();
   // Menu state is tied to the path it was opened on, so navigating closes it without an effect.
   const [openOn, setOpenOn] = useState<string | null>(null);
   const open = openOn === pathname;
@@ -95,7 +94,6 @@ export function PublicHeader() {
     };
   }, [open, close]);
 
-  const cta = LIVE ? (user ? { href: '/demo', label: t('Платформ', 'Platform') } : { href: '/login', label: t('Нэвтрэх', 'Sign in') }) : { href: '/demo', label: t('Demo үзэх', 'View demo') };
   const shown = MENU.find((m) => m.href === (preview ?? pathname)) ?? MENU[0];
 
   return (
@@ -106,7 +104,7 @@ export function PublicHeader() {
           <p className="flex min-w-0 items-center gap-2">
             <span className="shrink-0 rounded-xs bg-orange px-1.5 py-0.5 font-mono text-[10.5px] font-bold tracking-[0.08em] whitespace-nowrap text-charcoal">{t('ТӨСЛИЙН КОНЦЕПЦ', 'PROJECT CONCEPT')}</span>
             <span className="truncate text-on-dark-muted">
-              {t(EVENT.monthLabel)} · {t(EVENT.dateStatus)} · {t('Бодит бүртгэл нээгдээгүй', 'Real registration not open')}
+              {t(EVENT.monthLabel)} · {t(EVENT.dateStatus)} · {cta.status}
             </span>
           </p>
         </div>

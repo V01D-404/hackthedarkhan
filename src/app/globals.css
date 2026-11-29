@@ -406,3 +406,27 @@ input[type='number']::-webkit-outer-spin-button {
   from { transform: translateY(8px) rotate(-2deg); }
   to { transform: none; }
 }
+
+.tarvaga-dock {
+  position: fixed;
+  z-index: 65;
+  right: max(1rem, env(safe-area-inset-right));
+  bottom: max(1rem, var(--tarvaga-tour-space, 0px), env(safe-area-inset-bottom), env(keyboard-inset-height, 0px), calc(var(--tarvaga-keyboard, 0px) + 0.5rem));
+}
+body:has(.guided-tour-bar) .tarvaga-dock { --tarvaga-tour-space: 8rem; }
+@media (min-width: 768px) {
+  body:has(.guided-tour-bar) .tarvaga-dock { --tarvaga-tour-space: 6rem; }
+}
+.tarvaga-launcher:not([hidden]) { display: inline-flex; min-height: 3rem; }
+.tarvaga-panel {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  width: min(23rem, calc(100vw - 2rem));
+  height: min(28rem, calc(var(--tarvaga-viewport, 100dvh) - 5rem - var(--tarvaga-tour-space, 0px)));
+  border-radius: 0.9rem;
+}
+.tarvaga-history { scrollbar-width: thin; }
+@media (max-width: 639px) {
+  .tarvaga-dock:has(.tarvaga-panel) { left: max(0.5rem, env(safe-area-inset-left)); right: max(0.5rem, env(safe-area-inset-right)); }
+  .tarvaga-panel { width: 100%; height: min(26rem, calc(var(--tarvaga-viewport, 100dvh) - 3rem - var(--tarvaga-tour-space, 0px))); }
+}

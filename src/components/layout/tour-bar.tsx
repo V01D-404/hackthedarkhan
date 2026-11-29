@@ -27,7 +27,7 @@ export function TourBar() {
   };
 
   return (
-    <div className="on-dark fixed inset-x-0 bottom-0 z-50 border-t-2 border-orange bg-charcoal text-on-dark shadow-[0_-12px_32px_-16px_rgb(0_0_0/0.5)]" role="region" aria-label={t('Demo аялал', 'Demo tour')}>
+    <div className="guided-tour-bar on-dark fixed inset-x-0 bottom-0 z-50 border-t-2 border-orange bg-charcoal text-on-dark shadow-[0_-12px_32px_-16px_rgb(0_0_0/0.5)]" role="region" aria-label={t('Demo аялал', 'Demo tour')}>
       <div className="mx-auto flex max-w-[1280px] flex-col gap-2 px-4 py-2.5 md:flex-row md:items-center md:gap-6 md:px-8 md:py-3">
         <div className="flex min-w-0 flex-1 items-start gap-3">
           <span className="font-display mt-0.5 shrink-0 text-2xl leading-none font-extrabold text-orange tabular-nums">

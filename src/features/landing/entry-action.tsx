@@ -1,16 +1,25 @@
 'use client';
 
+import { ArrowRight } from 'lucide-react';
 import Link from 'next/link';
 import { LIVE } from '@/lib/app-mode';
 import { useDemo } from '@/lib/demo/store';
 
+export function useRegistrationEntry() {
+  const { extra, user, hydrated, offline } = useDemo();
+  const open = LIVE && !!extra?.applicationsOpen;
+  const full = open && !!extra && (
+    extra.trackSeats.reduce((sum, track) => sum + track.used, 0) >= extra.capacity ||
+    (extra.trackSeats.length > 0 && extra.trackSeats.every((track) => track.used >= track.capacity))
+  );
+  const status = !LIVE ? 'Туршилтын хувилбар' : !hydrated || offline ? 'Бүртгэл одоогоор боломжгүй'
+    : full ? 'Суудал дүүрсэн' : open ? 'Бүртгэл нээлттэй' : 'Бүртгэл хаалттай';
+  if (!LIVE) return { href: '/demo', label: 'Туршилтын аялал', status };
+  if (open && !full) return { href: user ? '/apply' : extra?.signupOpen ? '/register' : '/login', label: 'Бүртгүүлэх', status };
+  return { href: user ? '/builder' : '/login', label: user ? 'Миний самбар' : 'Нэвтрэх', status };
+}
+
 export function EntryAction() {
-  const { extra, user } = useDemo();
-  const open = LIVE && extra?.applicationsOpen;
-  const full = open && !!extra && extra.trackSeats.reduce((sum, track) => sum + track.used, 0) >= extra.capacity;
-  const href = !LIVE ? '/demo' : open && !full ? user ? '/apply' : extra?.signupOpen ? '/register' : '/login' : '/about#proposal';
-  return <>
-    <Link href={href} className="btn btn-primary btn-lg mt-6">{!LIVE ? 'Туршилтын аялал эхлүүлэх' : open && !full ? 'Оролцох' : 'Төслийн саналтай танилцах'}</Link>
-    <p className="mt-3 text-sm text-muted">{full ? 'Бүх суудал дүүрсэн.' : open ? 'Хакатоны бүртгэл нээлттэй.' : 'Бодит бүртгэл хаалттай. Огноо, байршлыг баталгаажсаны дараа зарлана.'}</p>
-  </>;
+  const { href, label } = useRegistrationEntry();
+  return <Link href={href} className="btn btn-lg btn-primary">{label} <ArrowRight className="size-5" aria-hidden /></Link>;
 }

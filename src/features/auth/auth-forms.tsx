@@ -5,7 +5,6 @@
 // when the server has it configured. Applying to the hackathon is a separate step inside the platform.
 import { ArrowRight, CircleAlert, KeyRound, LoaderCircle, LogOut, MailCheck, MailWarning, RotateCw, ShieldCheck } from 'lucide-react';
 import Image from 'next/image';
-import { ASSETS } from '@/components/brand/assets';
 import { safeReturnPath } from '@/lib/safe-return';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -57,35 +56,51 @@ function Shell({ eyebrow, title, children, aside }: { eyebrow: ReactNode; title:
 
 function IntroPanel() {
   const video = useRef<HTMLVideoElement>(null);
+  const userChoice = useRef(false);
   const [playing, setPlaying] = useState(false);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
-    const motion = window.matchMedia('(prefers-reduced-motion: no-preference) and (min-width: 1024px)');
-    const sync = () => {
-      if (motion.matches && !('connection' in navigator && (navigator.connection as { saveData?: boolean }).saveData)) {
-        void video.current?.play().catch(() => undefined);
-      } else {
-        video.current?.pause();
-      }
-    };
+    const motion = window.matchMedia('(prefers-reduced-motion: no-preference)');
+    const connection = (navigator as Navigator & { connection?: EventTarget & { saveData?: boolean } }).connection;
+    function sync() {
+      if (userChoice.current) return;
+      const element = video.current;
+      if (!element) return;
+      if (motion.matches && connection?.saveData !== true) void element.play().catch(() => undefined);
+      else element.pause();
+    }
     sync();
     motion.addEventListener('change', sync);
-    return () => motion.removeEventListener('change', sync);
+    connection?.addEventListener('change', sync);
+    return () => {
+      motion.removeEventListener('change', sync);
+      connection?.removeEventListener('change', sync);
+    };
   }, []);
 
-  const available = process.env.NEXT_PUBLIC_HTD_INTRO === '1' && !failed;
-  return <div className="relative grid aspect-video place-items-center overflow-hidden rounded-xl border-2 border-charcoal bg-orange-soft">
-    <Image src={ASSETS.campaign.src} width={ASSETS.campaign.w} height={ASSETS.campaign.h} alt="Бүтээгчдийн цехийн хувцас, наалт, бэйжийн загвар" className="size-full object-cover" />
-    {available && <>
-      <video ref={video} src="/media/htd-intro.mp4" poster={ASSETS.campaign.src} muted playsInline loop preload="none"
-        onError={() => setFailed(true)} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
-        className="absolute inset-0 hidden size-full bg-charcoal object-contain lg:block" />
-      <button type="button" className="btn btn-primary absolute right-3 bottom-3 hidden lg:inline-flex"
-        onClick={() => playing ? video.current?.pause() : void video.current?.play().catch(() => undefined)}>
-        {playing ? 'Түр зогсоох' : 'Тоглуулах'}
-      </button>
-    </>}
-  </div>;
+  return (
+    <figure className="relative overflow-hidden rounded-xl border-2 border-charcoal bg-charcoal">
+      <div className="relative aspect-video">
+        {failed ? (
+          <Image src="/media/htd-intro-poster.webp" alt="Hack the Darkhan-ийн танилцуулгын дүрс" fill sizes="(min-width: 1024px) 52vw, 100vw" className="object-contain" />
+        ) : (
+          <video ref={video} src="/media/htd-intro.mp4" poster="/media/htd-intro-poster.webp" muted playsInline loop preload="none"
+            onError={() => setFailed(true)} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
+            aria-label="Hack the Darkhan-ийн танилцуулга" className="absolute inset-0 size-full object-contain" />
+        )}
+      </div>
+      <figcaption className="flex min-h-14 items-center justify-between gap-3 border-t border-charcoal-3 px-4 text-paper">
+        <span className="text-sm font-semibold">Hack the Darkhan · Танилцуулга</span>
+        {!failed && <button type="button" className="btn btn-primary btn-sm" onClick={() => {
+          const element = video.current;
+          if (!element) return;
+          userChoice.current = true;
+          if (element.paused) void element.play().catch(() => undefined);
+          else element.pause();
+        }}>{playing ? 'Түр зогсоох' : 'Тоглуулах'}</button>}
+      </figcaption>
+    </figure>
+  );
 }
 
 function Field({ id, label, hint, ...rest }: { id: string; label: ReactNode; hint?: ReactNode } & React.ComponentProps<'input'>) {

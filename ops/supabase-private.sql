@@ -13,7 +13,7 @@ DECLARE table_name text;
 BEGIN
   FOREACH table_name IN ARRAY ARRAY[
     'announcements','application_status_history','applications','audit_logs','auth_tokens',
-    'check_in_records','consent_records','dismissed_suggestions','email_outbox','equipment',
+    'check_in_records','consent_records','dismissed_suggestions','email_outbox','enrollment_drafts','equipment',
     'equipment_loans','event_settings','events','judge_assignments','judge_conflicts','judge_scores',
     'meal_distributions','merchandise_distributions','merchandise_inventory','notifications',
     'oauth_accounts','participant_tickets','project_submissions','projects','rate_limits',
