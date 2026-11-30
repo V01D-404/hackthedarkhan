@@ -41,7 +41,7 @@ export function TeamBuilder() {
         ) : me ? (
           <Workspace me={me} />
         ) : (
-          <EmptyState icon={<Users />} title={t('Эхлээд бүртгэлийн загвар бөглөнө үү', 'Fill in the application mock-up first')} action={<ButtonLink href="/apply" variant="primary">{t('Бүртгэлийн загвар', 'Application mock-up')}</ButtonLink>}>
+          <EmptyState icon={<Users />} title={LIVE ? t('Эхлээд хакатонд бүртгүүлнэ үү', 'Apply to the hackathon first') : t('Эхлээд бүртгэлийн загвар бөглөнө үү', 'Fill in the application mock-up first')} action={<ButtonLink href="/apply" variant="primary">{LIVE ? t('Хакатоны бүртгэл', 'Event registration') : t('Бүртгэлийн загвар', 'Application mock-up')}</ButtonLink>}>
             {t('Баг бүрдүүлэх нь DEMO өргөдөл илгээсний дараа нээгдэнэ.', 'Team building opens after a DEMO application is sent.')}
           </EmptyState>
         )}

@@ -12,6 +12,8 @@ import { COVER, NextPage, PageHero, SceneHead, WIDE } from '@/components/public/
 import { MarkFallback, SignalCanvas, SignalStage } from '@/components/signal/signal';
 import { cx, StatusTag } from '@/components/ui/primitives';
 import { EVENT } from '@/lib/demo/config';
+import { LIVE } from '@/lib/app-mode';
+import { useRegistrationEntry } from '@/features/landing/entry-action';
 import { l } from '@/lib/i18n/core';
 import { useLang } from '@/lib/i18n/lang';
 
@@ -24,7 +26,7 @@ const DARKHAN = [
 
 const CORE = [
   { name: 'Nero', now: l('Чиглэл, түншлэл, илтгэл ба нотолгоо, платформын бүтээгдэхүүн эзэмшигч', 'Direction, partnerships, pitch and evidence; platform product owner') },
-  { name: 'Khuslen', now: l('Интерактив demo-г хэрэгжүүлэх, техникийн бэлтгэл', 'Builds the interactive demo; technical preparation') },
+  { name: 'Khuslen', now: l('Платформын хөгжүүлэлт, техникийн дэд бүтэц ба найдвартай ажиллагаа', 'Platform engineering, infrastructure and reliability') },
   { name: 'Batochir', now: l('Илтгэл, маркетинг, оролцогч татах төлөвлөгөөнд туслах', 'Supports the pitch, marketing and participant outreach plan') },
 ];
 
@@ -46,6 +48,7 @@ const num = (i: number) => String(i + 1).padStart(2, '0');
 
 export function AboutContent() {
   const { t } = useLang();
+  const entry = useRegistrationEntry();
   return (
     <div className="relative">
       <SignalCanvas anchored />
@@ -68,7 +71,7 @@ export function AboutContent() {
           </div>
           <div className="border-l border-charcoal px-3 py-4">
             <dt className="eyebrow text-muted">{t('Төлөв', 'Status')}</dt>
-            <dd className="font-display mt-1 text-2xl leading-none font-extrabold uppercase sm:text-3xl">{t('Зөвшөөрлийн өмнө', 'Pre-approval')}</dd>
+            <dd className="font-display mt-1 text-2xl leading-none font-extrabold uppercase sm:text-3xl">{LIVE ? entry.status : t('Зөвшөөрлийн өмнө', 'Pre-approval')}</dd>
           </div>
         </dl>
       </PageHero>
@@ -150,8 +153,8 @@ export function AboutContent() {
             <SceneHead index="04" eyebrow={t('Зохион байгуулах цөм', 'Organizing core')} id="team-h" title={t('Одоо гурав. Зөвшөөрлийн дараа илүү.', 'Three now. More after approval.')} className="lg:col-span-7" />
             <p className="text-[1.0625rem] leading-8 text-muted lg:col-span-4 lg:col-start-9">
               {t(
-                'Зөвшөөрлийн өмнөх шатанд гурван гишүүн концепц, demo, судалгааг бэлтгэж байна. Үйл ажиллагааны баг, сайн дурынхан зөвхөн албан ёсны зөвшөөрлийн дараа ажиллана. Зохион байгуулагчид шагналын төлөө өрсөлдөхгүй.',
-                'In the pre-approval stage, three members are preparing the concept, demo and research. The operations team and volunteers start only after official permission. Organizers do not compete for prizes.',
+                'Үүсгэн байгуулагчид платформ, судалгаа, түншлэл болон зохион байгуулалтыг хариуцна. Үйл ажиллагааны баг, сайн дурынхан албан ёсны зөвшөөрлийн дараа ажиллана. Зохион байгуулагчид шагналын төлөө өрсөлдөхгүй.',
+                'The founders lead the platform, research, partnerships and operations. The operations team and volunteers start after official approval. Organizers do not compete for prizes.',
               )}
             </p>
           </div>
@@ -179,8 +182,8 @@ export function AboutContent() {
             <SceneHead index="05" eyebrow={t('Төслийн санал', 'Proposal')} id="proposal-h" title={t('Бидэнд хэрэгтэй дэмжлэг.', 'The support we need.')} className="lg:col-span-7" />
             <p className="text-[1.0625rem] leading-8 text-muted lg:col-span-4 lg:col-start-9">
               {t(
-                'Анхны уулзалтаар бид ажиллаж буй концепц demo, брэнд, эх сурвалжтай судалгаагаа танилцуулж, бичгээр өгөх дараагийн алхмыг хүснэ. Зөвшөөрөл, танхим, санхүүжилт, хүүхэд хамгааллын нөхцөл батлагдсаны дараа л бодит системээ хөгжүүлж, урилгаа нээнэ.',
-                'At the first meeting we present the working concept demo, the brand and our sourced research, and ask for a written next step. Only after permission, venue, funding and safeguarding conditions are approved will we build the real system and open invitations.',
+                'Танхим, санхүүжилт, тоног төхөөрөмж болон хүүхэд хамгааллын нөхцөлийг баталгаажуулахын тулд түнш байгууллагуудтай хамтран ажиллана. Батлагдсан мэдээллийг албан ёсны платформоор нийтэлнэ.',
+                'We work with partners to confirm the venue, funding, equipment and safeguarding arrangements. Approved information will be published through the official platform.',
               )}
             </p>
           </div>
@@ -217,8 +220,8 @@ export function AboutContent() {
                 </div>
               </Reveal>
 
-              <Link href="/demo" className="btn btn-lg btn-primary mt-8">
-                {t('Ажиллаж буй demo үзэх', 'See the working demo')} <ArrowRight className="size-5" aria-hidden />
+              <Link href={entry.href} className="btn btn-lg btn-primary mt-8">
+                {LIVE ? t('Платформд нэвтрэх', 'Open platform') : t('Ажиллаж буй demo үзэх', 'See the working demo')} <ArrowRight className="size-5" aria-hidden />
               </Link>
             </div>
 

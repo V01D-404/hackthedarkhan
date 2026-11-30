@@ -238,3 +238,19 @@ test('live public pages use real platform labels and the legacy demo URL redirec
   await expect(page.getByRole('heading', { name: 'Экспо.' })).toBeVisible();
   await expect(page.getByText(/DEMO илгээлт|Төсөл илгээх demo|DEMO үр дүн/)).toHaveCount(0);
 });
+
+
+test('live public information does not show presentation-only copy or unpublished timetable', async ({ page }) => {
+  await page.route('**/api/ops/public', async route => {
+    await route.fulfill({ json: { data: { facts: { dateConfirmed: false, eventDate: '', venueConfirmed: false, venueName: '', capacity: 80 }, schedulePublished: false, schedule: [], sponsors: [], qa: [], tracks: [], results: [], stage: { announcements: [], message: '', countdownTo: null } } } });
+  });
+  await page.goto('/schedule');
+  await expect(page.getByText('Хөтөлбөр хараахан нийтлэгдээгүй байна.')).toBeVisible();
+  await expect(page.getByText('08:00 → 20:00', { exact: true })).toHaveCount(0);
+  await page.goto('/about');
+  await expect(page.getByText(/Ажиллаж буй demo үзэх|Интерактив demo-г хэрэгжүүлэх/)).toHaveCount(0);
+  await page.goto('/faq');
+  await expect(page.getByText(/DEMO загвар бөгөөд/)).toHaveCount(0);
+  await page.goto('/tracks');
+  await expect(page.getByText(/Шүүгчийн demo самбар/)).toHaveCount(0);
+});

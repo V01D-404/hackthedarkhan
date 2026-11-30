@@ -314,8 +314,8 @@ export const FAQ: FaqItem[] = [
   {
     q: l('Яаж бүртгүүлэх вэ?', 'How do I register?'),
     a: l(
-      'Бодит бүртгэл одоогоор нээгдээгүй. Энэ сайт дахь бүртгэл зөвхөн DEMO загвар бөгөөд ямар ч хувийн мэдээлэл цуглуулахгүй.',
-      'Real registration is not open yet. The registration on this site is only a DEMO mock-up and collects no personal data.',
+      'Платформд бүртгэл үүсгэж, имэйл хаягаа баталгаажуулна. Хакатоны бүртгэл нээгдсэн үед өөрийн самбараас хүсэлтээ илгээнэ. Батлагдсан дүрэм, зөвшөөрлийн нөхцөл үйлчилнэ.',
+      'Create an account and verify your email. Once event enrollment opens, apply from your workspace. The approved rules and consent requirements apply.',
     ),
     status: 'decided',
   },

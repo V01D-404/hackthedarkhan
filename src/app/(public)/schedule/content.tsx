@@ -9,7 +9,7 @@ import { ScheduleLegend } from '@/components/public/sections';
 import { SignalCanvas, SignalStage } from '@/components/signal/signal';
 import { cx, StatusTag } from '@/components/ui/primitives';
 import { EVENT, SCHEDULE } from '@/lib/demo/config';
-import { useOps } from '@/features/ops/kit';
+import { OpsState, useOps } from '@/features/ops/kit';
 import { LIVE } from '@/lib/app-mode';
 import { useLang } from '@/lib/i18n/lang';
 
@@ -26,8 +26,28 @@ export function ScheduleContent() {
 }
 
 function LiveSchedule() {
-  const { data } = useOps<PublishedSchedule>('public', 30_000);
-  return <ScheduleLayout approved={data?.schedulePublished && data.schedule.length ? data : undefined} />;
+  const { data, error } = useOps<PublishedSchedule>('public', 30_000);
+  const { t } = useLang();
+  if (data?.schedulePublished && data.schedule.length && !error) return <ScheduleLayout approved={data} />;
+  return (
+    <div className="relative">
+      <SignalCanvas anchored />
+      <PageHero index="C" eyebrow={t('Хөтөлбөр', 'Programme')} title={t('Хакатоны өдөр.', 'Hackathon day.')}
+        lede={t('Албан ёсны хөтөлбөрийг энд нийтэлнэ.', 'The official programme will be published here.')}
+        stage={<SignalStage pose="path" className="absolute top-20 right-4 h-[26vw] w-[86vw] md:top-[3%] md:right-[3%] md:h-[24%] md:w-[52%]" />}>
+        <div className="flex flex-wrap gap-2">
+          <StatusTag tone={data?.facts.dateConfirmed ? 'success' : 'pending'}>{data?.facts.dateConfirmed ? data.facts.eventDate : t('Огноо хүлээгдэж байна', 'Date pending')}</StatusTag>
+          <StatusTag tone={data?.facts.venueConfirmed ? 'success' : 'pending'}>{data?.facts.venueConfirmed ? data.facts.venueName : t('Танхим баталгаажаагүй', 'Venue pending')}</StatusTag>
+        </div>
+      </PageHero>
+      <section className={cx(COVER, 'bg-paper')}><div className={cx(WIDE, 'py-16 lg:py-24')}>
+        <OpsState error={error} loading={!data}>
+          <p className="font-display text-3xl font-bold">{t('Хөтөлбөр хараахан нийтлэгдээгүй байна.', 'The programme has not been published yet.')}</p>
+        </OpsState>
+      </div></section>
+      <NextPage href="/faq" label="FAQ" kicker="D" />
+    </div>
+  );
 }
 
 function ScheduleLayout({ approved }: { approved?: PublishedSchedule }) {

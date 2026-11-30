@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - 'codex/htd-production-public-cleanup'
       - 'codex/htd-production-release'
       - 'codex/htd-live-only-hardening'
 permissions:
