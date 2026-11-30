@@ -5,16 +5,53 @@
 import { Crown, Trophy } from 'lucide-react';
 import Image from 'next/image';
 import { useEffect, useState } from 'react';
-import { CATEGORIES } from '@/lib/demo/config';
+import { LIVE } from '@/lib/app-mode';
+import { CATEGORIES, SCHEDULE } from '@/lib/demo/config';
+import { byId, categoryLeaders } from '@/lib/demo/selectors';
+import { useDemo } from '@/lib/demo/store';
 import { useLang } from '@/lib/i18n/lang';
 import { useOps } from '@/features/ops/kit';
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
 const pad = (n: number) => String(Math.max(0, n)).padStart(2, '0');
 
+type StageData = {
+  facts: { dateConfirmed: boolean };
+  stage: { countdownTo: string | null; message: string; announcements: { id: string; title: string; body: string }[] };
+  schedule: { startsAt: string; titleMn: string; titleEn: string }[];
+  results: { kind: string; track: string; title: string; team: string }[];
+};
+
+const demoSchedule = SCHEDULE.map(({ time, title }) => ({ startsAt: time, titleMn: title.mn, titleEn: title.en }));
+
 export function StageDisplay() {
+  return LIVE ? <LiveStage /> : <DemoStage />;
+}
+
+function LiveStage() {
+  const { data } = useOps<StageData>('public', 10_000);
+  return <StageScreen data={data} />;
+}
+
+function DemoStage() {
+  const { state, hydrated } = useDemo();
+  const { t } = useLang();
+  const results = hydrated && state.resultsPublished
+    ? categoryLeaders(state).flatMap(({ category, leader }) => {
+      if (!leader) return [];
+      const team = byId(state.teams, leader.project.teamId);
+      return [{ kind: 'category', track: category.id, title: t(leader.project.title), team: team ? t(team.name) : '' }];
+    })
+    : [];
+  return <StageScreen demo data={{
+    facts: { dateConfirmed: false },
+    stage: { countdownTo: null, message: 'Зохиомол өгөгдөлтэй тайзны дэлгэц', announcements: [] },
+    schedule: demoSchedule,
+    results,
+  }} />;
+}
+
+function StageScreen({ data, demo }: { data: StageData | null; demo?: boolean }) {
   const { t, lang } = useLang();
-  const { data } = useOps<any>('public', 10_000);
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
     const tick = () => setNow(Date.now());
@@ -25,11 +62,11 @@ export function StageDisplay() {
   const target = data?.stage.countdownTo ? new Date(data.stage.countdownTo).getTime() : null;
   const left = target && now ? Math.max(0, Math.floor((target - now) / 1000)) : null;
   const ub = now ? new Date(now + 8 * 3600_000).toISOString().slice(11, 16) : '';
-  const schedule: any[] = data?.schedule ?? [];
+  const schedule = data?.schedule ?? [];
   const current = [...schedule].reverse().find((x) => x.startsAt <= ub);
   const next = schedule.find((x) => x.startsAt > ub);
-  const title = (x: any) => (lang === 'mn' ? x.titleMn : x.titleEn);
-  const results: any[] = data?.results ?? [];
+  const title = (x: StageData['schedule'][number]) => (lang === 'mn' ? x.titleMn : x.titleEn);
+  const results = data?.results ?? [];
 
   return (
     <div className="grid min-h-dvh grid-rows-[auto_1fr_auto] gap-8 p-6 md:p-12">
@@ -82,7 +119,7 @@ export function StageDisplay() {
               </div>
             )}
             <ul className="space-y-3" aria-label={t('Мэдэгдэл', 'Announcements')}>
-              {(data?.stage.announcements ?? []).slice(0, 3).map((a: any) => (
+              {(data?.stage.announcements ?? []).slice(0, 3).map((a) => (
                 <li key={a.id} className="border-l-4 border-orange pl-4">
                   <p className="text-2xl font-bold">{a.title}</p>
                   <p className="text-lg text-paper/75">{a.body}</p>
@@ -94,7 +131,7 @@ export function StageDisplay() {
       )}
 
       <footer className="flex items-end justify-between gap-6">
-        <p className="text-sm text-paper/60">{data && !data.facts.dateConfirmed ? t('Огноо, байршил баталгаажаагүй (дотоод туршилт)', 'Date and venue not confirmed (internal testing)') : ''}</p>
+        <p className="text-sm text-paper/60">{demo ? t('Туршилтын тайз · Хуваарь, үр дүн зохиомол', 'Demo stage · Fictional schedule and results') : data && !data.facts.dateConfirmed ? t('Огноо, байршил баталгаажаагүй (дотоод туршилт)', 'Date and venue not confirmed (internal testing)') : ''}</p>
         <Image src="/brand/mascot_transparent_derived.webp" alt="" width={160} height={160} className="hidden w-32 md:block" />
       </footer>
     </div>

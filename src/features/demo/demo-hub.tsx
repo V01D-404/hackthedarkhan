@@ -77,6 +77,7 @@ export function DemoHub() {
             <Link href="/organizer" className="btn btn-lg btn-outline">
               <LayoutDashboard className="size-5" aria-hidden /> {t('Админы туршилтын самбар', 'Organizer demo dashboard')}
             </Link>
+            <Link href="/stage" className="btn btn-lg btn-outline">{t('Туршилтын тайз', 'Demo stage')}</Link>
           </>
         }
       />
