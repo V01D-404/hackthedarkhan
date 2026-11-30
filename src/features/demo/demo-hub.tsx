@@ -62,17 +62,22 @@ export function DemoHub() {
         title={t('5 минутын платформын аялал', 'The 5-minute platform tour')}
         lede={t('Нэг браузер, нэг төхөөрөмж дээр бүхэлдээ ажиллана. Дүр солих нь нэвтрэлт биш — уулзалтад зориулсан симуляц. Бүх нэр, тоо, төсөл зохиомол.', 'Runs entirely in one browser on one device. Switching roles is not a login — it is a simulation for the meeting. Every name, number and project is fictional.')}
         actions={
-          <StoreGate lines={1}>
-            {state.tour.active ? (
-              <button type="button" className="btn btn-lg btn-primary" onClick={() => start(state.tour.step)}>
-                <Play className="size-5" aria-hidden /> {t('Аялал үргэлжлүүлэх', 'Continue tour')} · {state.tour.step + 1}/{TOUR_STEPS.length}
-              </button>
-            ) : (
-              <button type="button" className="btn btn-lg btn-primary" onClick={() => start(0)}>
-                <Play className="size-5" aria-hidden /> Аялал эхлүүлэх
-              </button>
-            )}
-          </StoreGate>
+          <>
+            <StoreGate lines={1}>
+              {state.tour.active ? (
+                <button type="button" className="btn btn-lg btn-primary" onClick={() => start(state.tour.step)}>
+                  <Play className="size-5" aria-hidden /> {t('Аялал үргэлжлүүлэх', 'Continue tour')} · {state.tour.step + 1}/{TOUR_STEPS.length}
+                </button>
+              ) : (
+                <button type="button" className="btn btn-lg btn-primary" onClick={() => start(0)}>
+                  <Play className="size-5" aria-hidden /> Аялал эхлүүлэх
+                </button>
+              )}
+            </StoreGate>
+            <Link href="/organizer" className="btn btn-lg btn-outline">
+              <LayoutDashboard className="size-5" aria-hidden /> {t('Админы туршилтын самбар', 'Organizer demo dashboard')}
+            </Link>
+          </>
         }
       />
 

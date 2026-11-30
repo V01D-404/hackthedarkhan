@@ -147,3 +147,8 @@ Defaults: guide/matching `claude-haiku-5-5`, review `claude-opus-5-5` (server-si
 Owner: re-authenticate Vercel and Supabase connectors (or run the steps above yourself) → apply migration 0005 + RLS →
 set production env → redeploy → `curl /api/health` → create the first admin with `npm run db:admin` (one-time), enable
 TOTP, add founders with **Control center → Settings → Private testing invitations**, add their emails to `HTD_STAFF_EMAILS`.
+
+
+## Separate Vercel demo
+
+The `codex/htd-offline-demo` branch uses the existing browser-only demonstration build. Its Vercel build deliberately requires the Preview target. Open `/demo` for the guided tour or `/organizer` for synthetic organizer actions. No application credentials, database certificate or AI key are needed. Changes live in browser storage. This branch is separate from the production release PR, and real identities and staff grants still require the live environment.

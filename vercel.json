@@ -1,0 +1,3 @@
+{
+  "buildCommand": "node -e \"if (process.env.VERCEL_ENV !== 'preview') throw new Error('This synthetic demo builds only on Vercel Preview')\" && NEXT_PUBLIC_APP_MODE=demo npm run build"
+}
