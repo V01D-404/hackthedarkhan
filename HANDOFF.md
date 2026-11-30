@@ -147,3 +147,11 @@ Defaults: guide/matching `claude-haiku-5-5`, review `claude-opus-5-5` (server-si
 Owner: re-authenticate Vercel and Supabase connectors (or run the steps above yourself) → apply migration 0005 + RLS →
 set production env → redeploy → `curl /api/health` → create the first admin with `npm run db:admin` (one-time), enable
 TOTP, add founders with **Control center → Settings → Private testing invitations**, add their emails to `HTD_STAFF_EMAILS`.
+
+
+## 2026-11-30 — live-only hardening follow-up
+- Starting release commit: `9f3a26d9194eebc4ed353cdabcd9065f8b629291` (draft PR #1). Changes are isolated in `codex/htd-live-only-hardening`; no merge or production activation.
+- Hosted builds reject the demo/static flags. Legacy /demo links redirect to /workspace in live mode. Live public metadata, gallery labels, loading and outage messages no longer describe real data as demo. Public gallery uses published awards from the public operations API instead of demo leaderboard logic. Account creation is independently reachable when enabled.
+- Local-only presentation code remains for historical regression tests; it is not an approved hosted build. Complete removal of shared demo modules is not part of this patch.
+- A live browser regression test is added. Tests could not be executed in this session: local GitHub DNS unavailable; the prior handoff's 93 passes are not a result for this patch.
+- Supabase project access denied for the HTD project; Vercel project access denied and team authorization link failed. No migrations, credential changes, invitations, deployment, or gate changes were performed. Existing production credentials and backup must be confirmed by the owner before release. Do not open enrollment without confirmed event and safeguarding policies.

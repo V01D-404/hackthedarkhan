@@ -2,7 +2,9 @@ import type { Metadata } from 'next';
 import { Container } from '@/components/public/sections';
 import { ProjectGallery, ProjectsIntro } from '@/features/projects/project-gallery';
 
-export const metadata: Metadata = { title: 'DEMO төслүүд' };
+import { LIVE } from '@/lib/app-mode';
+
+export const metadata: Metadata = { title: LIVE ? 'Төслүүд' : 'DEMO төслүүд' };
 
 export default function ProjectsPage() {
   return (

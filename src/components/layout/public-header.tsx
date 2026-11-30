@@ -8,6 +8,7 @@ import { Wordmark } from '@/components/brand/brand';
 import { MiniSculpture, RayBurst, type MiniPose } from '@/components/signal/signal';
 import { cx } from '@/components/ui/primitives';
 import { EVENT } from '@/lib/demo/config';
+import { LIVE } from '@/lib/app-mode';
 import { useRegistrationEntry } from '@/features/landing/entry-action';
 import { l, type L } from '@/lib/i18n/core';
 import { useLang } from '@/lib/i18n/lang';
@@ -102,7 +103,7 @@ export function PublicHeader() {
       <div className="on-dark border-b border-charcoal/10 bg-charcoal text-on-dark">
         <div className="mx-auto flex max-w-[1680px] items-center justify-between gap-3 px-4 py-1.5 text-xs md:px-8 xl:px-12">
           <p className="flex min-w-0 items-center gap-2">
-            <span className="shrink-0 rounded-xs bg-orange px-1.5 py-0.5 font-mono text-[10.5px] font-bold tracking-[0.08em] whitespace-nowrap text-charcoal">{t('ТӨСЛИЙН КОНЦЕПЦ', 'PROJECT CONCEPT')}</span>
+            <span className="shrink-0 rounded-xs bg-orange px-1.5 py-0.5 font-mono text-[10.5px] font-bold tracking-[0.08em] whitespace-nowrap text-charcoal">{LIVE ? t('2027 ОНЫ ДУГААР', '2027 EDITION') : t('ТӨСЛИЙН КОНЦЕПЦ', 'PROJECT CONCEPT')}</span>
             <span className="truncate text-on-dark-muted">
               {t(EVENT.monthLabel)} · {t(EVENT.dateStatus)} · {cta.status}
             </span>

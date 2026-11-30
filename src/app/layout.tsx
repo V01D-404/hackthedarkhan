@@ -17,10 +17,10 @@ import { LangProvider, T } from '@/lib/i18n/lang';
 
 export const metadata: Metadata = {
   title: {
-    default: 'HACK THE DARKHAN 2027 — Бодит санаа. Бодит бүтээл. / Real ideas. Real builds. (concept demo)',
+    default: LIVE ? 'HACK THE DARKHAN 2027 — Бодит санаа. Бодит бүтээл.' : 'HACK THE DARKHAN 2027 — Бодит санаа. Бодит бүтээл. / Real ideas. Real builds. (concept demo)',
     template: LIVE ? '%s · HACK THE DARKHAN' : '%s · HACK THE DARKHAN (ТУРШИЛТ)',
   },
-  description:
+  description: LIVE ? 'Дарханд зохион байгуулахаар төлөвлөж буй танхимын инновацын хакатоны бүртгэл, баг, төсөл, хөтөлбөрийн нэгдсэн платформ.' :
     'Дарханд зохион байгуулахаар төлөвлөж буй үндэсний нээлттэй, 100% танхимын инновацын хакатоны концепц demo. Огноо, байршил, ивээн тэтгэгч баталгаажаагүй; бодит бүртгэл нээгдээгүй.',
   robots: { index: false, follow: false },
   icons: { icon: '/brand/mark_transparent_derived.png' },

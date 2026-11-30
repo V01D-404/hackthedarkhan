@@ -16,7 +16,8 @@ export function useRegistrationEntry() {
     : full ? 'Суудал дүүрсэн' : open ? 'Бүртгэл нээлттэй' : 'Бүртгэл хаалттай';
   if (!LIVE) return { href: '/demo', label: 'Туршилтын аялал', status };
   if (open && !full) return { href: user ? '/apply' : extra?.signupOpen ? '/register' : '/login', label: 'Бүртгүүлэх', status };
-  return { href: user ? '/builder' : '/login', label: user ? 'Миний самбар' : 'Нэвтрэх', status };
+  if (!user && hydrated && !offline && extra?.signupOpen) return { href: '/register', label: 'Бүртгэл үүсгэх', status };
+  return { href: user ? '/workspace' : '/login', label: user ? 'Миний самбар' : 'Нэвтрэх', status };
 }
 
 export function EntryAction() {

@@ -226,3 +226,15 @@ test('auth uses the bundled intro video with play and pause controls', async ({ 
   await page.getByRole('button', { name: 'Тоглуулах', exact: true }).click();
   await expect.poll(() => video.evaluate((node: HTMLVideoElement) => node.currentTime)).toBeGreaterThan(0);
 });
+
+
+test('live public pages use real platform labels and the legacy demo URL redirects', async ({ page }) => {
+  const legacy = await page.request.get('/demo', { maxRedirects: 0 });
+  expect(legacy.status()).toBe(307);
+  expect(legacy.headers()['location']).toBe('/workspace');
+  await page.goto('/projects');
+  await expect(page).toHaveTitle(/Төслүүд/);
+  await expect(page).not.toHaveTitle(/DEMO/i);
+  await expect(page.getByRole('heading', { name: 'Экспо.' })).toBeVisible();
+  await expect(page.getByText(/DEMO илгээлт|Төсөл илгээх demo|DEMO үр дүн/)).toHaveCount(0);
+});

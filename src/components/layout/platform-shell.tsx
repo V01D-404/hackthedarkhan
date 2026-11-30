@@ -26,7 +26,7 @@ export interface Workspace {
 }
 
 export const WORKSPACES: Workspace[] = [
-  { id: 'hub', label: LIVE ? l('Нүүр', 'Home') : l('Demo төв', 'Demo hub'), home: '/demo', roles: 'any', links: [{ href: '/demo', label: LIVE ? l('Миний самбар', 'My overview') : l('Аялал ба дүрүүд', 'Tour and roles'), icon: LayoutGrid }] },
+  { id: 'hub', label: LIVE ? l('Нүүр', 'Home') : l('Demo төв', 'Demo hub'), home: LIVE ? '/workspace' : '/demo', roles: 'any', links: [{ href: LIVE ? '/workspace' : '/demo', label: LIVE ? l('Миний самбар', 'My overview') : l('Аялал ба дүрүүд', 'Tour and roles'), icon: LayoutGrid }] },
   { id: 'applicant', label: l('Бүртгэл', 'Enrollment'), home: '/apply', roles: 'any', links: [{ href: '/apply', label: LIVE ? l('Хакатоны бүртгэл', 'Enrollment') : l('Бүртгэлийн загвар', 'Application mock-up'), icon: UserPlus }] },
   {
     id: 'builder',
@@ -195,7 +195,7 @@ function LiveGate({ ws, children }: { ws: Workspace; children: ReactNode }) {
         <ShieldAlert className="mx-auto size-8 text-orange-ink" aria-hidden />
         <p className="mt-3 text-lg font-bold">{t('Энэ хэсэгт нэвтрэх эрхгүй', 'You do not have access to this area')}</p>
         <p className="mt-1 text-sm text-muted">{t('Эрхийг зөвхөн зохион байгуулагч, администратор олгоно.', 'Access is granted only by an organizer or administrator.')}</p>
-        <Link href="/demo" className="btn btn-dark mt-4">
+        <Link href="/workspace" className="btn btn-dark mt-4">
           {t('Нүүр рүү', 'Back to home')}
         </Link>
       </div>
