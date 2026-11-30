@@ -139,7 +139,7 @@ export function SubmitProject() {
       <StoreGate>
         <DeadlineBar />
         {!me ? (
-          <EmptyState icon={<FileText />} title={t('Эхлээд бүртгэлийн загвар бөглөнө үү', 'Fill in the application mock-up first')} action={<ButtonLink href="/apply" variant="primary">{t('Бүртгэлийн загвар', 'Application mock-up')}</ButtonLink>} />
+          <EmptyState icon={<FileText />} title={LIVE ? t('Эхлээд хакатонд бүртгүүлнэ үү', 'Apply to the hackathon first') : t('Эхлээд бүртгэлийн загвар бөглөнө үү', 'Fill in the application mock-up first')} action={<ButtonLink href="/apply" variant="primary">{LIVE ? t('Хакатоны бүртгэл', 'Event registration') : t('Бүртгэлийн загвар', 'Application mock-up')}</ButtonLink>} />
         ) : !team ? (
           <EmptyState
             icon={<Users />}
@@ -362,7 +362,7 @@ function SubmitForm() {
                 >
                   <input className="input" inputMode="url" placeholder="https://example.org/…" value={d.repoUrl} onChange={(e) => set('repoUrl', e.target.value)} {...a11y('repoUrl', true)} />
                 </Field>
-                <Field id="demoUrl" label={t('Демо холбоос (жишээ)', 'Demo link (example)')} optional hint={t('Холбоосыг нээж, ажиллуулахгүй.', 'Links are never opened or run.')} error={errors.demoUrl && t(errors.demoUrl)}>
+                <Field id="demoUrl" label={LIVE ? t('Бүтээгдэхүүний холбоос', 'Project showcase URL') : t('Демо холбоос (жишээ)', 'Demo link (example)')} optional hint={t('Холбоосыг нээж, ажиллуулахгүй.', 'Links are never opened or run.')} error={errors.demoUrl && t(errors.demoUrl)}>
                   <input className="input" inputMode="url" placeholder="https://example.org/…" value={d.demoUrl} onChange={(e) => set('demoUrl', e.target.value)} {...a11y('demoUrl', true)} />
                 </Field>
                 {LIVE && (

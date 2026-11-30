@@ -155,3 +155,9 @@ TOTP, add founders with **Control center → Settings → Private testing invita
 - Local-only presentation code remains for historical regression tests; it is not an approved hosted build. Complete removal of shared demo modules is not part of this patch.
 - A live browser regression test is added. Tests could not be executed in this session: local GitHub DNS unavailable; the prior handoff's 93 passes are not a result for this patch.
 - Supabase project access denied for the HTD project; Vercel project access denied and team authorization link failed. No migrations, credential changes, invitations, deployment, or gate changes were performed. Existing production credentials and backup must be confirmed by the owner before release. Do not open enrollment without confirmed event and safeguarding policies.
+
+
+## Live public information follow-up
+- Based on main 5c50bae2f45114331a0db08f0162acae0140df94; preserves cinematic branding, intro, and existing server-authoritative participant workflows. Live public pages use DB track and published schedule/facts read models. Unpublished schedule has an empty state, not the sample agenda. About, FAQ, enrollment, judging, and submission copy no longer describes production as a demonstration. Local presentation regression routes remain isolated by the hosted build guard.
+- Dedicated Supabase project zfjawalhpxcmnjbrvkjp: all 9 Drizzle migrations applied and recorded; 58/58 application tables RLS enabled, no read grants to public API roles, private project-evidence bucket 4 MB. Security advisor returned no findings. Runtime login and verified TLS connection remain required; no production mail/storage credentials or launch-gate activation in this patch.
+- Added regression coverage; new commit's CI and production smoke tests must pass before release.

@@ -15,6 +15,8 @@ import { cx, StatusTag, trackSwatch } from '@/components/ui/primitives';
 import { CATEGORIES, categorySub, EVENT, RUBRIC, RUBRIC_TOTAL } from '@/lib/demo/config';
 import { l, type L } from '@/lib/i18n/core';
 import { useLang } from '@/lib/i18n/lang';
+import { LIVE } from '@/lib/app-mode';
+import { LiveTrackList } from '@/features/landing/published-event';
 
 const NON_CODERS: Record<string, L[]> = {
   digital: [
@@ -43,6 +45,25 @@ const TONE = [
 const RAYS = TONE.map((x) => x.ray);
 
 export function TracksContent() {
+  return LIVE ? <LiveTracksPage /> : <PresentationTracksPage />;
+}
+
+function LiveTracksPage() {
+  const { t } = useLang();
+  return (
+    <div className="relative">
+      <SignalCanvas />
+      <PageHero index="B" eyebrow={t('Бүтээх чиглэл', 'Build tracks')}
+        title={t('Кодоор ч, гараар ч бүтээ.', 'Build with code or with your hands.')}
+        lede={t('Өөрийн сонирхол, ур чадварт тохирох чиглэлээ сонго.', 'Choose the track that matches your interests and skills.')}
+        stage={<SignalStage pose="row" fallback={<RowFallback active={0} colors={RAYS} />} className="absolute top-10 right-0 h-[50vw] w-[62vw] md:top-[7%] md:right-[2%] md:h-[66%] md:w-[34%]" />} />
+      <section className={cx(WIDE, 'z-over relative py-16 lg:py-24')}><LiveTrackList /></section>
+      <NextPage href="/schedule" label={t('Хуваарь', 'Schedule')} kicker="C" />
+    </div>
+  );
+}
+
+function PresentationTracksPage() {
   const { t } = useLang();
   const total = CATEGORIES.reduce((a, c) => a + c.proposedSeats, 0);
   const [active, setActive] = useState(0);

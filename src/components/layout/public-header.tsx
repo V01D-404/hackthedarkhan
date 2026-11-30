@@ -25,9 +25,9 @@ const NAV = [
 const ray = (x: number, y: number, r: number, s: number) => ({ x, y, r, s });
 const MENU: { href: string; label: L; note: L; pose: MiniPose }[] = [
   { href: '/', label: l('Нүүр', 'Home'), note: l('Анхны дохио', 'The first signal'), pose: [ray(-27, 27, -73, 0.62), ray(-27, 27, -43, 0.62), ray(-27, 27, -15, 0.62)] },
-  { href: '/about', label: l('Тухай', 'About'), note: l('Төслийн санал', 'The proposal'), pose: [ray(-6, 30, -118, 0.52), ray(-2, 32, -68, 0.6), ray(4, 30, -18, 0.52)] },
-  { href: '/tracks', label: l('Чиглэлүүд', 'Tracks'), note: l('Гурван чиглэл', 'Three tracks'), pose: [ray(-26, 30, -97, 0.56), ray(0, 30, -90, 0.6), ray(26, 30, -83, 0.56)] },
-  { href: '/schedule', label: l('Хуваарь', 'Schedule'), note: l('08:00 → 20:00', '08:00 → 20:00'), pose: [ray(0, 2, -90, 0.5), ray(0, 2, 30, 0.38), ray(0, 2, 150, 0.26)] },
+  { href: '/about', label: l('Тухай', 'About'), note: l('Хакатоны тухай', 'About the event'), pose: [ray(-6, 30, -118, 0.52), ray(-2, 32, -68, 0.6), ray(4, 30, -18, 0.52)] },
+  { href: '/tracks', label: l('Чиглэлүүд', 'Tracks'), note: l('Бүтээх чиглэл', 'Build tracks'), pose: [ray(-26, 30, -97, 0.56), ray(0, 30, -90, 0.6), ray(26, 30, -83, 0.56)] },
+  { href: '/schedule', label: l('Хуваарь', 'Schedule'), note: l('Өдрийн хөтөлбөр', 'Programme'), pose: [ray(0, 2, -90, 0.5), ray(0, 2, 30, 0.38), ray(0, 2, 150, 0.26)] },
   { href: '/projects', label: l('Төслүүд', 'Projects'), note: l('Төслийн галерей', 'Project gallery'), pose: [ray(-29, -22, 0, 0.58), ray(-29, 0, 0, 0.58), ray(-29, 22, 0, 0.58)] },
   { href: '/faq', label: l('Асуулт, хариулт', 'FAQ'), note: l('Асуулт, хариулт', 'Questions, answers'), pose: [ray(-30, 28, -64, 0.66), ray(2, 28, -64, 0.42), ray(22, 28, -64, 0.24)] },
 ];
@@ -105,7 +105,7 @@ export function PublicHeader() {
           <p className="flex min-w-0 items-center gap-2">
             <span className="shrink-0 rounded-xs bg-orange px-1.5 py-0.5 font-mono text-[10.5px] font-bold tracking-[0.08em] whitespace-nowrap text-charcoal">{LIVE ? t('2027 ОНЫ ДУГААР', '2027 EDITION') : t('ТӨСЛИЙН КОНЦЕПЦ', 'PROJECT CONCEPT')}</span>
             <span className="truncate text-on-dark-muted">
-              {t(EVENT.monthLabel)} · {t(EVENT.dateStatus)} · {cta.status}
+              {LIVE ? cta.status : t(EVENT.monthLabel) + ' · ' + t(EVENT.dateStatus) + ' · ' + cta.status}
             </span>
           </p>
         </div>

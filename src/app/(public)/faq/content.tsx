@@ -9,6 +9,7 @@ import { FAQ, statusTone, type FaqItem } from '@/components/public/sections';
 import { SignalCanvas, SignalStage } from '@/components/signal/signal';
 import { cx, StatusTag } from '@/components/ui/primitives';
 import { LIVE } from '@/lib/app-mode';
+import { useRegistrationEntry } from '@/features/landing/entry-action';
 import { useLang } from '@/lib/i18n/lang';
 
 type Status = NonNullable<FaqItem['status']>;
@@ -17,6 +18,7 @@ const statusOf = (f: FaqItem): Status => f.status ?? 'pending';
 
 export function FaqContent() {
   const { t } = useLang();
+  const entry = useRegistrationEntry();
   const [filter, setFilter] = useState<Status | 'all'>('all');
   const count = (s: Status) => FAQ.filter((f) => statusOf(f) === s).length;
   const chip = (key: Status | 'all', label: string, n: number) => (
@@ -100,7 +102,7 @@ export function FaqContent() {
         </div>
       </section>
 
-      <NextPage href="/demo" label={LIVE ? t('Платформ', 'Platform') : 'Demo'} kicker="→" />
+      <NextPage href={entry.href} label={LIVE ? t('Платформ', 'Platform') : 'Demo'} kicker="→" />
     </div>
   );
 }

@@ -19,6 +19,7 @@ import { Converge, MarkFallback, RowFallback, SignalCanvas, SignalStage } from '
 import { cx, StatusTag } from '@/components/ui/primitives';
 import { EntryAction } from '@/features/landing/entry-action';
 import { ApprovedSponsors } from '@/features/landing/approved-sponsors';
+import { LiveEventFacts, LiveProgrammePreview, LiveTrackList } from '@/features/landing/published-event';
 import { LIVE } from '@/lib/app-mode';
 import { TarvagaGuide } from '@/features/guide/tarvaga-guide';
 import { CATEGORIES, categorySub, EVENT, SCHEDULE } from '@/lib/demo/config';
@@ -145,12 +146,12 @@ export default function HomePage() {
               </p>
               <Reveal eager delay={940} y={0} className="mt-5 flex flex-col gap-3 sm:flex-row">
                 <EntryAction />
-                <Link href="/about#proposal" className="btn btn-lg btn-outline">
-                  {t('Төслийн санал', 'Proposal')}
+                <Link href={LIVE ? "/about" : "/about#proposal"} className="btn btn-lg btn-outline">
+                  {LIVE ? t('Хакатоны тухай', 'About the event') : t('Төслийн санал', 'Proposal')}
                 </Link>
               </Reveal>
             </div>
-            <Reveal eager as="ul" stagger delay={1000} y={0} className="grid grid-cols-3 border-y border-charcoal bg-cream/70 lg:col-span-5 lg:col-start-8" aria-label={t('Үндсэн мэдээлэл', 'Key facts')}>
+            {LIVE ? <LiveEventFacts /> : <Reveal eager as="ul" stagger delay={1000} y={0} className="grid grid-cols-3 border-y border-charcoal bg-cream/70 lg:col-span-5 lg:col-start-8" aria-label={t('Үндсэн мэдээлэл', 'Key facts')}>
               <li className="px-3 py-4">
                 <p className="eyebrow text-muted">{t('Хэзээ', 'When')}</p>
                 <p className="font-display mt-1 text-2xl leading-none font-extrabold uppercase sm:text-3xl">2027 / 01</p>
@@ -166,7 +167,7 @@ export default function HomePage() {
                 <p className="font-display mt-1 text-2xl leading-none font-extrabold uppercase sm:text-3xl">{t('1 өдөр', '1 day')}</p>
                 <p className="mt-2 text-xs font-semibold text-muted">12–15 цаг · санал</p>
               </li>
-            </Reveal>
+            </Reveal>}
           </div>
         </div>
       </section>
@@ -191,7 +192,12 @@ export default function HomePage() {
       </section>
 
       {/* ───────── 3 · THE PLAYGROUND ───────── */}
-      <TrackExperience />
+      {LIVE ? <section aria-labelledby="tracks" className="relative overflow-clip border-t border-charcoal bg-cream">
+        <div className={cx(WIDE, 'z-over relative grid gap-8 py-16 lg:grid-cols-12 lg:py-24')}>
+          <div className="lg:col-span-7"><h2 id="tracks" className="display-xl mb-10 text-[clamp(3rem,8vw,7rem)]">{t('Бүтээх чиглэл.', 'Build tracks.')}</h2><LiveTrackList /></div>
+          <SignalStage pose="row" fallback={<RowFallback active={0} colors={TRACK_TONE.map((x) => x.ray)} />} className="min-h-[35vw] lg:col-span-5 lg:min-h-0" />
+        </div>
+      </section> : <TrackExperience />}
 
       {/* ───────── 4 · THE GATHERING — concept visuals only: there is no past event to photograph ───────── */}
       <section aria-labelledby="gathering" className="relative overflow-clip border-t border-charcoal">
@@ -201,27 +207,27 @@ export default function HomePage() {
               <p className="eyebrow text-muted">03 — {t('Цугларалт', 'The gathering')}</p>
               <Split as="h2" id="gathering" lines={lang === 'mn' ? ['Нэг өдөр.', 'Нэг танхим.'] : ['One day.', 'One room.']} className="display-xl mt-4 block text-[clamp(3.25rem,11vw,10rem)] leading-[0.84]" />
             </div>
-            <p className="max-w-xs text-sm leading-6 font-semibold text-muted">{t('Доорх нь концепц зураг. Өмнөх эвентийн гэрэл зураг гэж байхгүй — анхны дугаар хараахан болоогүй.', 'These are concept visuals. There are no photos of a past event — the first edition has not happened yet.')}</p>
+            <p className="max-w-xs text-sm leading-6 font-semibold text-muted">{t('Hack the Darkhan-ийн брэндийн дүрслэл.', 'Hack the Darkhan brand illustrations.')}</p>
           </div>
 
           <SignalStage pose="peek" className="relative mt-12 lg:mt-16 lg:aspect-[16/9]">
             <div className="grid gap-5 lg:block">
               <Wipe as="figure" className="z-over relative overflow-hidden rounded-lg border border-charcoal lg:absolute lg:top-0 lg:left-0 lg:w-[62%]">
                 <Image src={ASSETS.stage.src} width={ASSETS.stage.w} height={ASSETS.stage.h} alt={t('Тайзны концепц: улбар шар дэвсгэр дээр HACK THE DARKHAN бичигтэй дэлгэц', 'Stage concept: a screen with the HACK THE DARKHAN lettering on an orange backdrop')} sizes="(min-width: 1024px) 62vw, 100vw" className="aspect-[3/2] w-full object-cover" />
-                <ConceptLabel className="absolute top-3 left-3">{t('Тайзны концепц', 'Stage concept')}</ConceptLabel>
+                <ConceptLabel className="absolute top-3 left-3">{t('Тайзны дүрслэл', 'Stage illustration')}</ConceptLabel>
               </Wipe>
               <Wipe as="figure" delay={120} className="z-over parallax relative overflow-hidden rounded-lg border border-charcoal lg:absolute lg:top-[24%] lg:right-0 lg:w-[45%]">
                 <Image src={ASSETS.posters.src} width={ASSETS.posters.w} height={ASSETS.posters.h} alt={t('Улбар шар, цайвар гурван постер ханан дээр: HACK THE DARKHAN бичиг, тарвага, гурван туяат тэмдэг', 'Three orange and cream posters on a wall: the HACK THE DARKHAN lettering, the marmot and the three-ray mark')} sizes="(min-width: 1024px) 45vw, 100vw" className="aspect-[3/2] w-full object-cover" />
-                <ConceptLabel className="absolute top-3 left-3">{t('Постерын концепц', 'Poster concept')}</ConceptLabel>
+                <ConceptLabel className="absolute top-3 left-3">{t('Брэнд постер', 'Brand poster')}</ConceptLabel>
               </Wipe>
               <Wipe as="figure" delay={220} className="z-over relative overflow-hidden rounded-lg border border-charcoal lg:absolute lg:bottom-0 lg:left-[18%] lg:w-[34%]">
                 <Image src={ASSETS.campaign.src} width={ASSETS.campaign.w} height={ASSETS.campaign.h} alt={t('Merch-ийн концепц: футболк, тоут цүнх, бэйж, наалт', 'Merch concept: T-shirt, tote bag, badge and stickers')} sizes="(min-width: 1024px) 34vw, 100vw" className="aspect-[3/2] w-full object-cover" />
-                <ConceptLabel className="absolute top-3 left-3">{t('Merch · үйлдвэрлээгүй', 'Merch · not produced')}</ConceptLabel>
+                <ConceptLabel className="absolute top-3 left-3">{t('Merch · дүрслэл', 'Merch illustration')}</ConceptLabel>
               </Wipe>
             </div>
           </SignalStage>
 
-          <Reveal as="ul" stagger className="z-over mt-14 grid grid-cols-2 gap-x-6 gap-y-10 border-t border-charcoal pt-10 md:grid-cols-4" aria-label={t('Төлөвлөлтийн тоо (санал)', 'Planning figures (proposed)')}>
+          {!LIVE && <Reveal as="ul" stagger className="z-over mt-14 grid grid-cols-2 gap-x-6 gap-y-10 border-t border-charcoal pt-10 md:grid-cols-4" aria-label={t('Төлөвлөлтийн тоо (санал)', 'Planning figures (proposed)')}>
             {PLAN.map((m) => (
               <li key={m.l.en}>
                 <p className="font-display text-[clamp(3.5rem,8vw,7rem)] leading-[0.85] font-extrabold tabular-nums">{m.v}</p>
@@ -229,12 +235,12 @@ export default function HomePage() {
                 <p className="eyebrow mt-1 text-orange-ink">{t(m.t)}</p>
               </li>
             ))}
-          </Reveal>
+          </Reveal>}
         </div>
       </section>
 
       {/* ───────── 5 · THE JOURNEY — the day as one connected line ───────── */}
-      <section aria-labelledby="journey" className="relative overflow-clip border-t border-charcoal bg-paper">
+      {LIVE ? <section aria-labelledby="journey" className="relative overflow-clip border-t border-charcoal bg-paper"><div className={cx(WIDE, 'z-over relative py-16 lg:py-24')}><h2 id="journey" className="display-xl mb-10 text-[clamp(3rem,9vw,8rem)]">{t('Хөтөлбөр.', 'Programme.')}</h2><LiveProgrammePreview /><Reveal className="mt-10"><LinkArrow href="/schedule">{t('Дэлгэрэнгүй хуваарь', 'Full schedule')}</LinkArrow></Reveal></div></section> : <section aria-labelledby="journey" className="relative overflow-clip border-t border-charcoal bg-paper">
         <div className={cx(WIDE, 'py-20 lg:py-28')}>
           <div className="grid items-end gap-8 lg:grid-cols-12">
             <div className="z-over lg:col-span-7">
@@ -264,7 +270,7 @@ export default function HomePage() {
             <LinkArrow href="/schedule">{t('Дэлгэрэнгүй хуваарь', 'Full schedule')}</LinkArrow>
           </Reveal>
         </div>
-      </section>
+      </section>}
 
       <section aria-labelledby="founders" className="relative border-t border-charcoal bg-cream">
         <div className={cx(WIDE, 'z-over grid gap-9 py-16 lg:grid-cols-12 lg:py-24')}>
@@ -299,8 +305,8 @@ export default function HomePage() {
           <div className="z-over grid gap-10 lg:grid-cols-12 lg:items-end">
             <div className="flex flex-col gap-3 sm:flex-row lg:col-span-5">
               <EntryAction />
-              <Link href="/about#proposal" className="btn btn-lg border border-on-dark-muted text-on-dark hover:bg-charcoal-3">
-                {t('Төслийн санал', 'Proposal')}
+              <Link href={LIVE ? "/about" : "/about#proposal"} className="btn btn-lg border border-on-dark-muted text-on-dark hover:bg-charcoal-3">
+                {LIVE ? t('Хакатоны тухай', 'About the event') : t('Төслийн санал', 'Proposal')}
               </Link>
             </div>
             <div id="partners" className="border-t border-on-dark-muted pt-4 lg:col-span-6 lg:col-start-7">

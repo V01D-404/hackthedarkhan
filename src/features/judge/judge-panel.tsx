@@ -40,7 +40,7 @@ export function JudgePanel() {
         title={t('Үнэлгээний дараалал', 'Review queue')}
         lede={t(
           'Хүн шүүгч 5 шалгуураар бие даан үнэлнэ. Бусад шүүгчийн оноо харагдахгүй. AI симуляц оноонд 0 нөлөөтэй. Түгжсэн оноог чимээгүй өөрчлөх боломжгүй.',
-          'A human judge scores 5 criteria independently. Other judges’ scores stay hidden. The AI simulation has 0 effect on scores. A locked score can never be changed silently.',
+          'A human judge scores 5 criteria independently. Other judges’ scores stay hidden. The AI assistance has 0 effect on scores. A locked score can never be changed silently.',
         )}
         actions={
           LIVE ? undefined : (
@@ -397,7 +397,7 @@ function Rubric({ project, score }: { project: Project; score: Score | null }) {
               <span className="flex items-center gap-1.5 font-semibold">
                 <UserCheck className="size-4 text-success" aria-hidden /> {t('Прототипыг биечлэн үзэж шалгасан', 'I checked the prototype in person')}
               </span>
-              <span className="mt-0.5 block text-xs text-muted">{t('Хүний баталгаажуулалт — AI симуляц үүнийг орлохгүй.', 'Human verification — the AI simulation never replaces it.')}</span>
+              <span className="mt-0.5 block text-xs text-muted">{t('Хүний баталгаажуулалт — AI туслах хэрэгсэл үүнийг орлохгүй.', 'Human verification — AI assistance never replaces it.')}</span>
             </span>
           </label>
         </fieldset>
@@ -441,7 +441,7 @@ function Rubric({ project, score }: { project: Project; score: Score | null }) {
         <p>
           “{t(project.title)}” — <strong>{total}/100</strong>. {t('Түгжсэний дараа та өөрөө өөрчлөх боломжгүй.', 'Once locked, you cannot change it yourself.')}
         </p>
-        <p className="text-sm text-muted">{t('AI симуляцийн нөлөө: 0 оноо.', 'AI simulation effect: 0 points.')}</p>
+        <p className="text-sm text-muted">{t('AI туслах хэрэгсэл: оноонд нөлөөгүй.', 'AI assistance: no effect on score.')}</p>
       </ConfirmDialog>
     </Panel>
   );
