@@ -5,7 +5,9 @@
 import { createHash } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { cookies } from 'next/headers';
+import { safeReturnPath } from '@/lib/safe-return';
 import { l } from '@/lib/i18n/core';
+import { assertAccountCreation } from '../access-policy';
 import { audit } from '../audit';
 import { getDb, schema } from '../db/client';
 import { env } from '../env';
@@ -18,12 +20,11 @@ const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 
 export const googleEnabled = () => !!(env().GOOGLE_CLIENT_ID && env().GOOGLE_CLIENT_SECRET);
 export const googleRedirectUri = () => `${env().APP_URL}/api/auth/google-callback`;
-const safeNext = (n: string | null) => (n && n.startsWith('/') && !n.startsWith('//') && !n.startsWith('/api/') ? n : '/demo');
 
 /** Starts the flow: remembers state / nonce / PKCE verifier in a short-lived HTTP-only cookie and returns Google's URL. */
 export async function googleStart(next: string | null): Promise<string> {
   const e = env();
-  const flow = { state: newToken(24), nonce: newToken(24), verifier: newToken(48), next: safeNext(next) };
+  const flow = { state: newToken(24), nonce: newToken(24), verifier: newToken(48), next: safeReturnPath(next) };
   (await cookies()).set(FLOW_COOKIE, JSON.stringify(flow), { httpOnly: true, sameSite: 'lax', secure: e.APP_URL.startsWith('https://'), path: '/api/auth', maxAge: 600 });
   const q = new URLSearchParams({
     client_id: e.GOOGLE_CLIENT_ID!,
@@ -96,8 +97,12 @@ export async function googleFinish(params: URLSearchParams, userAgent: string | 
   const [linked] = await db.select({ userId: s.oauthAccounts.userId }).from(s.oauthAccounts).where(and(eq(s.oauthAccounts.provider, 'google'), eq(s.oauthAccounts.subject, c.sub)));
   let userId = linked?.userId;
   if (!userId) {
+    const [settings] = await db.select({ signup: schema.eventSettings.publicSignupApproved }).from(schema.eventSettings).limit(1);
+    assertAccountCreation(settings?.signup);
     const [existing] = await db.select({ id: s.users.id, verified: s.users.emailVerifiedAt }).from(s.users).where(eq(s.users.email, email));
     if (existing) {
+      const roles = await db.select({ role: s.userRoles.role }).from(s.userRoles).where(eq(s.userRoles.userId, existing.id));
+      if (roles.some(({ role }) => role !== 'applicant' && role !== 'builder')) throw new GoogleError('disabled');
       userId = existing.id;
       if (!existing.verified) {
         // Someone signed up with this address but never proved they own it. Google has proved it for this
@@ -126,5 +131,5 @@ export async function googleFinish(params: URLSearchParams, userAgent: string | 
   const [u] = await db.select({ disabled: s.users.disabledAt }).from(s.users).where(eq(s.users.id, userId));
   if (!u || u.disabled) throw new GoogleError('disabled');
   await createSession(userId, userAgent);
-  return flow.next;
+  return safeReturnPath(flow.next);
 }

@@ -1,0 +1,26 @@
+'use client';
+
+import { ArrowRight } from 'lucide-react';
+import Link from 'next/link';
+import { LIVE } from '@/lib/app-mode';
+import { useDemo } from '@/lib/demo/store';
+
+export function useRegistrationEntry() {
+  const { extra, user, hydrated, offline } = useDemo();
+  const open = LIVE && !!extra?.applicationsOpen;
+  const full = open && !!extra && (
+    extra.trackSeats.filter((track) => !track.archived).reduce((sum, track) => sum + track.used, 0) >= extra.capacity ||
+    (extra.trackSeats.length > 0 && extra.trackSeats.every((track) => track.archived || track.used >= track.capacity))
+  );
+  const status = !LIVE ? 'Туршилтын хувилбар' : !hydrated || offline ? 'Бүртгэл одоогоор боломжгүй'
+    : full ? 'Суудал дүүрсэн' : open ? 'Бүртгэл нээлттэй' : 'Бүртгэл хаалттай';
+  if (!LIVE) return { href: '/demo', label: 'Туршилтын аялал', status };
+  if (open && !full) return { href: user ? '/apply' : extra?.signupOpen ? '/register' : '/login', label: 'Бүртгүүлэх', status };
+  if (!user && hydrated && !offline && extra?.signupOpen) return { href: '/register', label: 'Бүртгэл үүсгэх', status };
+  return { href: user ? '/workspace' : '/login', label: user ? 'Миний самбар' : 'Нэвтрэх', status };
+}
+
+export function EntryAction() {
+  const { href, label } = useRegistrationEntry();
+  return <Link href={href} className="btn btn-lg btn-primary">{label} <ArrowRight className="size-5" aria-hidden /></Link>;
+}

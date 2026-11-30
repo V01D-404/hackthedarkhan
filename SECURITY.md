@@ -4,6 +4,10 @@ Status: engineered and tested as described below. **Not** independently audited,
 compliance — Mongolian personal-data, child-protection and consent requirements must be reviewed by a qualified
 person before real registration opens. The in-app consent texts are marked DRAFT for that reason.
 
+## Hosted protections added in the workshop update
+
+Account creation and event enrollment default to closed. Hosted access to admin, organizer, crew and judge privileges requires a verified email, a database role and membership in the server-only `HTD_STAFF_EMAILS` allowlist. The outbox route is disabled in hosted mode. Evidence uses a private Supabase bucket, and hosted mode requires real PostgreSQL and an HTTPS origin. See [HANDOFF.md](HANDOFF.md) for verified and pending checks.
+
 ## What is implemented
 
 | Area | Mechanism | Where |
@@ -26,7 +30,7 @@ person before real registration opens. The in-app consent texts are marked DRAFT
 | Audit | append-only `audit_logs` for reviews, role changes, lifecycle, unlocks, publication, check-ins | `server/audit.ts` |
 | Environment | validated with Zod at first use; secrets only in server code; `.env*` git-ignored | `server/env.ts` |
 | Launch control | lifecycle gate (default INTERNAL_TESTING); registration cannot open over fixtures | `actions.setLifecycle` |
-| Minors | coarse age band only; guardian name/contact visible to organizers only; minors are discoverable only inside their own age band and only if they opted in; acceptance requires an organizer to verify guardian consent | `actions`, `view` |
+| Minors | coarse age band only; guardian name/contact visible to organizers only; minors are discoverable only inside their own age band and only if they opted in; enrollment requires verification of applicable guardian consent | `actions`, `view` |
 
 ## Verified by automated tests (`tests/api`, `tests/live`)
 

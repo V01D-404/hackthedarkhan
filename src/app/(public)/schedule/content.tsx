@@ -9,11 +9,28 @@ import { ScheduleLegend } from '@/components/public/sections';
 import { SignalCanvas, SignalStage } from '@/components/signal/signal';
 import { cx, StatusTag } from '@/components/ui/primitives';
 import { EVENT, SCHEDULE } from '@/lib/demo/config';
+import { useOps } from '@/features/ops/kit';
+import { LIVE } from '@/lib/app-mode';
 import { useLang } from '@/lib/i18n/lang';
 
 const LONGEST = Math.max(...SCHEDULE.map((_, i) => duration(i)));
 
+type PublishedSchedule = {
+  schedulePublished: boolean;
+  schedule: { id: string; startsAt: string; titleMn: string; titleEn: string }[];
+  facts: { dateConfirmed: boolean; eventDate: string; venueConfirmed: boolean; venueName: string };
+};
+
 export function ScheduleContent() {
+  return LIVE ? <LiveSchedule /> : <ScheduleLayout />;
+}
+
+function LiveSchedule() {
+  const { data } = useOps<PublishedSchedule>('public', 30_000);
+  return <ScheduleLayout approved={data?.schedulePublished && data.schedule.length ? data : undefined} />;
+}
+
+function ScheduleLayout({ approved }: { approved?: PublishedSchedule }) {
   const { t } = useLang();
   const span = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} ${t('ц', 'h')}${m % 60 ? ` ${m % 60} ${t('мин', 'min')}` : ''}` : `${m} ${t('мин', 'min')}`);
   return (
@@ -22,24 +39,37 @@ export function ScheduleContent() {
 
       <PageHero
         index="C"
-        eyebrow={t('Өдрийн хуваарь · санал', 'The day · proposed')}
-        title={t('Нэг өдөр. 12 цаг.', 'One day. 12 hours.')}
+        eyebrow={approved ? t('Батлагдсан хуваарь', 'Published programme') : t('Өдрийн хуваарь · санал', 'The day · proposed')}
+        title={approved ? t('Өдрийн хөтөлбөр', 'Programme') : t('Нэг өдөр. 12 цаг.', 'One day. 12 hours.')}
         size="text-[19vw] md:text-[clamp(4rem,min(15vw,27svh),15rem)]"
         narrow="lg:max-w-[80%]"
-        lede={t(
+        lede={approved ? t('Зохион байгуулагчийн нийтэлсэн хөтөлбөр.', 'The programme published by the organizers.') : t(
           `Үндсэн санал: ${EVENT.defaultDay.mn}, хонолтгүй. Яг өдөр, байршил, цагийн хуваарь албан ёсны зөвшөөрөл, танхимын нөхцөлөөр тогтоогдоно.`,
           `Main proposal: ${EVENT.defaultDay.en}, no overnight. The exact date, venue and timings will be set by official permission and venue conditions.`,
         )}
         stage={<SignalStage pose="path" className="absolute top-20 right-4 h-[26vw] w-[86vw] md:top-[3%] md:right-[3%] md:h-[24%] md:w-[52%]" />}
       >
         <div className="flex flex-wrap gap-2">
-          <StatusTag tone="pending">{t('Огноо: хүлээгдэж буй', 'Date: pending')}</StatusTag>
-          <StatusTag tone="pending">{t('Танхим: хүлээгдэж буй', 'Venue: pending')}</StatusTag>
+          <StatusTag tone="pending">{approved?.facts.dateConfirmed ? approved.facts.eventDate : t('Огноо хүлээгдэж байна', 'Date pending')}</StatusTag>
+          <StatusTag tone="pending">{approved?.facts.venueConfirmed ? approved.facts.venueName : t('Танхим баталгаажаагүй', 'Venue pending')}</StatusTag>
           <StatusTag tone="neutral">{t('Хонолтгүй', 'No overnight')}</StatusTag>
         </div>
       </PageHero>
 
-      <section aria-labelledby="day-h" className={cx(COVER, 'bg-paper')}>
+      {approved ? (
+        <section className={cx(COVER, 'bg-paper')} aria-label={t('Хөтөлбөр', 'Programme')}>
+          <div className={cx(WIDE, 'py-16 lg:py-24')}>
+            <Reveal as="ol" stagger className="rows border-t border-charcoal">
+              {approved.schedule.map((item) => (
+                <li key={item.id} className="row grid grid-cols-[clamp(6.5rem,15vw,14rem)_1fr] items-baseline gap-4 border-b border-charcoal py-5">
+                  <time dateTime={item.startsAt} className="font-display text-4xl font-extrabold tabular-nums">{item.startsAt}</time>
+                  <h2 className="font-display text-3xl font-extrabold">{t(item.titleMn, item.titleEn)}</h2>
+                </li>
+              ))}
+            </Reveal>
+          </div>
+        </section>
+      ) : <section aria-labelledby="day-h" className={cx(COVER, 'bg-paper')}>
         <div className={cx(WIDE, 'py-16 lg:py-24')}>
           <div className="grid gap-8 lg:grid-cols-12 lg:items-end">
             <SceneHead index="01" eyebrow={t('Нэг шугамаар', 'On one line')} id="day-h" title="08:00 → 20:00" className="lg:col-span-7" size="text-[clamp(3rem,10vw,9.5rem)]" />
@@ -111,7 +141,7 @@ export function ScheduleContent() {
             </aside>
           </div>
         </div>
-      </section>
+      </section>}
 
       <NextPage href="/faq" label="FAQ" kicker="D" />
     </div>

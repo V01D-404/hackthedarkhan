@@ -87,6 +87,11 @@ export interface ProjectDraft {
   aiDetail: string;
   priorWork: boolean;
   priorWorkDetail: string;
+  expoConsent?: boolean;
+  /** Live-only additions (optional so demo data stays valid). */
+  innovation?: string;
+  videoUrl?: string;
+  aiReviewConsent?: boolean;
 }
 
 /** Stored project: seed projects carry bilingual text; session projects carry what was typed. */
@@ -100,6 +105,9 @@ export interface Project extends Omit<ProjectDraft, 'title' | 'problem' | 'solut
   mockFiles: Text[];
   id: string;
   teamId: string;
+  expoApproved?: boolean;
+  publicProject?: boolean;
+  privateFiles?: { id: string; name: string; safetyStatus?: 'pending' | 'cleared' | 'rejected' }[];
   status: 'draft' | 'submitted';
   updatedAt: string;
   submittedAt: string | null;

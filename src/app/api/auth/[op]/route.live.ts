@@ -1,5 +1,6 @@
 // POST /api/auth/{register|login|logout|verify|resend|forgot|reset|profile|password}
 // GET  /api/auth/{google|google-callback}   (Google Sign-In redirect flow)
+import { z } from 'zod';
 import * as accounts from '@/server/accounts';
 import { NextResponse } from 'next/server';
 import { GoogleError, googleEnabled, googleFinish, googleStart } from '@/server/auth/google';
@@ -60,6 +61,30 @@ export const POST = handle(async (req, ctx: { params: Promise<{ op: string }> })
       const input = await readJson(req, accounts.changePasswordSchema);
       return json(await accounts.changePassword(user.id, input.current, input.next, ua));
     }
+    case 'mfa-setup': {
+      const user = await requireUser();
+      await rateLimit(`mfa-setup:${user.id}`, 6, 3600);
+      return json(await accounts.mfaSetup(user));
+    }
+    case 'mfa-enable':
+    case 'mfa-verify': {
+      const user = await requireUser();
+      const { code } = await readJson(req, z.object({ code: z.string().trim().regex(/^\d{6}$/) }));
+      return json(op === 'mfa-enable' ? await accounts.mfaEnable(user, code) : await accounts.mfaVerify(user, code));
+    }
+    case 'mfa-disable': {
+      const user = await requireUser();
+      const input = await readJson(req, z.object({ password: z.string().min(1).max(200), code: z.string().trim().regex(/^\d{6}$/) }));
+      return json(await accounts.mfaDisable(user, input.password, input.code));
+    }
+    case 'delete': {
+      const user = await requireUser();
+      await rateLimit(`delete:${user.id}`, 5, 3600);
+      const input = await readJson(req, accounts.deleteSchema);
+      const result = await accounts.deleteAccount(user, input.password);
+      if (!result.queued) await destroySession();
+      return json(result);
+    }
     default:
       throw notFound();
   }
@@ -70,6 +95,15 @@ export async function GET(req: Request, ctx: { params: Promise<{ op: string }> }
   const { op } = await ctx.params;
   const url = new URL(req.url);
   const to = (path: string) => NextResponse.redirect(new URL(path, env().APP_URL), { status: 303, headers: { 'cache-control': 'no-store' } });
+  if (op === 'export') {
+    // Same-origin JSON download of everything stored about the caller.
+    const user = await currentUser();
+    if (!user) return json({ ok: false, code: 'unauthorized', message: l('Нэвтрэх шаардлагатай.', 'Please sign in.') }, 401);
+    await rateLimit(`export:${user.id}`, 10, 3600);
+    return new NextResponse(JSON.stringify(await accounts.exportAccount(user), null, 2), {
+      headers: { 'content-type': 'application/json; charset=utf-8', 'content-disposition': 'attachment; filename="hack-the-darkhan-my-data.json"', 'cache-control': 'no-store' },
+    });
+  }
   if (op !== 'google' && op !== 'google-callback') return json({ ok: false, code: 'not_found', message: l('Олдсонгүй.', 'Not found.') }, 404);
   if (!googleEnabled()) return to('/login?error=google_unavailable');
   try {

@@ -6,11 +6,10 @@ import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { Wordmark } from '@/components/brand/brand';
 import { MiniSculpture, RayBurst, type MiniPose } from '@/components/signal/signal';
-import { LangSwitch } from '@/components/ui/lang-switch';
 import { cx } from '@/components/ui/primitives';
-import { LIVE } from '@/lib/app-mode';
 import { EVENT } from '@/lib/demo/config';
-import { useDemo } from '@/lib/demo/store';
+import { LIVE } from '@/lib/app-mode';
+import { useRegistrationEntry } from '@/features/landing/entry-action';
 import { l, type L } from '@/lib/i18n/core';
 import { useLang } from '@/lib/i18n/lang';
 
@@ -19,7 +18,7 @@ const NAV = [
   { href: '/tracks', label: l('Чиглэлүүд', 'Tracks') },
   { href: '/schedule', label: l('Хуваарь', 'Schedule') },
   { href: '/projects', label: l('Төслүүд', 'Projects') },
-  { href: '/faq', label: l('FAQ', 'FAQ') },
+  { href: '/faq', label: l('Асуулт, хариулт', 'FAQ') },
 ];
 
 // Each destination re-poses the three rays of the mark (same shapes, different arrangement).
@@ -30,7 +29,7 @@ const MENU: { href: string; label: L; note: L; pose: MiniPose }[] = [
   { href: '/tracks', label: l('Чиглэлүүд', 'Tracks'), note: l('Гурван чиглэл', 'Three tracks'), pose: [ray(-26, 30, -97, 0.56), ray(0, 30, -90, 0.6), ray(26, 30, -83, 0.56)] },
   { href: '/schedule', label: l('Хуваарь', 'Schedule'), note: l('08:00 → 20:00', '08:00 → 20:00'), pose: [ray(0, 2, -90, 0.5), ray(0, 2, 30, 0.38), ray(0, 2, 150, 0.26)] },
   { href: '/projects', label: l('Төслүүд', 'Projects'), note: l('Төслийн галерей', 'Project gallery'), pose: [ray(-29, -22, 0, 0.58), ray(-29, 0, 0, 0.58), ray(-29, 22, 0, 0.58)] },
-  { href: '/faq', label: l('FAQ', 'FAQ'), note: l('Асуулт, хариулт', 'Questions, answers'), pose: [ray(-30, 28, -64, 0.66), ray(2, 28, -64, 0.42), ray(22, 28, -64, 0.24)] },
+  { href: '/faq', label: l('Асуулт, хариулт', 'FAQ'), note: l('Асуулт, хариулт', 'Questions, answers'), pose: [ray(-30, 28, -64, 0.66), ray(2, 28, -64, 0.42), ray(22, 28, -64, 0.24)] },
 ];
 
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
@@ -38,7 +37,7 @@ const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayout
 export function PublicHeader() {
   const pathname = usePathname();
   const { t, lang } = useLang();
-  const { user } = useDemo();
+  const cta = useRegistrationEntry();
   // Menu state is tied to the path it was opened on, so navigating closes it without an effect.
   const [openOn, setOpenOn] = useState<string | null>(null);
   const open = openOn === pathname;
@@ -96,7 +95,6 @@ export function PublicHeader() {
     };
   }, [open, close]);
 
-  const cta = LIVE ? (user ? { href: '/demo', label: t('Платформ', 'Platform') } : { href: '/login', label: t('Нэвтрэх', 'Sign in') }) : { href: '/demo', label: t('Demo үзэх', 'View demo') };
   const shown = MENU.find((m) => m.href === (preview ?? pathname)) ?? MENU[0];
 
   return (
@@ -105,12 +103,11 @@ export function PublicHeader() {
       <div className="on-dark border-b border-charcoal/10 bg-charcoal text-on-dark">
         <div className="mx-auto flex max-w-[1680px] items-center justify-between gap-3 px-4 py-1.5 text-xs md:px-8 xl:px-12">
           <p className="flex min-w-0 items-center gap-2">
-            <span className="shrink-0 rounded-xs bg-orange px-1.5 py-0.5 font-mono text-[10.5px] font-bold tracking-[0.08em] whitespace-nowrap text-charcoal">{t('ТӨСЛИЙН КОНЦЕПЦ', 'PROJECT CONCEPT')}</span>
+            <span className="shrink-0 rounded-xs bg-orange px-1.5 py-0.5 font-mono text-[10.5px] font-bold tracking-[0.08em] whitespace-nowrap text-charcoal">{LIVE ? t('2027 ОНЫ ДУГААР', '2027 EDITION') : t('ТӨСЛИЙН КОНЦЕПЦ', 'PROJECT CONCEPT')}</span>
             <span className="truncate text-on-dark-muted">
-              {t(EVENT.monthLabel)} · {t(EVENT.dateStatus)} · {t('Бодит бүртгэл нээгдээгүй', 'Real registration not open')}
+              {t(EVENT.monthLabel)} · {t(EVENT.dateStatus)} · {cta.status}
             </span>
           </p>
-          <LangSwitch tone="dark" />
         </div>
       </div>
       <div className="relative border-b border-line bg-cream/95 backdrop-blur-[2px]">
@@ -195,7 +192,7 @@ export function PublicHeader() {
                     <Link
                       href={m.href}
                       aria-current={active ? 'page' : undefined}
-                      onClick={close}
+                      onClick={active ? close : undefined}
                       onMouseEnter={() => setPreview(m.href)}
                       onFocus={() => setPreview(m.href)}
                       className="sm-link group flex items-baseline gap-4 py-1 outline-offset-4 sm:gap-6"
@@ -221,13 +218,12 @@ export function PublicHeader() {
           <div className="sm-item flex shrink-0 flex-wrap items-center justify-between gap-4 border-t border-charcoal-3 py-5" style={{ '--i': MENU.length + 1 } as CSSProperties}>
             <span className="flex items-center gap-4">
               <MiniSculpture pose={shown.pose} className="size-12 text-orange lg:hidden" />
-              <LangSwitch tone="dark" size="lg" />
             </span>
             <span className="flex items-center gap-2">
-              <Link href="/about#proposal" onClick={close} className="btn border border-charcoal-3 text-on-dark hover:border-on-dark">
+              <Link href="/about#proposal" onClick={pathname === '/about' ? close : undefined} className="btn border border-charcoal-3 text-on-dark hover:border-on-dark">
                 {t('Төслийн санал', 'Proposal')}
               </Link>
-              <Link href={cta.href} onClick={close} className="btn btn-primary">
+              <Link href={cta.href} onClick={pathname === cta.href ? close : undefined} className="btn btn-primary">
                 {cta.label}
               </Link>
             </span>

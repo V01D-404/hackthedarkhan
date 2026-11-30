@@ -2,7 +2,7 @@
 // Focus: authorization, role escalation, IDOR, races (team cap, duplicate check-in), deadlines, lifecycle.
 import { expect, test } from '@playwright/test';
 import { TEST_ENV } from '../../playwright.config';
-import { ADMIN, anon, appByName, FIX, lastMailLink, signIn } from './helpers';
+import { ADMIN, anon, appByName, DETAIL, FIX, lastMailLink, signIn } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -70,7 +70,7 @@ test('open sign-up: no access code; verify by emailed link → signed in; unveri
   const token = await lastMailLink(TESTER.email);
   const verified = await a.ctx.post('/api/auth/verify', { data: { token } });
   expect(verified.status()).toBe(200);
-  expect((await verified.json()).redirect).toBe('/demo');
+  expect((await verified.json()).redirect).toBe('/builder');
   const me = (await a.state()).user;
   expect(me.emailVerified).toBe(true);
   expect(me.roles).toEqual(['applicant']); // an ordinary account: no organizer approval, no elevated role
@@ -103,37 +103,31 @@ const application = (ageBand: 'Open' | 'Youth') => ({
   openToTeam: true,
   consentExample: true,
   guardianExample: ageBand !== 'Open',
+  detail: DETAIL,
 });
 
-test('application: validated, no duplicates, organizer review, capacity, ticket on acceptance', async () => {
+test('direct enrollment enforces capacity and returns the same ticket on concurrent retries', async () => {
   const me = await signIn(TESTER.email, TESTER.password);
   expect((await me.act('submitApplication', { input: { ...application('Open'), skills: [] } })).status).toBe(400);
   expect((await me.act('submitApplication', { input: application('Youth') })).status).toBe(400); // minor without guardian details
-  const first = await me.act('submitApplication', { input: application('Open') });
-  expect(first.status, JSON.stringify(first.body.message)).toBe(200);
-  expect((await me.act('submitApplication', { input: application('Open') })).status).toBe(409);
-  let st = await me.state();
-  const mine = st.state.applicants.find((x: { id: string }) => x.id === st.state.currentApplicantId);
-  expect(mine.status).toBe('review');
-  expect(mine.ticketToken).toBe(''); // no ticket before acceptance
-
-  // The applicant cannot review their own application (role escalation attempt).
-  expect((await me.act('reviewApplication', { applicantId: mine.id, decision: 'accepted' })).status).toBe(403);
-
   const org = await signIn(FIX('organizer'));
-  // Capacity is enforced inside the transaction.
-  expect((await org.act('updateSettings', { capacity: 23 })).status).toBe(200); // 23 fixtures already accepted
-  const full = await org.act('reviewApplication', { applicantId: mine.id, decision: 'accepted' });
+  expect((await org.act('updateSettings', { capacity: 23 })).status).toBe(200);
+  const full = await me.act('submitApplication', { input: application('Open') });
   expect(full.status).toBe(409);
-  expect(full.body.code).toBe('capacity');
-  expect((await org.act('updateSettings', { capacity: 80 })).status).toBe(200);
-  expect((await org.act('reviewApplication', { applicantId: mine.id, decision: 'accepted' })).status).toBe(200);
-
-  st = await me.state();
-  const accepted = st.state.applicants.find((x: { id: string }) => x.id === st.state.currentApplicantId);
+  expect(full.body.code).toBe('full');
+  expect((await org.act('updateSettings', { capacity: 80, trackCapacity: { digital: (await org.state()).extra.trackSeats.find((row: { id: string }) => row.id === 'digital').used, engineering: 24, open: 20 } })).status).toBe(200);
+  expect((await me.act('submitApplication', { input: application('Open') })).body.code).toBe('full');
+  expect((await org.act('updateSettings', { trackCapacity: { digital: 36, engineering: 24, open: 20 } })).status).toBe(200);
+  const attempts = await Promise.all([me.act('submitApplication', { input: application('Open') }), me.act('submitApplication', { input: application('Open') })]);
+  for (const attempt of attempts) expect(attempt.status, JSON.stringify(attempt.body.message)).toBe(200);
+  const state = await me.state();
+  const accepted = state.state.applicants.find((x: { id: string }) => x.id === state.state.currentApplicantId);
   expect(accepted.status).toBe('accepted');
   expect(accepted.ticketToken).toMatch(/^HTD-[0-9A-Z]{4}-[0-9A-Z]{4}-[0-9A-Z]{4}$/);
-  expect(st.user.roles).toContain('builder');
+  for (const attempt of attempts) {
+    expect(attempt.body.state.applicants.find((x: { id: string }) => x.id === accepted.id).ticketToken).toBe(accepted.ticketToken);
+  }
+  expect(state.user.roles).toContain('builder');
 });
 
 test('role escalation attempts are refused on the server', async () => {
@@ -241,8 +235,9 @@ test('check-in: crew only, opaque token, duplicate scans rejected even when conc
   expect(appByName(st, 'Builder S').checkIn.checkedInAt).toMatch(/^\d\d:\d\d$/);
   expect(st.log.some((e: { kind: string }) => e.kind === 'duplicate')).toBe(true);
   expect((await crew.act('setFulfillment', { applicantId: target.id, field: 'merch', value: true })).status).toBe(200);
-  expect((await crew.act('checkOut', { applicantId: target.id })).status).toBe(200);
-  expect((await crew.act('checkOut', { applicantId: target.id })).status).toBe(409);
+  if (target.ageBand !== 'Open') expect((await crew.act('checkOut', { applicantId: target.id })).body.code).toBe('handover_required');
+  expect((await crew.act('checkOut', { applicantId: target.id, handoverTo: 'Synthetic guardian' })).status).toBe(200);
+  expect((await crew.act('checkOut', { applicantId: target.id, handoverTo: 'Synthetic guardian' })).status).toBe(409);
   // Crew cannot do organizer things.
   expect((await crew.act('setResultsPublished', { published: true })).status).toBe(403);
 });
@@ -347,7 +342,7 @@ test('results stay private until published; published data hides judges and note
   const org = await signIn(FIX('organizer'));
   expect((await org.act('setResultsPublished', { published: true })).status).toBe(200);
   const pub = (await visitor.state()).state;
-  expect(pub.projects.length).toBeGreaterThan(0);
+  expect(pub.projects).toEqual([]); // publishing scores never publishes submissions without expo approval
   expect(pub.applicants).toEqual([]);
   expect(pub.scores.every((s: { note: string; status: string; judgeId: string }) => s.note === '' && s.status === 'locked' && s.judgeId.startsWith('judge-'))).toBe(true);
   expect(pub.judges).toEqual([]);
@@ -366,6 +361,11 @@ test('uploads: type checked by content, size limited, private to the team', asyn
   const { file } = await ok.json();
   expect(file.fileName).toBe('prototype photo.png'); // path stripped
 
+  expect((await k.ctx.get(`/api/uploads/${file.id}`)).status()).toBe(423);
+  expect((await k.act('reviewEvidenceSafety', { assetId: file.id, status: 'cleared', reference: 'synthetic fixture review' })).status).toBe(403);
+  const evidenceAdmin = await signIn(ADMIN.email, ADMIN.password);
+  expect((await evidenceAdmin.ctx.get(`/api/uploads/${file.id}`)).status()).toBe(423);
+  expect((await evidenceAdmin.act('reviewEvidenceSafety', { assetId: file.id, status: 'cleared', reference: 'synthetic fixture review' })).status).toBe(200);
   const own = await k.ctx.get(`/api/uploads/${file.id}`);
   expect(own.status()).toBe(200);
   expect(own.headers()['content-disposition']).toContain('attachment');
@@ -411,16 +411,62 @@ test('lifecycle: admin only, valid transitions only, registration cannot open ov
   const t = await signIn(FIX('builder-t'));
   expect((await t.state()).user.roles).toContain('crew');
   expect((await admin.act('setRole', { userId: crewCandidate.id, role: 'crew', grant: false })).status).toBe(200);
-  expect((await t.act('checkIn', { token: 'HTD-AAAA-BBBB-CCCC' })).status).toBe(403); // revoked immediately
+  expect((await t.act('checkIn', { token: 'HTD-AAAA-BBBB-CCCC' })).status).toBe(401); // previous session revoked
+  const signedInAgain = await signIn(FIX('builder-t'));
+  expect((await signedInAgain.act('checkIn', { token: 'HTD-AAAA-BBBB-CCCC' })).status).toBe(403);
   expect((await admin.act('setRole', { userId: meId, role: 'admin', grant: false })).status).toBe(409);
 
   expect((await admin.act('setLifecycle', { to: 'CONCEPT' })).status).toBe(200);
   // CONCEPT: accounts can still be created, but applying to the hackathon is closed (separate workflow).
   const late = await (await anon()).ctx.post('/api/auth/register', { data: { email: 'late@example.org', password: 'a-long-test-password', displayName: 'Late' } });
   expect(late.status()).toBe(200);
-  const tester = await signIn(TESTER.email, 'another-long-password-2');
+  const tester = await anon();
+  const lateToken = await lastMailLink('late@example.org');
+  expect((await tester.ctx.post('/api/auth/verify', { data: { token: lateToken } })).status()).toBe(200);
   const refused = await tester.act('submitApplication', { input: application('Open') });
   expect(refused.status).toBe(403);
   expect(refused.body.code).toBe('closed');
   expect((await admin.act('setLifecycle', { to: 'INTERNAL_TESTING' })).status).toBe(200);
+});
+
+test('Tarvaga answers known questions without Anthropic configuration', async () => {
+  const visitor = await anon();
+  const known = await visitor.ctx.post('/api/guide', { data: { question: 'Хэзээ, хаана болох вэ?' } });
+  expect((await known.json()).answer).toContain('баталгаажаагүй');
+  const fallback = await visitor.ctx.post('/api/guide', { data: { question: 'Прототипын жишээ байна уу?' } });
+  expect((await fallback.json()).answer).toContain('баталгаатай хариулт');
+});
+
+test('guardian verification precedes ticket issuance and leaves no seat reserved', async () => {
+  const participant = await anon();
+  const email = 'synthetic.youth@example.org';
+  expect((await participant.ctx.post('/api/auth/register', { data: { email, password: 'synthetic-only-password', displayName: 'Synthetic Youth' } })).status()).toBe(200);
+  expect((await participant.ctx.post('/api/auth/verify', { data: { token: await lastMailLink(email) } })).status()).toBe(200);
+  const input = { ...application('Youth'), guardianName: 'Synthetic Guardian', guardianContact: '+976 99000003', detail: { ...DETAIL, guardianEmail: 'guardian@example.org', guardianRelation: 'father' } };
+  const pending = await participant.act('submitApplication', { input });
+  expect(pending.body.meta.kind).toBe('consent_required');
+  const state = await participant.state();
+  const applicationId = state.state.currentApplicantId;
+  expect(state.state.applicants.find((item: { id: string }) => item.id === applicationId).ticketToken).toBe('');
+  expect((await participant.act('verifyGuardian', { applicantId: applicationId })).status).toBe(403);
+  const organizer = await signIn(FIX('organizer'));
+  // A signed written form, checked by the organizer; verification registers the participant automatically.
+  expect((await organizer.act('verifyGuardian', { applicantId: applicationId, method: 'written' })).status).toBe(200);
+  expect((await participant.act('submitApplication', { input })).status).toBe(200); // idempotent: already registered
+  expect((await participant.state()).extra.me.applicationStatus).toBe('accepted');
+});
+
+test('staff can privately respond to a support request and notify its owner', async () => {
+  const builder = await signIn(FIX('builder-k'));
+  const unrelated = await signIn(FIX('builder-n'));
+  const crew = await signIn(FIX('crew'));
+  expect((await builder.act('requestSupport', { kind: 'mentor', message: 'Энэ бол туршилтын менторын хүсэлт.' })).status).toBe(200);
+  const [request] = (await builder.state()).extra.support;
+  expect((await unrelated.state()).extra.support).toEqual([]);
+  expect((await unrelated.act('resolveSupport', { requestId: request.id, answer: 'Туршилтын хариулт.' })).status).toBe(403);
+  expect((await crew.state()).extra.supportDesk).toEqual(expect.arrayContaining([expect.objectContaining({ id: request.id })]));
+  expect((await crew.act('resolveSupport', { requestId: request.id, answer: 'Туршилтын хариулт.' })).status).toBe(200);
+  const after = (await builder.state()).extra;
+  expect(after.support[0]).toMatchObject({ resolved: true, answer: 'Туршилтын хариулт.' });
+  expect(after.notifications[0].message).toContain('хариу ирлээ');
 });

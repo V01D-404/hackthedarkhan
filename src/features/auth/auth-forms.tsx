@@ -4,18 +4,20 @@
 // Accounts are open to everyone and activated by a link sent to the address; Google Sign-In is offered
 // when the server has it configured. Applying to the hackathon is a separate step inside the platform.
 import { ArrowRight, CircleAlert, KeyRound, LoaderCircle, LogOut, MailCheck, MailWarning, RotateCw, ShieldCheck } from 'lucide-react';
+import Image from 'next/image';
+import { safeReturnPath } from '@/lib/safe-return';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Container } from '@/components/public/sections';
-import { Reveal } from '@/components/motion/reveal';
 import { StatusTag } from '@/components/ui/primitives';
 import { useToast } from '@/components/ui/toast';
 import { useDemo } from '@/lib/demo/store';
 import { l, type L } from '@/lib/i18n/core';
 import { useLang } from '@/lib/i18n/lang';
+import { AccountSecurity, TotpCodeForm } from './account-security';
 
-type Reply = { ok: boolean; message: L; code?: string; delivery?: 'email' | 'none'; cooldown?: number; redirect?: string };
+type Reply = { ok: boolean; message: L; code?: string; delivery?: 'email' | 'none'; cooldown?: number; redirect?: string; mfa?: 'required' };
 
 async function post(op: string, data: unknown): Promise<Reply> {
   try {
@@ -40,17 +42,65 @@ export const lifecycleLabel = (v: string | undefined): L => (v && LIFECYCLE_LABE
 function Shell({ eyebrow, title, children, aside }: { eyebrow: ReactNode; title: ReactNode; children: ReactNode; aside?: ReactNode }) {
   return (
     <section className="border-b border-line">
-      <Container className="grid gap-10 py-14 lg:grid-cols-12 lg:py-20">
-        <Reveal className="lg:col-span-6">
-          <p className="eyebrow text-muted">{eyebrow}</p>
-          <h1 className="display-xl mt-4 text-[clamp(3rem,8vw,5.5rem)]">{title}</h1>
-          {aside && <div className="mt-6 max-w-md text-[1.0625rem] leading-7 text-muted">{aside}</div>}
-        </Reveal>
-        <Reveal delay={80} className="lg:col-span-5 lg:col-start-8">
-          <div className="rounded-lg border-2 border-charcoal bg-paper p-6 shadow-[8px_8px_0_0_var(--color-charcoal)] sm:p-8">{children}</div>
-        </Reveal>
+      <Container className="grid items-center gap-8 py-10 lg:grid-cols-[minmax(0,27rem)_1fr] lg:gap-14 lg:py-16">
+        <div className="rounded-xl border-2 border-charcoal bg-paper p-5 shadow-[5px_5px_0_var(--color-charcoal)] sm:p-8">
+          <p className="text-sm font-bold text-cobalt">{eyebrow}</p>
+          <h1 className="mt-2 font-display text-5xl leading-none font-black">{title}</h1>
+          {aside && <div className="mt-3 leading-relaxed text-muted">{aside}</div>}
+          <div className="mt-6">{children}</div>
+        </div>
+        <IntroPanel />
       </Container>
     </section>
+  );
+}
+
+function IntroPanel() {
+  const video = useRef<HTMLVideoElement>(null);
+  const userChoice = useRef(false);
+  const [playing, setPlaying] = useState(false);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    const motion = window.matchMedia('(prefers-reduced-motion: no-preference)');
+    const connection = (navigator as Navigator & { connection?: EventTarget & { saveData?: boolean } }).connection;
+    function sync() {
+      if (userChoice.current) return;
+      const element = video.current;
+      if (!element) return;
+      if (motion.matches && connection?.saveData !== true) void element.play().catch(() => undefined);
+      else element.pause();
+    }
+    sync();
+    motion.addEventListener('change', sync);
+    connection?.addEventListener('change', sync);
+    return () => {
+      motion.removeEventListener('change', sync);
+      connection?.removeEventListener('change', sync);
+    };
+  }, []);
+
+  return (
+    <figure className="relative overflow-hidden rounded-xl border-2 border-charcoal bg-charcoal">
+      <div className="relative aspect-video">
+        {failed ? (
+          <Image src="/media/htd-intro-poster.webp" alt="Hack the Darkhan-ийн танилцуулгын дүрс" fill sizes="(min-width: 1024px) 52vw, 100vw" className="object-contain" />
+        ) : (
+          <video ref={video} src="/media/htd-intro.mp4" poster="/media/htd-intro-poster.webp" muted playsInline loop preload="none"
+            onError={() => setFailed(true)} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
+            aria-label="Hack the Darkhan-ийн танилцуулга" className="absolute inset-0 size-full object-contain" />
+        )}
+      </div>
+      <figcaption className="flex min-h-14 items-center justify-between gap-3 border-t border-charcoal-3 px-4 text-paper">
+        <span className="text-sm font-semibold">Hack the Darkhan · Танилцуулга</span>
+        {!failed && <button type="button" className="btn btn-primary btn-sm" onClick={() => {
+          const element = video.current;
+          if (!element) return;
+          userChoice.current = true;
+          if (element.paused) void element.play().catch(() => undefined);
+          else element.pause();
+        }}>{playing ? 'Түр зогсоох' : 'Тоглуулах'}</button>}
+      </figcaption>
+    </figure>
   );
 }
 
@@ -100,8 +150,7 @@ function ErrorNote({ error }: { error: L | null }) {
 
 const nextPath = () => {
   if (typeof window === 'undefined') return '/demo';
-  const n = new URLSearchParams(window.location.search).get('next');
-  return n && n.startsWith('/') && !n.startsWith('//') ? n : '/demo'; // same-site paths only
+  return safeReturnPath(new URLSearchParams(window.location.search).get('next'));
 };
 
 /** Counts down from `start` seconds; `arm(n)` restarts it. */
@@ -224,9 +273,10 @@ export function LoginForm() {
   const router = useRouter();
   const { busy, error, run, setError } = useSubmit();
   const [unverified, setUnverified] = useState<string | null>(null);
+  const [mfaStep, setMfaStep] = useState(false);
   useEffect(() => {
-    if (hydrated && user) router.replace(nextPath());
-  }, [hydrated, user, router]);
+    if (hydrated && user && !mfaStep) router.replace(nextPath());
+  }, [hydrated, user, router, mfaStep]);
   useEffect(() => {
     const e = googleError(new URLSearchParams(window.location.search).get('error'));
     if (!e) return;
@@ -239,7 +289,12 @@ export function LoginForm() {
     const email = String(f.get('email') ?? '').trim();
     void run(
       () => post('login', { email, password: f.get('password') }),
-      async () => {
+      async (r) => {
+        if (r.mfa === 'required') {
+          setMfaStep(true);
+          await refresh();
+          return;
+        }
         await refresh();
         router.replace(nextPath());
       },
@@ -251,8 +306,14 @@ export function LoginForm() {
     );
   };
   return (
-    <Shell eyebrow={t('Платформ', 'Platform')} title={t('Нэвтрэх.', 'Sign in.')} aside={t('Өргөдөл, баг, тасалбар, илгээлт — нэг бүртгэлээр.', 'Application, team, ticket and submission — one account.')}>
-      {unverified ? (
+    <Shell eyebrow={t('Платформ', 'Platform')} title={t('Нэвтрэх.', 'Sign in.')} aside={t('Баг, тасалбар, бүтээлээ нэг дороос удирдаарай.', 'Application, team, ticket and submission — one account.')}>
+      {mfaStep ? (
+        <div className="space-y-4">
+          <p className="text-sm">{t('Хоёр алхамт баталгаажуулалт идэвхтэй. Апп дээрх 6 оронтой кодоо оруулна уу.', 'Two-step verification is on. Enter the 6-digit code from your app.')}</p>
+          <TotpCodeForm op="mfa-verify" label={t('Баталгаажуулах код', 'Verification code')} onDone={async () => { await refresh(); router.replace(nextPath()); }} />
+          <button type="button" className="link-underline text-sm" onClick={() => router.replace(nextPath())}>{t('Ажилтны эрхгүйгээр үргэлжлүүлэх', 'Continue without staff access')}</button>
+        </div>
+      ) : unverified ? (
         <CheckInbox email={unverified} delivery="email" initialCooldown={0} onBack={() => setUnverified(null)} />
       ) : (
         <div className="space-y-4">
@@ -281,10 +342,11 @@ export function LoginForm() {
 
 export function RegisterForm() {
   const { t, lang } = useLang();
-  const { user, hydrated } = useDemo();
+  const { user, hydrated, extra } = useDemo();
   const router = useRouter();
   const { busy, error, run } = useSubmit();
   const [sent, setSent] = useState<{ email: string; delivery: 'email' | 'none'; cooldown: number } | null>(null);
+  const inviteOnly = !extra?.signupOpen;
   useEffect(() => {
     if (hydrated && user) router.replace(nextPath());
   }, [hydrated, user, router]);
@@ -293,18 +355,21 @@ export function RegisterForm() {
     const f = new FormData(e.currentTarget);
     const email = String(f.get('email') ?? '').trim();
     void run(
-      () => post('register', { email, password: f.get('password'), displayName: f.get('displayName'), locale: lang }),
+      () => post('register', { email, password: f.get('password'), displayName: f.get('displayName'), locale: lang, ...(inviteOnly ? { inviteCode: String(f.get('inviteCode') ?? '').trim().toUpperCase() } : {}) }),
       (r) => setSent({ email, delivery: r.delivery ?? 'email', cooldown: r.cooldown ?? 60 }),
     );
   };
   return (
-    <Shell eyebrow={t('Платформ', 'Platform')} title={t('Бүртгэл.', 'Join.')} aside={t('Нэр, имэйл, нууц үг — тэгээд имэйлээ баталгаажуулна. Хакатонд оролцох өргөдөл нь платформ доторх тусдаа алхам.', 'Name, email, password — then confirm your email. Applying to the hackathon is a separate step inside the platform.')}>
+    <Shell eyebrow={t('Платформ', 'Platform')} title={t('Бүртгэл.', 'Join.')} aside={t('Имэйлээ баталгаажуулаад бүртгэлээ ашиглана. Хакатонд оролцох бүртгэл тусдаа нээгдэнэ.', 'Name, email, password — then confirm your email. Applying to the hackathon is a separate step inside the platform.')}>
       {sent ? (
         <CheckInbox email={sent.email} delivery={sent.delivery} initialCooldown={sent.cooldown} onBack={() => setSent(null)} />
       ) : (
         <div className="space-y-4">
-          <GoogleButton />
+          {inviteOnly ? (
+            <p role="status" className="rounded-md border border-charcoal bg-paper p-3 text-sm">{t('Нийтийн бүртгэл одоогоор хаалттай. Хаалттай туршилтын урилга авсан бол имэйлээ болон кодоо оруулна уу.', 'Public sign-up is closed. If you received a private testing invitation, enter your email and code.')} <Link href="/login" className="link-underline font-semibold">{t('Нэвтрэх', 'Sign in')}</Link></p>
+          ) : <GoogleButton />}
           <form onSubmit={onSubmit} className="space-y-4" noValidate>
+            {inviteOnly && <Field id="inviteCode" required autoComplete="off" maxLength={20} label={t('Урилгын код', 'Invitation code')} hint={t('Жишээ: ABCD-EFGH-JKLM. Зөвхөн урилга ирсэн имэйлд ажиллана.', 'e.g. ABCD-EFGH-JKLM. Works only for the invited address.')} />}
             <Field id="displayName" autoComplete="name" required minLength={2} maxLength={40} label={t('Нэр', 'Name')} hint={t('Баг, тасалбар дээр харагдана.', 'Shown on your team and ticket.')} />
             <Field id="email" type="email" autoComplete="email" required label={t('Имэйл', 'Email')} />
             <Field id="password" type="password" autoComplete="new-password" required minLength={10} label={t('Нууц үг', 'Password')} hint={t('10-аас доошгүй тэмдэгт.', 'At least 10 characters.')} />
@@ -601,6 +666,7 @@ export function AccountPanel() {
             <KeyRound className="size-4" aria-hidden /> {t('Нууц үг солих', 'Change password')}
           </button>
         </form>
+        <AccountSecurity />
         <button
           type="button"
           className="btn btn-ghost w-full border-t border-line"

@@ -15,6 +15,55 @@
       "when": 1795859196516,
       "tag": "0001_motionless_sauron",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795958144956,
+      "tag": "0002_workshop_controls",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795958722313,
+      "tag": "0003_private_support",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795960314900,
+      "tag": "0004_enrollment_drafts",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795962954359,
+      "tag": "0005_platform_completion",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795993762057,
+      "tag": "0006_production_release",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795994017050,
+      "tag": "0007_categories_and_equipment",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795994326052,
+      "tag": "0008_release_gates",
+      "breakpoints": true
     }
   ]
 }

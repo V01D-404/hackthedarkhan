@@ -5,10 +5,11 @@ import { Code2, Hammer, Layers, SearchX, Trophy } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { ButtonLink, cx, DemoTag, EmptyState, StatusTag, TrackTag } from '@/components/ui/primitives';
 import { StoreGate } from '@/components/ui/store-gate';
+import { OpsState, useOps } from '@/features/ops/kit';
 import { CATEGORIES } from '@/lib/demo/config';
 import { byId, categoryLeaders, projectResult } from '@/lib/demo/selectors';
 import { useDemo } from '@/lib/demo/store';
-import type { CategoryId, ProjectKind } from '@/lib/demo/types';
+import type { ProjectKind } from '@/lib/demo/types';
 import { l, type L } from '@/lib/i18n/core';
 import { useLang } from '@/lib/i18n/lang';
 
@@ -26,7 +27,7 @@ export function ProjectsIntro() {
       <>
         <p className="eyebrow text-muted">{t('Төслийн галерей', 'Project gallery')}</p>
         <h1 className="display-xl mt-4 text-[clamp(3rem,9vw,6.5rem)]">{t('Экспо.', 'Expo.')}</h1>
-        <p className="mt-6 max-w-2xl text-lg leading-8 text-muted">{t('Төслүүд үр дүн нийтлэгдсэний дараа энд гарна.', 'Projects appear here once results are published.')}</p>
+        <p className="mt-6 max-w-2xl text-lg leading-8 text-muted">{t('Зөвшөөрөлтэй, баталгаажсан төслүүд энд гарна.', 'Projects appear here once results are published.')}</p>
       </>
     );
   return (
@@ -50,15 +51,49 @@ export function ProjectsIntro() {
   );
 }
 
+type PublicAwards = {
+  results: { kind: string; track: string | null; title: string; team: string }[];
+  tracks: { id: string; name: string; nameEn: string }[];
+};
+
+function LivePublishedResults() {
+  const { t, lang } = useLang();
+  const { data, error } = useOps<PublicAwards>('public', 20_000);
+  return (
+    <OpsState error={error} loading={!data}>
+      {!!data?.results.length && (
+        <section aria-labelledby="official-results-h" className="mb-10 rounded-lg border border-charcoal bg-paper p-5 sm:p-6">
+          <h2 id="official-results-h" className="flex items-center gap-2 text-lg font-bold">
+            <Trophy className="size-5 text-orange-ink" aria-hidden /> {t('Албан ёсны үр дүн', 'Official results')}
+          </h2>
+          <ul className="mt-4 grid gap-3 md:grid-cols-3">
+            {data.results.map((award) => {
+              const track = data.tracks.find((item) => item.id === award.track);
+              return (
+                <li key={award.kind + ':' + (award.track ?? '')} className="rounded-md border border-line p-4">
+                  <p className="text-sm font-semibold text-muted">{award.kind === 'grand' ? 'Grand Prize' : (track ? (lang === 'mn' ? track.name : track.nameEn) : (award.track ?? t('Чиглэл', 'Category')))}</p>
+                  <p className="mt-3 font-bold">{award.title}</p>
+                  <p className="text-sm text-muted">{award.team}</p>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+    </OpsState>
+  );
+}
+
 export function ProjectGallery() {
-  const { state } = useDemo();
+  const { state, extra } = useDemo();
   const { t } = useLang();
-  const [cat, setCat] = useState<CategoryId | 'all'>('all');
+  const [cat, setCat] = useState<string>('all');
   const [kind, setKind] = useState<ProjectKind | 'all'>('all');
 
-  const submitted = state.projects.filter((p) => p.status === 'submitted');
+  const submitted = state.projects.filter((p) => p.status === 'submitted' && (!LIVE || p.publicProject));
   const list = useMemo(() => submitted.filter((p) => (cat === 'all' || p.category === cat) && (kind === 'all' || p.kind === kind)), [submitted, cat, kind]);
-  const leaders = state.resultsPublished ? categoryLeaders(state) : [];
+  const leaders = !LIVE && state.resultsPublished ? categoryLeaders(state) : [];
+  const categories = LIVE ? (extra?.trackSeats ?? []).filter((c) => !c.archived || submitted.some((p) => p.category === c.id)) : CATEGORIES;
   const leaderIds = new Set(leaders.map((x) => x.leader?.project.id).filter(Boolean));
 
   const chip = (active: boolean) =>
@@ -66,7 +101,8 @@ export function ProjectGallery() {
 
   return (
     <StoreGate>
-      {state.resultsPublished && (
+      {LIVE && <LivePublishedResults />}
+      {!LIVE && state.resultsPublished && (
         <section aria-labelledby="results-h" className="anim-rise mb-10 rounded-lg border border-charcoal bg-paper p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 id="results-h" className="flex items-center gap-2 text-lg font-bold">
@@ -102,7 +138,7 @@ export function ProjectGallery() {
             <button type="button" className={chip(cat === 'all')} aria-pressed={cat === 'all'} onClick={() => setCat('all')}>
               {t('Бүгд', 'All')}
             </button>
-            {CATEGORIES.map((c) => (
+            {categories.map((c) => (
               <button key={c.id} type="button" className={chip(cat === c.id)} aria-pressed={cat === c.id} onClick={() => setCat(c.id)}>
                 {c.name}
               </button>
@@ -125,7 +161,7 @@ export function ProjectGallery() {
       </div>
 
       <p className="mt-4 text-sm text-muted" aria-live="polite">
-        {t(`${list.length} төсөл харагдаж байна · нийт ${submitted.length} DEMO илгээлт`, `Showing ${list.length} projects · ${submitted.length} DEMO submissions in total`)}
+        {LIVE ? t(`${list.length} төсөл харагдаж байна · нийт ${submitted.length} нийтэд нээлттэй төсөл`, `Showing ${list.length} of ${submitted.length} public projects`) : t(`${list.length} төсөл харагдаж байна · нийт ${submitted.length} DEMO илгээлт`, `Showing ${list.length} projects · ${submitted.length} DEMO submissions in total`)}
       </p>
 
       {list.length === 0 ? (
@@ -146,7 +182,7 @@ export function ProjectGallery() {
               </button>
             }
           >
-            {t('Өөр чиглэл, төрөл сонгох эсвэл demo-д шинэ төсөл илгээж үзээрэй.', 'Pick another track or type, or submit a new project in the demo.')}
+            {LIVE ? t('Нийтлэх зөвшөөрөлтэй төслүүд батлагдсаны дараа энд харагдана.', 'Approved public projects will appear here.') : t('Өөр чиглэл, төрөл сонгох эсвэл demo-д шинэ төсөл илгээж үзээрэй.', 'Pick another track or type, or submit a new project in the demo.')}
           </EmptyState>
         </div>
       ) : (
@@ -169,8 +205,8 @@ export function ProjectGallery() {
                     <K.icon className="size-4" aria-hidden /> {t(K.label)}
                   </span>
                   {p.kind === 'physical' && <StatusTag tone="neutral">{t('Кодгүй', 'No code')}</StatusTag>}
-                  {state.resultsPublished && res.average !== null && <StatusTag tone="info">{res.average}/100</StatusTag>}
-                  {p.origin === 'session' && <StatusTag tone="live">{t('Энэ сешнд илгээсэн', 'Sent this session')}</StatusTag>}
+                  {!LIVE && state.resultsPublished && res.average !== null && <StatusTag tone="info">{res.average}/100</StatusTag>}
+                  {!LIVE && p.origin === 'session' && <StatusTag tone="live">{t('Энэ сешнд илгээсэн', 'Sent this session')}</StatusTag>}
                 </div>
               </li>
             );
@@ -178,12 +214,12 @@ export function ProjectGallery() {
         </ul>
       )}
 
-      <div className="mt-10 flex flex-col items-start gap-3 rounded-md border border-dashed border-line-strong p-5 sm:flex-row sm:items-center sm:justify-between">
+      {!LIVE && <div className="mt-10 flex flex-col items-start gap-3 rounded-md border border-dashed border-line-strong p-5 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-sm text-muted">{t('Төсөл илгээх урсгалыг builder-ийн demo самбараас туршина.', 'Try the submission flow from the builder demo dashboard.')}</p>
         <ButtonLink href="/builder/submit" variant="cobalt" size="sm">
           {t('Төсөл илгээх demo', 'Submission demo')}
         </ButtonLink>
-      </div>
+      </div>}
     </StoreGate>
   );
 }

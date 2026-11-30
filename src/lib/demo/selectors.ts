@@ -183,14 +183,14 @@ export function simulatedAnalysis(p: Project): { checks: { label: Text; result: 
 }
 
 // ---------- builder readiness (Closure: the whole journey is legible from partial progress) ----------
-export function readiness(s: DemoState, me: Applicant | null) {
+export function readiness(s: DemoState, me: Applicant | null, live = false) {
   const team = teamOf(s, me);
   const project = projectOfTeam(s, team?.id);
   return [
-    { id: 'apply', label: l('Бүртгэлийн загвар илгээсэн', 'Sent the application mock-up'), done: !!me, href: '/apply' },
+    { id: 'apply', label: live ? l('Бүртгэл баталгаажсан', 'Registered') : l('Бүртгэлийн загвар илгээсэн', 'Sent the application mock-up'), done: live ? me?.status === 'accepted' : !!me, href: '/apply' },
     { id: 'team', label: l('Багтай болсон', 'Joined a team'), done: !!team, href: '/builder/team' },
-    { id: 'checkin', label: l('QR check-in хийсэн', 'Checked in with QR'), done: !!me?.checkIn.checkedInAt, href: '/crew/check-in' },
-    { id: 'merch', label: l('Merch авсан', 'Received merch'), done: !!me?.checkIn.merch, href: '/crew/check-in' },
+    { id: 'checkin', label: l('QR check-in хийсэн', 'Checked in with QR'), done: !!me?.checkIn.checkedInAt, href: live ? '/builder#ticket' : '/crew/check-in' },
+    { id: 'merch', label: l('Merch авсан', 'Received merch'), done: !!me?.checkIn.merch, href: live ? '/builder#ticket' : '/crew/check-in' },
     { id: 'submit', label: l('Төсөл илгээсэн', 'Submitted a project'), done: project?.status === 'submitted', href: '/builder/submit' },
   ];
 }

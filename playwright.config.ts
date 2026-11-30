@@ -22,7 +22,7 @@ export default defineConfig({
   reporter: [['list']],
   use: {
     baseURL: `http://localhost:${DEMO}`,
-    channel: process.env.PW_CHANNEL ?? 'msedge',
+    ...(process.env.PW_EXECUTABLE_PATH ? { launchOptions: { executablePath: process.env.PW_EXECUTABLE_PATH } } : { channel: process.env.PW_CHANNEL ?? 'msedge' }),
     locale: 'mn-MN',
   },
   projects: [
@@ -48,6 +48,8 @@ export default defineConfig({
       env: {
         ...TEST_ENV,
         NEXT_PUBLIC_APP_MODE: 'live',
+        HTD_ACCOUNT_CREATION: 'local-test',
+        HTD_ENROLLMENT: 'local-test',
         PGLITE_DIR: 'memory://',
         UPLOAD_DIR: '.data/test-uploads',
         APP_URL: LIVE_URL,

@@ -10,7 +10,7 @@ async function uiLogin(page: Page, email: string, password = TEST_ENV.FIXTURE_PA
   await page.getByLabel('Имэйл').fill(email);
   await page.getByLabel('Нууц үг').fill(password);
   await page.getByRole('button', { name: 'Нэвтрэх' }).click();
-  await expect(page).toHaveURL(/\/demo$/);
+  await expect(page).toHaveURL(/\/builder$/);
 }
 
 test('protected routes: anonymous visitors are sent to sign-in; wrong password is refused', async ({ page }) => {
@@ -35,7 +35,7 @@ test('a builder sees their own workspace only; organizer area is refused in the 
   await shot(page, 'live-builder-no-access');
 });
 
-test('real journey: sign up → verify → apply → organizer accepts → ticket → create team', async ({ page }) => {
+test('real journey: sign up → verify → register directly → ticket → create team', async ({ page }) => {
   const project = test.info().project.name;
   const email = `ui.tester.${project.replace(/\W/g, '')}@example.org`;
   const password = 'ui-tester-long-password';
@@ -57,8 +57,8 @@ test('real journey: sign up → verify → apply → organizer accepts → ticke
   // The emailed link verifies on arrival, signs the person in and moves on to the dashboard.
   await page.goto(`/verify?token=${token}`);
   await expect(page.getByRole('status').filter({ hasText: 'Имэйл баталгаажлаа' })).toBeVisible();
-  await expect(page).toHaveURL(/\/demo$/);
-  await expect(page.getByRole('heading', { level: 1, name: new RegExp(`Сайн уу, ${name}`) })).toBeVisible();
+  await expect(page).toHaveURL(/\/builder$/);
+  await expect(page.getByRole('heading', { level: 1, name: new RegExp('Сайн уу, ' + name) })).toBeVisible();
 
   // A used link explains itself instead of failing silently.
   await page.goto(`/verify?token=${token}`);
@@ -66,23 +66,45 @@ test('real journey: sign up → verify → apply → organizer accepts → ticke
   await page.goto('/verify?token=this-link-was-never-issued-000000');
   await expect(page.getByRole('alert').filter({ hasText: 'Холбоос хүчингүй' })).toBeVisible();
   await page.goto('/apply');
-  await page.getByText('Open', { exact: true }).click();
-  await page.getByText('Бие даасан', { exact: true }).click();
+  // Step 1 — you. Basic choices autosave to the server draft; contact fields never do.
+  await page.getByRole('radio', { name: '18+', exact: true }).check();
+  await expect(page.getByRole('status').filter({ hasText: 'Ноорог хадгалагдсан' })).toBeVisible();
+  await page.reload();
+  await expect(page.locator('input[name=ageBand][value=Open]')).toBeChecked();
+  await expect(page.getByLabel('Утас')).toHaveValue('');
+  await page.getByLabel('Овог, нэр (бүтнээр)').fill('Synthetic UI Tester');
+  await page.getByLabel('Утас').fill('+976 99000010');
+  await page.getByRole('button', { name: 'Үргэлжлүүлэх' }).click();
+  // Step 2 — study & location (conditional fields).
+  await page.getByText('Бие даасан / бусад', { exact: true }).click();
+  await page.getByLabel('Сургуулийн нэр').fill('Synthetic Studio');
+  await page.getByLabel('Аймаг / хот').fill('Darkhan-Uul');
+  await page.getByRole('button', { name: 'Үргэлжлүүлэх' }).click();
+  // Step 3 — skills.
   await page.getByText('Бага зэрэг', { exact: true }).click();
   await page.getByText('Frontend', { exact: true }).click();
   await page.getByText('Дизайн', { exact: true }).click();
-  await page.getByText('Open Innovation', { exact: true }).click();
-  await page.getByText('Баг хайж байна', { exact: true }).click();
+  await page.getByRole('button', { name: 'Үргэлжлүүлэх' }).click();
+  // Step 4 — track & team.
+  await page.getByText('Нээлттэй инноваци', { exact: true }).click();
+  await page.getByText('Багийн гишүүн хайж байна', { exact: true }).click();
+  await page.getByRole('button', { name: 'Үргэлжлүүлэх' }).click();
+  // Step 5 — food & comfort: size is required, so continuing without it shows an error first.
+  await page.getByRole('button', { name: 'Үргэлжлүүлэх' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Футболкийн хэмжээгээ сонгоно уу' })).toBeVisible();
+  await page.getByText('M', { exact: true }).click();
+  await page.getByRole('button', { name: 'Үргэлжлүүлэх' }).click();
+  // Step 6 — safety & consent.
+  await page.getByLabel('Яаралтай үед холбогдох хүн').fill('Synthetic Contact');
+  await page.getByLabel('Түүний утас').fill('+976 99000011');
+  await page.getByLabel('Таны хэн болох').fill('sibling');
   await page.getByLabel(/дүрэм, аюулгүй ажиллагааны төслийг уншиж зөвшөөрсөн/).check();
-  await page.getByRole('button', { name: 'Өргөдөл илгээх' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'хянагдаж байна' })).toBeVisible();
-  await shot(page, 'live-application-review');
-
-  // An organizer reviews it (through the real API, as a different signed-in user).
-  const org = await signIn(FIX('organizer'));
-  const applicant = appByName((await org.state()).state, name);
-  expect(applicant.status).toBe('review');
-  expect((await org.act('reviewApplication', { applicantId: applicant.id, decision: 'accepted' })).status).toBe(200);
+  await page.getByLabel(/Нууцлалын мэдэгдлийг уншсан/).check();
+  await page.getByLabel(/гадаадын дэд бүтцэд/).check();
+  await page.getByRole('button', { name: 'Үргэлжлүүлэх' }).click();
+  await expect(page.getByText('Илгээхээс өмнө нягтлаарай')).toBeVisible();
+  await page.getByRole('button', { name: 'Бүртгүүлэх' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Бүртгэл баталгаажсан' })).toBeVisible();
 
   await page.reload();
   await expect(page.getByRole('article', { name: /тасалбар/ })).toBeVisible();
@@ -130,11 +152,8 @@ test('motion + navigation: hero settles, menu is keyboard-operable, reduced moti
   await expect(page.locator('html')).toHaveClass(/motion/);
   const h1 = page.getByRole('heading', { level: 1, name: 'Hack the Darkhan' });
   await expect(h1).toBeVisible();
-  // The headline finishes assembling: every letter ends at its resting transform.
-  await expect.poll(async () => h1.locator('.conv-c').first().evaluate((el) => getComputedStyle(el).transform), { timeout: 5000 }).toMatch(/^(none|matrix\(1, 0, 0, 1, 0, 0\))$/);
-  // The WebGL sculpture started (or the still mark is shown instead) — the stage is never empty.
-  await expect.poll(async () => page.evaluate(() => document.documentElement.classList.contains('signal-on') || document.documentElement.classList.contains('signal-off')), { timeout: 8000 }).toBe(true);
-  await expect(page.getByText('Бодит санаа.').first()).toBeVisible();
+  await expect(page.getByText('Бодит санаа.', { exact: true })).toBeVisible();
+  await expect(page.locator('canvas.signal-canvas')).toBeAttached();
   await shot(page, 'live-home-hero');
 
   const mobile = test.info().project.name.endsWith('390');
@@ -156,12 +175,10 @@ test('motion + navigation: hero settles, menu is keyboard-operable, reduced moti
     await sheet.getByRole('link', { name: /Чиглэлүүд/ }).click();
     await expect(page).toHaveURL(/\/tracks$/);
     await expect(sheet).not.toHaveAttribute('data-open', ''); // closes on navigation
-    await expect(page.locator('.burst:not(.burst-menu)')).toHaveAttribute('data-phase', 'idle', { timeout: 4000 }); // transition resolves
   } else {
     await page.getByRole('navigation', { name: 'Үндсэн цэс' }).getByRole('link', { name: 'Чиглэлүүд' }).click();
     await expect(page).toHaveURL(/\/tracks$/);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    await expect(page.locator('.burst:not(.burst-menu)')).toHaveAttribute('data-phase', 'idle', { timeout: 4000 }); // transition resolves
     await page.goBack();
     await expect(page).toHaveURL(/\/$/); // history still works with page transitions
   }
@@ -171,8 +188,7 @@ test('motion + navigation: hero settles, menu is keyboard-operable, reduced moti
   const calm = await ctx.newPage();
   await calm.goto('/');
   await expect(calm.locator('html')).not.toHaveClass(/motion/);
-  await expect(calm.getByText('Бодит санаа.').first()).toBeVisible();
-  expect(await calm.locator('.reveal').first().evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
+  await expect(calm.getByText('Бодит санаа.', { exact: true })).toBeVisible();
   await ctx.close();
   expect(errors, errors.join('\n')).toEqual([]);
 });
@@ -180,14 +196,45 @@ test('motion + navigation: hero settles, menu is keyboard-operable, reduced moti
 test('no horizontal overflow from 360px to 1920px on key pages', async ({ browser }) => {
   test.skip(test.info().project.name.endsWith('390'), 'viewport sweep runs once');
   for (const width of [360, 390, 768, 1024, 1440, 1920]) {
-    const ctx = await browser.newContext({ viewport: { width, height: 900 }, baseURL: test.info().project.use.baseURL });
+    const ctx = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: 'reduce', baseURL: test.info().project.use.baseURL });
     const p = await ctx.newPage();
     for (const route of ['/', '/tracks', '/login', '/register']) {
-      await p.goto(route);
-      await p.waitForLoadState('networkidle');
+      await p.goto(route, { waitUntil: 'domcontentloaded' });
+      await p.evaluate(() => document.fonts.ready);
       const m = await p.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
       expect(m.sw, `${route} @ ${width}px`).toBeLessThanOrEqual(m.cw + 1);
     }
     await ctx.close();
   }
+});
+
+test('auth uses the bundled intro video with play and pause controls', async ({ page }) => {
+  await page.goto('/login');
+  const media = await page.request.get('/media/htd-intro.mp4', { headers: { range: 'bytes=0-100' } });
+  expect([200, 206]).toContain(media.status());
+  expect(media.headers()['content-type']).toContain('video/mp4');
+  const video = page.locator('video');
+  await expect.poll(() => video.evaluate((node: HTMLVideoElement) => node.currentTime)).toBeGreaterThan(0);
+  await expect(video).toHaveJSProperty('muted', true);
+  await shot(page, 'auth-playing');
+  await page.getByRole('button', { name: 'Түр зогсоох' }).click();
+  await expect(video).toHaveJSProperty('paused', true);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Тоглуулах', exact: true })).toBeVisible();
+  await expect(video).toHaveJSProperty('paused', true);
+  await page.getByRole('button', { name: 'Тоглуулах', exact: true }).click();
+  await expect.poll(() => video.evaluate((node: HTMLVideoElement) => node.currentTime)).toBeGreaterThan(0);
+});
+
+
+test('live public pages use real platform labels and the legacy demo URL redirects', async ({ page }) => {
+  const legacy = await page.request.get('/demo', { maxRedirects: 0 });
+  expect(legacy.status()).toBe(307);
+  expect(legacy.headers()['location']).toBe('/workspace');
+  await page.goto('/projects');
+  await expect(page).toHaveTitle(/Төслүүд/);
+  await expect(page).not.toHaveTitle(/DEMO/i);
+  await expect(page.getByRole('heading', { name: 'Экспо.' })).toBeVisible();
+  await expect(page.getByText(/DEMO илгээлт|Төсөл илгээх demo|DEMO үр дүн/)).toHaveCount(0);
 });

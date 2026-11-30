@@ -40,17 +40,23 @@ export const A = {
   recuse: (assignmentId: string) => mk('recuse', { assignmentId }, (s) => T.recuse(s, assignmentId)),
   unlockScore: (scoreId: string, reason: string) => mk('unlockScore', { scoreId, reason }, (s) => T.unlockScore(s, scoreId, reason)),
   setJudge: (judgeId: string) => mk('local', {}, (s) => T.setJudge(s, judgeId)),
+  approveExpoProject: (projectId: string, approved: boolean) => mk('approveExpoProject', { projectId, approved }, noop),
+  requestSupport: (kind: string, message: string) => mk('requestSupport', { kind, message }, noop),
+  resolveSupport: (requestId: string, answer: string) => mk('resolveSupport', { requestId, answer }, noop),
+  markNoticeRead: (notificationId: string) => mk('markNoticeRead', { notificationId }, noop),
+  setGuide: (enabled: boolean) => mk('setGuide', { enabled }, noop),
   setResultsPublished: (published: boolean) => mk('setResultsPublished', { published }, (s) => T.setResultsPublished(s, published)),
   setTour: (active: boolean, step = 0) => mk('local', {}, (s) => T.setTour(s, active, step)),
 
   // Live-only operations (no demo equivalent).
-  reviewApplication: (applicantId: string, decision: 'accepted' | 'waitlist' | 'rejected', note?: string) => mk('reviewApplication', { applicantId, decision, note }, noop),
   verifyGuardian: (applicantId: string) => mk('verifyGuardian', { applicantId }, noop),
   declareConflict: (projectId: string, reason: string) => mk('declareConflict', { projectId, reason }, noop),
   assignJudge: (projectId: string, judgeId: string) => mk('assignJudge', { projectId, judgeId }, noop),
   createAnnouncement: (title: string, body: string, audience: 'all' | 'builders' | 'crew' | 'judges') => mk('createAnnouncement', { title, body, audience }, noop),
-  updateSettings: (patch: { capacity?: number; merchTotal?: number; submissionDeadline?: string | null }) => mk('updateSettings', patch, noop),
+  updateSettings: (patch: { capacity?: number; trackCapacity?: Record<'digital' | 'engineering' | 'open', number>; merchTotal?: number; submissionDeadline?: string | null }) => mk('updateSettings', patch, noop),
   setRole: (userId: string, role: 'crew' | 'judge' | 'organizer' | 'admin', grant: boolean) => mk('setRole', { userId, role, grant }, noop),
   setLifecycle: (to: string) => mk('setLifecycle', { to }, noop),
   purgeFixtures: () => mk('purgeFixtures', { confirm: 'DELETE FIXTURES' }, noop),
+  /** Any live-only server action by name (operations, judging, organizer console). No demo equivalent. */
+  live: (type: string, payload: Record<string, unknown> = {}) => mk(type, payload, noop),
 };

@@ -20,19 +20,24 @@
     "start:demo": "node scripts/start-demo.mjs",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx scripts/db.ts migrate",
+    "db:permissions": "tsx scripts/db.ts permissions",
     "db:seed": "tsx scripts/db.ts seed",
     "db:admin": "tsx scripts/db.ts admin",
+    "db:founder-invite": "tsx scripts/db.ts founder-invite",
+    "db:founder-grant": "tsx scripts/db.ts founder-grant",
     "test:api": "playwright test --project=api"
   },
   "engines": {
     "node": ">=20.9.0"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.14.0",
     "@electric-sql/pglite": "0.6.1",
     "@fontsource-variable/inter": "5.3.0",
     "@fontsource/fira-sans-extra-condensed": "5.3.0",
     "@fontsource/jetbrains-mono": "5.3.0",
     "drizzle-orm": "0.45.4",
+    "jsqr": "1.4.0",
     "lucide-react": "1.82.0",
     "next": "16.4.6",
     "nodemailer": "10.6.1",
@@ -58,7 +63,6 @@
     "drizzle-kit": "0.31.11",
     "eslint": "9.39.5",
     "eslint-config-next": "16.4.6",
-    "jsqr": "1.4.0",
     "pngjs": "7.0.0",
     "tailwindcss": "4.3.5",
     "tsx": "4.23.15",

@@ -41,3 +41,14 @@ export async function lastMailLink(to: string): Promise<string> {
 }
 
 export const appByName = (state: any, name: string) => state.applicants.find((a: { displayName: string }) => a.displayName === name); // eslint-disable-line @typescript-eslint/no-explicit-any
+
+/** A complete, synthetic registration detail block (no real person). */
+export const DETAIL = {
+  legalName: 'Synthetic Tester', phone: '+976 99000000', education: 'university', organization: 'Synthetic University', grade: '',
+  province: 'Darkhan-Uul', city: 'Darkhan', travel: 'local', transport: '', arrival: '', departure: '', travelHelp: false,
+  interests: ['education'], teamCode: '', eventDayMatching: true, foodPreference: 'standard', tshirtSize: 'M',
+  mediaConsent: false, expoPermission: true, crossBorderConsent: true, privacyConsent: true,
+  allergies: 'synthetic-peanut', dietary: '', accessibility: '', comfort: '',
+  emergencyName: 'Synthetic Contact', emergencyPhone: '+976 99000001', emergencyRelation: 'parent', minorArrangement: '',
+  guardianRelation: '', guardianEmail: '',
+};

@@ -4,7 +4,7 @@ import { eq, sql } from 'drizzle-orm';
 import { createSeed } from '@/lib/demo/seed';
 import { l, pick } from '@/lib/i18n/core';
 import { audit } from './audit';
-import { hashPassword, newTicketToken } from './auth/password';
+import { hashPassword, newTicketToken, verifyPassword } from './auth/password';
 import { EVENT_ID, schema as s, type Db } from './db/client';
 import type { Role } from './db/schema';
 
@@ -16,7 +16,10 @@ export async function bootstrapAdmin(db: Db, email: string, password: string) {
   if (Number(res.rows[0]?.n ?? 0) > 0) return false;
   if (password.length < 12) throw new Error('ADMIN_PASSWORD must be at least 12 characters');
   const lower = email.trim().toLowerCase();
-  const [existing] = await db.select({ id: s.users.id }).from(s.users).where(eq(s.users.email, lower));
+  const [existing] = await db.select({ id: s.users.id, hash: s.users.passwordHash, verified: s.users.emailVerifiedAt }).from(s.users).where(eq(s.users.email, lower));
+  // Never promote an account someone else may have registered first: the existing account's own password must match
+  // and its address must already be verified (proving the owner controls the inbox).
+  if (existing && (!(await verifyPassword(password, existing.hash)) || !existing.verified)) throw new Error('An account with ADMIN_EMAIL exists; ADMIN_PASSWORD must be that account\'s current password and the address must be verified.');
   const userId = existing?.id ?? (await db.insert(s.users).values({ email: lower, passwordHash: await hashPassword(password), emailVerifiedAt: new Date() }).returning({ id: s.users.id }))[0].id;
   await db.insert(s.userProfiles).values({ userId, displayName: 'Administrator' }).onConflictDoNothing();
   await db

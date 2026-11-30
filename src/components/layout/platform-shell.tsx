@@ -1,13 +1,12 @@
 'use client';
 
-import { ChevronRight, ClipboardCheck, Gavel, Home, LayoutDashboard, LayoutGrid, LogOut, Package, QrCode, RotateCcw, Send, ShieldAlert, UserPlus, UserRound, Users, WifiOff } from 'lucide-react';
+import { ChevronRight, ClipboardCheck, Gavel, Home, KeyRound, LifeBuoy, LayoutDashboard, LayoutGrid, LogOut, MessagesSquare, Monitor, Package, QrCode, RotateCcw, Send, ShieldAlert, Sparkles, UserPlus, UserRound, Users, WifiOff } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { BrandMark } from '@/components/brand/brand';
 import { PageEnter } from '@/components/motion/reveal';
 import { ConfirmDialog } from '@/components/ui/dialog';
-import { LangSwitch } from '@/components/ui/lang-switch';
 import { cx } from '@/components/ui/primitives';
 import { useToast } from '@/components/ui/toast';
 import { lifecycleLabel, signOut } from '@/features/auth/auth-forms';
@@ -27,31 +26,42 @@ export interface Workspace {
 }
 
 export const WORKSPACES: Workspace[] = [
-  { id: 'hub', label: LIVE ? l('Нүүр', 'Home') : l('Demo төв', 'Demo hub'), home: '/demo', roles: 'any', links: [{ href: '/demo', label: LIVE ? l('Миний самбар', 'My overview') : l('Аялал ба дүрүүд', 'Tour and roles'), icon: LayoutGrid }] },
-  { id: 'applicant', label: l('Өргөдөл гаргагч', 'Applicant'), home: '/apply', roles: 'any', links: [{ href: '/apply', label: LIVE ? l('Өргөдөл', 'Application') : l('Бүртгэлийн загвар', 'Application mock-up'), icon: UserPlus }] },
+  { id: 'hub', label: LIVE ? l('Нүүр', 'Home') : l('Demo төв', 'Demo hub'), home: LIVE ? '/workspace' : '/demo', roles: 'any', links: [{ href: LIVE ? '/workspace' : '/demo', label: LIVE ? l('Миний самбар', 'My overview') : l('Аялал ба дүрүүд', 'Tour and roles'), icon: LayoutGrid }] },
+  { id: 'applicant', label: l('Бүртгэл', 'Enrollment'), home: '/apply', roles: 'any', links: [{ href: '/apply', label: LIVE ? l('Хакатоны бүртгэл', 'Enrollment') : l('Бүртгэлийн загвар', 'Application mock-up'), icon: UserPlus }] },
   {
     id: 'builder',
-    label: l('Builder', 'Builder'),
+    label: l('Бүтээгч', 'Builder'),
     home: '/builder',
     roles: 'any',
     links: [
       { href: '/builder', label: l('Самбар', 'Dashboard'), icon: Home },
       { href: '/builder/team', label: l('Баг', 'Team'), icon: Users },
       { href: '/builder/submit', label: l('Төсөл илгээх', 'Submit project'), icon: Send },
+      ...(LIVE ? [{ href: '/builder/help', label: l('Тусламж', 'Help'), icon: LifeBuoy }, { href: '/builder/community', label: l('Асуулт, хариулт', 'Community Q&A'), icon: MessagesSquare }] : []),
     ],
   },
   {
     id: 'crew',
-    label: l('Crew', 'Crew'),
+    label: l('Үйл ажиллагаа', 'Crew'),
     home: '/crew/check-in',
     roles: ['crew', 'organizer', 'admin'],
     links: [
       { href: '/crew/check-in', label: l('QR check-in', 'QR check-in'), icon: QrCode },
-      { href: '/crew/resources', label: l('Нөөц, хоол, merch', 'Equipment, meals, merch'), icon: Package },
+      { href: '/crew/resources', label: l('Нөөц, хоол, бэлэг', 'Equipment, meals, merch'), icon: Package },
+      ...(LIVE ? [{ href: '/crew/help', label: l('Тусламжийн хүсэлт', 'Help requests'), icon: LifeBuoy }, { href: '/crew/ops', label: l('Миний үүрэг', 'My duties'), icon: ShieldAlert }] : []),
     ],
   },
   { id: 'judge', label: l('Шүүгч', 'Judge'), home: '/judge', roles: ['judge'], links: [{ href: '/judge', label: l('Үнэлгээний дараалал', 'Review queue'), icon: Gavel }] },
-  { id: 'organizer', label: l('Зохион байгуулагч', 'Organizer'), home: '/organizer', roles: ['organizer', 'admin'], links: [{ href: '/organizer', label: l('Хяналтын самбар', 'Control dashboard'), icon: LayoutDashboard }] },
+  {
+    id: 'organizer',
+    label: l('Зохион байгуулагч', 'Organizer'),
+    home: '/organizer',
+    roles: ['organizer', 'admin'],
+    links: [
+      { href: '/organizer', label: l('Хяналтын самбар', 'Control dashboard'), icon: LayoutDashboard },
+      ...(LIVE ? [{ href: '/organizer/control', label: l('Удирдлагын төв', 'Control center'), icon: Sparkles }, { href: '/stage', label: l('Тайзны дэлгэц', 'Stage display'), icon: Monitor }] : []),
+    ],
+  },
 ];
 
 export const workspaceFor = (path: string) =>
@@ -170,13 +180,22 @@ function LiveGate({ ws, children }: { ws: Workspace; children: ReactNode }) {
         </button>
       </div>
     );
+  if (!allowed(ws, user?.roles) && user?.mfa?.staffPending)
+    return (
+      <div role="alert" className="anim-rise mx-auto max-w-md rounded-lg border-2 border-charcoal bg-paper p-6 text-center">
+        <KeyRound className="mx-auto size-8 text-cobalt" aria-hidden />
+        <p className="mt-3 text-lg font-bold">{t('Хоёр алхамт баталгаажуулалт шаардлагатай', 'Two-step verification required')}</p>
+        <p className="mt-1 text-sm text-muted">{t('Ажилтны эрх нээгдэхийн тулд баталгаажуулах аппын кодоо оруулна уу.', 'Enter the code from your authenticator app to unlock staff access.')}</p>
+        <Link href="/account#security" className="btn btn-primary mt-4">{t('Код оруулах', 'Enter code')}</Link>
+      </div>
+    );
   if (!allowed(ws, user?.roles))
     return (
       <div role="alert" className="anim-rise mx-auto max-w-md rounded-lg border-2 border-charcoal bg-paper p-6 text-center">
         <ShieldAlert className="mx-auto size-8 text-orange-ink" aria-hidden />
         <p className="mt-3 text-lg font-bold">{t('Энэ хэсэгт нэвтрэх эрхгүй', 'You do not have access to this area')}</p>
         <p className="mt-1 text-sm text-muted">{t('Эрхийг зөвхөн зохион байгуулагч, администратор олгоно.', 'Access is granted only by an organizer or administrator.')}</p>
-        <Link href="/demo" className="btn btn-dark mt-4">
+        <Link href="/workspace" className="btn btn-dark mt-4">
           {t('Нүүр рүү', 'Back to home')}
         </Link>
       </div>
@@ -213,7 +232,6 @@ export function PlatformShell({ children }: { children: ReactNode }) {
               )}
             </p>
             <div className="flex shrink-0 items-center gap-2">
-              <LangSwitch tone="dark" />
               <DemoResetButton />
             </div>
           </div>
@@ -243,7 +261,7 @@ export function PlatformShell({ children }: { children: ReactNode }) {
               <span aria-hidden className="hidden h-8 w-px bg-line-strong sm:block" />
               <nav aria-label={t('Байршил', 'Breadcrumb')} className="min-w-0">
                 <ol className="flex items-center gap-1 text-sm">
-                  <li className="hidden text-muted md:block">Event OS</li>
+                  <li className="hidden text-muted md:block">Эвентийн хэсэг</li>
                   <li aria-hidden className="hidden text-muted md:block">
                     <ChevronRight className="size-4" />
                   </li>

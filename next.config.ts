@@ -6,6 +6,10 @@ import type { NextConfig } from 'next';
 //                   → .next-demo, and `npm run build:static` → ./out (offline static export).
 // Files named *.live.ts(x) (API routes, auth pages) only exist in the live build.
 const isStatic = process.env.STATIC_EXPORT === '1';
+// A hosted build must never serve the fictional presentation, even if its environment is misconfigured.
+if ((process.env.VERCEL === '1' || process.env.HTD_HOSTED === '1') && (isStatic || process.env.NEXT_PUBLIC_APP_MODE === 'demo')) {
+  throw new Error('Hosted deployments must use the live application.');
+}
 const mode = isStatic ? 'demo' : process.env.NEXT_PUBLIC_APP_MODE === 'demo' ? 'demo' : 'live';
 const live = mode === 'live';
 
@@ -35,8 +39,18 @@ const nextConfig: NextConfig = {
   ...(isStatic
     ? {}
     : {
+        ...(live ? {
+          async redirects() {
+            return [{ source: '/demo', destination: '/workspace', permanent: false }];
+          },
+        } : {}),
         async headers() {
-          return [{ source: '/:path*', headers: securityHeaders }];
+          return [
+            { source: '/:path*', headers: securityHeaders },
+            ...(live ? [{ source: '/crew/check-in', headers: [{
+              key: 'Permissions-Policy', value: 'camera=(self), microphone=(), geolocation=(), payment=()',
+            }] }] : []),
+          ];
         },
       }),
 };

@@ -105,6 +105,10 @@ const toDraft = (p: Project, lang: Lang): ProjectDraft => ({
   aiDetail: pick(p.aiDetail, lang),
   priorWork: p.priorWork,
   priorWorkDetail: pick(p.priorWorkDetail, lang),
+  expoConsent: p.expoConsent,
+  innovation: p.innovation ?? '',
+  videoUrl: p.videoUrl ?? '',
+  aiReviewConsent: p.aiReviewConsent ?? false,
 });
 
 const KIND_OPTS: { id: ProjectKind; label: L; hint: L; icon: typeof Code2 }[] = [
@@ -200,12 +204,13 @@ function Field({ id, label, hint, error, children, optional }: { id: string; lab
 }
 
 function SubmitForm() {
-  const { state } = useDemo();
+  const { state, extra } = useDemo();
   const { act, notify } = useToast();
   const { t, lang } = useLang();
   const me = currentApplicant(state)!;
   const team = teamOf(state, me)!;
   const existing = projectOfTeam(state, team.id);
+  const tracks = LIVE ? (extra?.trackSeats ?? []).filter((track) => !track.archived || track.id === team.category || track.id === existing?.category) : CATEGORIES;
   const [d, setD] = useState<ProjectDraft>(() => (existing ? toDraft(existing, lang) : blank(team.category)));
   const [errors, setErrors] = useState<Record<string, L>>({});
   const [fileName, setFileName] = useState('');
@@ -295,11 +300,11 @@ function SubmitForm() {
               <fieldset>
                 <legend className="field-label">{t('Чиглэл', 'Track')}</legend>
                 <div className="mt-2 grid gap-2 sm:grid-cols-3">
-                  {CATEGORIES.map((c) => (
+                  {tracks.map((c) => (
                     <label key={c.id} className="choice">
-                      <input type="radio" name="category" checked={d.category === c.id} onChange={() => set('category', c.id)} />
+                      <input type="radio" name="category" checked={d.category === c.id} onChange={() => set('category', c.id as ProjectDraft['category'])} />
                       <span className="flex items-center gap-2 text-sm font-semibold">
-                        <span aria-hidden className={cx('size-2.5 rounded-[1px]', trackSwatch[c.id])} />
+                        <span aria-hidden className={cx('size-2.5 rounded-[1px]', trackSwatch[c.id as keyof typeof trackSwatch] ?? 'bg-charcoal')} />
                         {c.name}
                       </span>
                     </label>
@@ -333,6 +338,11 @@ function SubmitForm() {
               <Field id="solution" label={t('Таны шийдэл', 'Your solution')} hint={t('Юу хийсэн, хэрхэн ажилладаг. 20+ тэмдэгт.', 'What you built and how it works. 20+ characters.')} error={errors.solution && t(errors.solution)}>
                 <textarea className="input" value={d.solution} onChange={(e) => set('solution', e.target.value)} {...a11y('solution', true)} />
               </Field>
+              {LIVE && (
+                <Field id="innovation" label={t('Юугаараа шинэлэг вэ?', 'What is new about it?')} optional hint={t('Одоо байгаа шийдлээс ялгаатай тал.', 'How it differs from what exists.')}>
+                  <textarea className="input" maxLength={2000} value={d.innovation ?? ''} onChange={(e) => set('innovation', e.target.value)} />
+                </Field>
+              )}
             </div>
           </Panel>
 
@@ -355,9 +365,23 @@ function SubmitForm() {
                 <Field id="demoUrl" label={t('Демо холбоос (жишээ)', 'Demo link (example)')} optional hint={t('Холбоосыг нээж, ажиллуулахгүй.', 'Links are never opened or run.')} error={errors.demoUrl && t(errors.demoUrl)}>
                   <input className="input" inputMode="url" placeholder="https://example.org/…" value={d.demoUrl} onChange={(e) => set('demoUrl', e.target.value)} {...a11y('demoUrl', true)} />
                 </Field>
+                {LIVE && (
+                  <Field id="videoUrl" label={t('Видео холбоос', 'Video link')} optional hint={t('YouTube, Drive г.м. — биет бүтээлийн нотолгоонд тохиромжтой.', 'YouTube, Drive, … — useful evidence for physical builds.')}>
+                    <input className="input" inputMode="url" maxLength={300} placeholder="https://…" value={d.videoUrl ?? ''} onChange={(e) => set('videoUrl', e.target.value)} />
+                  </Field>
+                )}
               </div>
+              {LIVE && d.kind !== 'physical' && (
+                <label className="choice">
+                  <input type="checkbox" checked={d.aiReviewConsent ?? false} onChange={(e) => set('aiReviewConsent', e.target.checked)} />
+                  <span>
+                    <span className="font-semibold">{t('Шүүгч Claude-аар техникийн дүгнэлт гаргуулахыг багаараа зөвшөөрнө', 'Our team allows judges to request a Claude technical review')}</span>
+                    <span className="mt-0.5 block text-xs text-muted">{t('Зөвхөн GitHub репозиторийн README, код, тестийн хязгаартай хэсэг илгээгдэнэ; .env, түлхүүр, хувийн мэдээлэл хасагдана, код ажиллуулахгүй. Шийдвэрийг хүн гаргана. Хувийн репо бол зохион байгуулагчийн GitHub бүртгэлд зөвхөн унших эрх өгнө.', 'Only a bounded slice of your GitHub README, code and tests is sent; .env, keys and personal data are removed and nothing is executed. Humans decide. For a private repo, grant read-only access to the organizers’ GitHub account.')}</span>
+                  </span>
+                </label>
+              )}
               {LIVE ? (
-                <EvidenceUpload files={existing?.mockFiles.map((f) => t(f)) ?? []} disabled={locked} />
+                <EvidenceUpload files={existing?.privateFiles ?? []} disabled={locked} />
               ) : (
               <div>
                 <label htmlFor="mock-file" className="field-label">
@@ -437,8 +461,12 @@ function SubmitForm() {
           <Button variant="outline" disabled={locked} onClick={() => act(A.saveDraft(d))}>
             <Save className="size-4" aria-hidden /> {t('Ноорог хадгалах', 'Save draft')}
           </Button>
+          {LIVE && <label className="choice mb-3">
+            <input type="checkbox" checked={d.expoConsent ?? false} onChange={(event) => set('expoConsent', event.target.checked)} />
+            <span>{t('Зохион байгуулагч баталбал төслийн нэр, багийн нэр, асуудал ба шийдлийг Expo-д нийтлэхийг зөвшөөрнө. Хувийн файл, нотолгоо нийтлэгдэхгүй.', 'If organizers approve, the project title, team name, problem and solution may appear in the Expo. Private files and evidence are never published.')}</span>
+          </label>}
           <button type="submit" className="btn btn-primary btn-lg" disabled={locked}>
-            <Send className="size-4" aria-hidden /> {t('DEMO илгээх', 'Submit DEMO')}
+            <Send className="size-4" aria-hidden /> {LIVE ? t('Төсөл илгээх', 'Submit project') : t('DEMO илгээх', 'Submit DEMO')}
           </button>
         </div>
       </form>

@@ -6,76 +6,34 @@ import { z } from 'zod';
 import { RUBRIC } from '@/lib/demo/config';
 import { validateApplication, validateProject, type ApplicationInput } from '@/lib/demo/transitions';
 import type { ProjectDraft } from '@/lib/demo/types';
-import { l, type L } from '@/lib/i18n/core';
+import { l } from '@/lib/i18n/core';
+import { enrollmentEnabled, eventApplicationsEnabled, hosted } from './access-policy';
+import { activeTeam, conflict, count, def, dutiesOf, lockSettings, myApplication, nameOf, notify, settingsOf, type ActionDef, type ActionResult, type Ctx } from './action-kit';
+import { OPS_ACTIONS } from './actions-ops';
 import { audit } from './audit';
+import { approvedEnrollmentPolicies, finalizeEnrollment, policyVersion, requestGuardianConsent } from './enrollment';
+import { managedAccount, securityChange } from './user-management';
+import { emailTransport, sendEmail } from './email';
+import { detailSchema, FIELD_ERRORS } from '@/lib/registration';
 import { newTicketToken } from './auth/password';
 import { hasRole, type SessionUser } from './auth/session';
 import { EVENT_ID, getDb, schema as s, type Tx } from './db/client';
-import { LIFECYCLE, type Lifecycle, type Role } from './db/schema';
+import { LIFECYCLE, type Lifecycle } from './db/schema';
 import { bad, forbidden, HttpError, notFound } from './http';
 import { fmtTime, submissionsClosed } from './view';
 
-export interface ActionResult {
-  message: L | '';
-  meta?: Record<string, unknown>;
-}
-interface Ctx {
-  user: SessionUser;
-  tx: Tx;
-}
-interface ActionDef<T> {
-  /** Roles allowed to call the action ('any' = every signed-in user). Admin always passes. */
-  roles: Role[] | 'any';
-  schema: z.ZodType<T>;
-  run: (ctx: Ctx, input: T) => Promise<ActionResult>;
-}
-const def = <T>(d: ActionDef<T>) => d;
-const conflict = (msg: L, code = 'conflict') => new HttpError(409, msg, code);
-
-const CATEGORY = z.enum(['digital', 'engineering', 'open']);
+const CATEGORY = z.string().regex(/^[a-z][a-z0-9-]{0,39}$/);
 const AGE = z.enum(['Junior', 'Youth', 'Open']);
 const SKILL = z.enum(['Frontend', 'Backend', 'Design', 'AI', 'Data', 'Testing', 'Pitch', 'Research', 'Hardware', 'Electronics', '3D', 'Business', 'Video']);
 const ID = z.string().min(1).max(100);
 const text = (max: number) => z.string().trim().max(max);
 
-// ───────────── shared queries ─────────────
-async function settingsOf(tx: Tx) {
-  const [row] = await tx.select().from(s.eventSettings).where(eq(s.eventSettings.eventId, EVENT_ID));
-  return row;
-}
-async function myApplication(tx: Tx, userId: string) {
-  const [a] = await tx.select().from(s.applications).where(and(eq(s.applications.eventId, EVENT_ID), eq(s.applications.userId, userId)));
-  return a && a.status !== 'withdrawn' ? a : null;
-}
-async function nameOf(tx: Tx, applicationId: string) {
-  const [r] = await tx
-    .select({ name: s.userProfiles.displayName, userId: s.applications.userId })
-    .from(s.applications)
-    .leftJoin(s.userProfiles, eq(s.userProfiles.userId, s.applications.userId))
-    .where(eq(s.applications.id, applicationId));
-  return { name: r?.name ?? '—', userId: r?.userId ?? null };
-}
-async function activeTeam(tx: Tx, applicationId: string) {
-  const [m] = await tx
-    .select({ team: s.teams })
-    .from(s.teamMemberships)
-    .innerJoin(s.teams, eq(s.teams.id, s.teamMemberships.teamId))
-    .where(and(eq(s.teamMemberships.applicationId, applicationId), isNull(s.teamMemberships.leftAt)));
-  return m?.team ?? null;
-}
 /** Row lock on the team: concurrent invites/accepts for the same team run one after another. */
 async function lockTeam(tx: Tx, teamId: string) {
   await tx.execute(sql`select id from teams where id = ${teamId} for update`);
 }
-async function count(tx: Tx, q: ReturnType<typeof sql>) {
-  const res = (await tx.execute(q)) as unknown as { rows: { n: number }[] };
-  return Number(res.rows[0]?.n ?? 0);
-}
 const memberCount = (tx: Tx, teamId: string) => count(tx, sql`select count(*)::int as n from team_memberships where team_id = ${teamId} and left_at is null`);
 const pendingCount = (tx: Tx, teamId: string) => count(tx, sql`select count(*)::int as n from team_invitations where team_id = ${teamId} and status = 'pending'`);
-async function notify(tx: Tx, userId: string | null, kind: string, msg: L) {
-  if (userId) await tx.insert(s.notifications).values({ userId, kind, messageMn: msg.mn, messageEn: msg.en });
-}
 async function requireBuilder(ctx: Ctx) {
   const app = await myApplication(ctx.tx, ctx.user.id);
   if (!app || app.status !== 'accepted') throw new HttpError(403, l('Зөвхөн хүлээн авагдсан оролцогч хийх боломжтой.', 'Only accepted participants can do this.'), 'not_accepted');
@@ -96,6 +54,10 @@ const draftSchema = z.object({
   aiDetail: text(500),
   priorWork: z.boolean(),
   priorWorkDetail: text(500),
+  expoConsent: z.boolean().default(false),
+  innovation: text(2000).default(''),
+  videoUrl: text(300).default(''),
+  aiReviewConsent: z.boolean().default(false),
 });
 
 async function upsertProject(ctx: Ctx, d: z.infer<typeof draftSchema>, status: 'draft' | 'submitted') {
@@ -106,6 +68,8 @@ async function upsertProject(ctx: Ctx, d: z.infer<typeof draftSchema>, status: '
   if (submissionsClosed(await settingsOf(ctx.tx))) throw new HttpError(403, l('Илгээлтийн хугацаа дууссан. Шинэ илгээлт, засвар хүлээн авахгүй.', 'The submission deadline has passed. No new submissions or edits are accepted.'), 'deadline');
   const [existing] = await ctx.tx.select().from(s.projects).where(eq(s.projects.teamId, team.id));
   if (status === 'draft' && existing?.status === 'submitted') throw bad(l('Илгээсэн төслийг ноорог болгох боломжгүй.', 'A submitted project cannot go back to draft.'));
+  const [track] = await ctx.tx.select().from(s.tracks).where(and(eq(s.tracks.eventId, EVENT_ID), eq(s.tracks.id, d.category)));
+  if (!track || (track.archived && team.trackId !== track.id && existing?.trackId !== track.id)) throw bad(l('Чиглэл боломжгүй байна.', 'Category unavailable.'));
   const values = {
     title: d.title,
     trackId: d.category,
@@ -119,9 +83,14 @@ async function upsertProject(ctx: Ctx, d: z.infer<typeof draftSchema>, status: '
     aiDetail: d.aiDetail,
     priorWork: d.priorWork,
     priorWorkDetail: d.priorWorkDetail,
+    expoConsent: d.expoConsent,
+    expoApproved: false,
+    innovation: d.innovation,
+    videoUrl: d.videoUrl,
+    aiReviewConsent: d.aiReviewConsent,
     status,
     updatedAt: new Date(),
-    ...(status === 'submitted' ? { submittedAt: new Date() } : {}),
+    ...(status === 'submitted' ? { submittedAt: new Date(), revision: sql`${s.projects.revision} + 1` } : {}),
   };
   const projectId = existing
     ? (await ctx.tx.update(s.projects).set(values).where(eq(s.projects.id, existing.id)).returning({ id: s.projects.id }))[0].id
@@ -186,79 +155,107 @@ export const ACTIONS = {
         guardianExample: z.boolean(),
         guardianName: text(80).optional(),
         guardianContact: text(120).optional(),
+        detail: z.unknown().optional(),
       }),
     }),
     async run({ user, tx }, { input }) {
-      const settings = await settingsOf(tx);
-      if (settings.lifecycle !== 'REGISTRATION_OPEN' && settings.lifecycle !== 'INTERNAL_TESTING') throw new HttpError(403, l('Өргөдөл хүлээн авах хугацаа нээгдээгүй.', 'Applications are not open.'), 'closed');
+      const settings = await lockSettings(tx);
+      const [existing] = await tx.select().from(s.applications).where(and(eq(s.applications.eventId, EVENT_ID), eq(s.applications.userId, user.id)));
+      if (existing?.status === 'accepted') return { message: l('Таны бүртгэл баталгаажсан.', 'You are registered.') };
+      if (!enrollmentEnabled() || !eventApplicationsEnabled(settings) || (settings.lifecycle !== 'REGISTRATION_OPEN' && !(settings.lifecycle === 'INTERNAL_TESTING' && !hosted() && process.env.HTD_ENROLLMENT === 'local-test'))) {
+        throw new HttpError(403, l('Хакатоны бүртгэл хаалттай байна.', 'Registration is closed.'), 'closed');
+      }
       if (!user.emailVerified) throw new HttpError(403, l('Эхлээд имэйлээ баталгаажуулна уу.', 'Verify your email first.'), 'unverified');
+      if (!policyVersion() || (hosted() && (!settings.dateConfirmed || !settings.venueConfirmed || !(await approvedEnrollmentPolicies(tx)).length))) throw new HttpError(403, l('Бүртгэлийн дүрэм батлагдаагүй байна.', 'Registration rules are not approved.'), 'closed');
       const errors = validateApplication({ ...input, displayName: user.displayName } as ApplicationInput);
       if (Object.keys(errors).length) throw bad(Object.values(errors)[0]);
-      const minor = input.ageBand !== 'Open';
-      if (minor && (!input.guardianName || input.guardianName.length < 2 || !input.guardianContact || input.guardianContact.length < 5))
-        throw bad(l('18-аас доош оролцогчид асран хамгаалагчийн нэр, холбоо барих мэдээлэл шаардлагатай.', 'Participants under 18 need a guardian name and contact.'));
-      const existing = await tx.select({ id: s.applications.id }).from(s.applications).where(and(eq(s.applications.eventId, EVENT_ID), eq(s.applications.userId, user.id)));
-      if (existing.length) throw conflict(l('Та аль хэдийн өргөдөл илгээсэн байна.', 'You have already applied.'), 'duplicate');
-      const [app] = await tx
-        .insert(s.applications)
-        .values({ eventId: EVENT_ID, userId: user.id, ageBand: input.ageBand, experience: input.experience, skills: input.skills, trackId: input.category, affiliation: input.affiliation, teamPreference: input.teamPreference, openToTeam: input.openToTeam })
-        .returning({ id: s.applications.id });
-      await tx.insert(s.applicationStatusHistory).values({ applicationId: app.id, fromStatus: null, toStatus: 'review', actorId: user.id });
-      await tx.insert(s.consentRecords).values({ userId: user.id, applicationId: app.id, kind: 'participant_rules', policyVersion: 'DRAFT-0.1' });
-      if (minor) await tx.insert(s.consentRecords).values({ userId: user.id, applicationId: app.id, kind: 'guardian', policyVersion: 'DRAFT-0.1', guardianName: input.guardianName, guardianContact: input.guardianContact });
-      await tx.update(s.userProfiles).set({ ageBand: input.ageBand }).where(eq(s.userProfiles.userId, user.id));
-      await audit(tx, user.id, 'apply', l(`${user.displayName} өргөдөл илгээсэн · хянагдаж байна`, `${user.displayName} applied · in review`), 'application', app.id);
-      return { message: l('Өргөдөл хүлээн авлаа. Зохион байгуулагч хянаж шийдвэрлэнэ.', 'Application received. Organizers will review it.') };
-    },
-  }),
-
-  reviewApplication: def({
-    roles: ['organizer'],
-    schema: z.object({ applicantId: ID, decision: z.enum(['accepted', 'waitlist', 'rejected']), note: text(300).optional() }),
-    async run({ user, tx }, { applicantId, decision, note }) {
-      await tx.execute(sql`select event_id from event_settings where event_id = ${EVENT_ID} for update`); // serialise capacity decisions
-      const [app] = await tx.select().from(s.applications).where(eq(s.applications.id, applicantId));
-      if (!app || app.status === 'withdrawn') throw notFound();
-      if (app.status === decision) throw conflict(l('Төлөв аль хэдийн ийм байна.', 'Already in this status.'));
-      const who = (await nameOf(tx, app.id)).name;
-      if (decision === 'accepted') {
-        const settings = await settingsOf(tx);
-        const accepted = await count(tx, sql`select count(*)::int as n from applications where event_id = ${EVENT_ID} and status = 'accepted'`);
-        if (accepted >= settings.capacity) throw conflict(l(`Багтаамж дүүрсэн (${accepted}/${settings.capacity}). Хүлээлгийн жагсаалтад оруулна уу.`, `Capacity reached (${accepted}/${settings.capacity}). Use the waitlist.`), 'capacity');
-        if (app.ageBand !== 'Open') {
-          const [g] = await tx.select().from(s.consentRecords).where(and(eq(s.consentRecords.applicationId, app.id), eq(s.consentRecords.kind, 'guardian')));
-          if (!g?.verifiedAt) throw conflict(l('18-аас доош оролцогчийн асран хамгаалагчийн зөвшөөрлийг эхлээд баталгаажуулна уу.', 'Verify guardian consent before accepting a participant under 18.'), 'guardian');
-        }
-        await tx.insert(s.participantTickets).values({ applicationId: app.id, token: newTicketToken() }).onConflictDoNothing();
-        await tx.insert(s.userRoles).values({ userId: app.userId, role: 'builder', grantedBy: user.id }).onConflictDoNothing();
-      } else {
-        if (await activeTeam(tx, app.id)) throw conflict(l('Багтай оролцогчийн төлөвийг өөрчлөхийн өмнө багаас гаргана уу.', 'Remove the participant from their team before changing status.'));
-        await tx.update(s.participantTickets).set({ revokedAt: new Date() }).where(eq(s.participantTickets.applicationId, app.id));
-        await tx.delete(s.userRoles).where(and(eq(s.userRoles.userId, app.userId), eq(s.userRoles.role, 'builder')));
+      const parsed = detailSchema.safeParse(input.detail);
+      if (!parsed.success) {
+        const field = String(parsed.error.issues[0]?.path[0] ?? '');
+        throw bad(FIELD_ERRORS[field] ?? l('Бүртгэлийн мэдээлэл дутуу байна.', 'Some registration details are missing.'), 'validation');
       }
-      if (decision === 'accepted') await tx.update(s.participantTickets).set({ revokedAt: null }).where(eq(s.participantTickets.applicationId, app.id));
-      await tx.update(s.applications).set({ status: decision, updatedAt: new Date() }).where(eq(s.applications.id, app.id));
-      await tx.insert(s.applicationStatusHistory).values({ applicationId: app.id, fromStatus: app.status, toStatus: decision, actorId: user.id, note: note || null });
-      const label = { accepted: l('хүлээн авсан', 'accepted'), waitlist: l('хүлээлгэд', 'waitlisted'), rejected: l('татгалзсан', 'rejected') }[decision];
-      await notify(tx, app.userId, 'application', l(`Таны өргөдлийн төлөв: ${label.mn}`, `Your application is now: ${label.en}`));
-      await audit(tx, user.id, 'review', l(`${who} өргөдөл → ${label.mn}`, `${who} application → ${label.en}`), 'application', app.id);
-      return { message: l(`${who}: ${label.mn}.`, `${who}: ${label.en}.`) };
+      const d = parsed.data;
+      const minor = input.ageBand !== 'Open';
+      if (minor && (!input.guardianName || input.guardianName.length < 2 || !input.guardianContact || input.guardianContact.length < 5 || !d.guardianEmail || d.guardianRelation.length < 2)) {
+        throw bad(l('Асран хамгаалагчийн нэр, хэн болох, утас, имэйл шаардлагатай.', 'Enter the guardian’s name, relationship, phone and email.'));
+      }
+      if (minor && d.guardianEmail === user.email) throw bad(l('Асран хамгаалагчийн имэйл таны өөрийн имэйлээс өөр байх ёстой.', 'The guardian email must differ from your own.'));
+      if (existing && existing.status !== 'review') throw conflict(l('Өмнөх бүртгэлээ шинэчлэхийн тулд зохион байгуулагчид хандана уу.', 'Contact an organizer about your existing record.'), 'legacy_record');
+      const [track] = await tx.select().from(s.tracks).where(and(eq(s.tracks.id, input.category), eq(s.tracks.eventId, EVENT_ID)));
+      if (!track || (track.archived && existing?.trackId !== track.id)) throw bad(l('Бүтээлийн чиглэл бүртгэл авахгүй байна.', 'This category is not accepting registrations.'));
+
+      const values = {
+        ageBand: input.ageBand, experience: input.experience, skills: input.skills, trackId: input.category,
+        affiliation: input.affiliation, teamPreference: input.teamPreference, openToTeam: input.openToTeam,
+        legalName: d.legalName, phone: d.phone, education: d.education, organization: d.organization, grade: d.grade,
+        province: d.province, city: d.city, travel: d.travel, transport: d.transport, arrival: d.arrival, departure: d.departure,
+        travelHelp: d.travelHelp, interests: d.interests, teamCode: d.teamCode.toUpperCase(), eventDayMatching: d.eventDayMatching,
+        foodPreference: d.foodPreference, tshirtSize: d.tshirtSize, mediaConsent: d.mediaConsent, expoPermission: d.expoPermission,
+        crossBorderConsent: d.crossBorderConsent, updatedAt: new Date(),
+      };
+      const [app] = existing
+        ? await tx.update(s.applications).set(values).where(eq(s.applications.id, existing.id)).returning()
+        : await tx.insert(s.applications).values({ eventId: EVENT_ID, userId: user.id, ...values }).returning();
+      await tx.update(s.userProfiles).set({ ageBand: input.ageBand }).where(eq(s.userProfiles.userId, user.id));
+      const restricted = { allergies: d.allergies, dietary: d.dietary, accessibility: d.accessibility, comfort: d.comfort, emergencyName: d.emergencyName, emergencyPhone: d.emergencyPhone, emergencyRelation: d.emergencyRelation, minorArrangement: minor ? d.minorArrangement : '', updatedAt: new Date() };
+      await tx.insert(s.participantSensitive).values({ applicationId: app.id, ...restricted }).onConflictDoUpdate({ target: s.participantSensitive.applicationId, set: restricted });
+
+      if (minor) {
+        const [g] = await tx.select().from(s.consentRecords).where(and(eq(s.consentRecords.applicationId, app.id), eq(s.consentRecords.kind, 'guardian'), eq(s.consentRecords.policyVersion, policyVersion()), isNull(s.consentRecords.withdrawnAt)));
+        if (!g?.verifiedAt) {
+          const mail = g?.confirmedAt ? null : await requestGuardianConsent(tx, { userId: user.id, applicationId: app.id, guardianName: input.guardianName!, guardianContact: input.guardianContact!, guardianEmail: d.guardianEmail, guardianRelation: d.guardianRelation, participantName: d.legalName });
+          return {
+            meta: { kind: 'consent_required' },
+            message: l('Асран хамгаалагчид зөвшөөрлийн холбоос илгээлээ. Тэд зөвшөөрч, зохион байгуулагч баталгаажуулсны дараа суудал байвал автоматаар бүртгэгдэнэ. Хүлээгдэж буй зөвшөөрөл суудал хадгалахгүй.', 'We sent your guardian a consent link. Once they agree and an organizer verifies, you are registered automatically if seats remain. A pending consent does not hold a seat.'),
+            after: mail ? async () => void (await sendEmail(mail)) : undefined,
+          };
+        }
+      }
+      const outcome = await finalizeEnrollment(tx, app.id, user.id);
+      if (outcome === 'full') throw conflict(l('Сонгосон чиглэл эсвэл хакатоны суудал дүүрсэн байна.', 'The category or event is full.'), 'full');
+      return { message: l('Бүртгэл баталгаажлаа. Таны тасалбар бэлэн.', 'Registered. Your ticket is ready.') };
     },
   }),
 
   verifyGuardian: def({
     roles: ['organizer'],
-    schema: z.object({ applicantId: ID }),
-    async run({ user, tx }, { applicantId }) {
+    schema: z.object({ applicantId: ID, method: z.enum(['written', 'in_person', 'email_link']).default('email_link') }),
+    async run({ user, tx }, { applicantId, method }) {
+      // The organizer's independent check (call-back to the guardian, or the signed written form). A checkbox
+      // or link click alone is not presented as a certified electronic signature.
       const rows = await tx
         .update(s.consentRecords)
-        .set({ verifiedAt: new Date(), verifiedBy: user.id })
-        .where(and(eq(s.consentRecords.applicationId, applicantId), eq(s.consentRecords.kind, 'guardian'), isNull(s.consentRecords.verifiedAt)))
-        .returning({ id: s.consentRecords.id });
+        .set({ verifiedAt: new Date(), verifiedBy: user.id, method })
+        .where(and(eq(s.consentRecords.applicationId, applicantId), eq(s.consentRecords.kind, 'guardian'), eq(s.consentRecords.policyVersion, policyVersion()), isNull(s.consentRecords.verifiedAt), isNull(s.consentRecords.withdrawnAt)))
+        .returning({ id: s.consentRecords.id, confirmedAt: s.consentRecords.confirmedAt });
       if (!rows.length) throw conflict(l('Баталгаажуулах зөвшөөрөл олдсонгүй.', 'No unverified guardian consent found.'));
+      if (method === 'email_link' && !rows[0].confirmedAt) throw conflict(l('Асран хамгаалагч холбоосоор хараахан зөвшөөрөөгүй. Бичгээр авсан бол «бичгээр» гэж сонгоно уу.', 'The guardian has not confirmed by link yet. Choose “written” if you hold a signed form.'), 'not_confirmed');
       const who = (await nameOf(tx, applicantId)).name;
-      await audit(tx, user.id, 'review', l(`${who}: асран хамгаалагчийн зөвшөөрөл баталгаажсан`, `${who}: guardian consent verified`), 'application', applicantId);
-      return { message: l('Асран хамгаалагчийн зөвшөөрөл баталгаажлаа.', 'Guardian consent verified.') };
+      await audit(tx, user.id, 'review', l(`${who}: асран хамгаалагчийн зөвшөөрөл баталгаажсан (${method})`, `${who}: guardian consent verified (${method})`), 'application', applicantId);
+      const outcome = await finalizeEnrollment(tx, applicantId, user.id);
+      const { userId } = await nameOf(tx, applicantId);
+      if (outcome === 'full') await notify(tx, userId, 'enroll', l('Зөвшөөрөл баталгаажсан ч суудал дүүрсэн байна. Суудал гарвал зохион байгуулагч мэдэгдэнэ.', 'Consent is verified but seats are full. An organizer will tell you if a seat opens.'));
+      return {
+        message: outcome === 'enrolled'
+          ? l('Зөвшөөрөл баталгаажиж, оролцогч автоматаар бүртгэгдлээ.', 'Consent verified; the participant was registered automatically.')
+          : outcome === 'full' ? l('Зөвшөөрөл баталгаажсан. Суудал дүүрсэн тул бүртгэл хүлээгдэж байна.', 'Consent verified. Seats are full, so registration is pending.')
+          : l('Асран хамгаалагчийн зөвшөөрөл баталгаажлаа.', 'Guardian consent verified.'),
+      };
+    },
+  }),
+
+  resendGuardianLink: def({
+    roles: 'any',
+    schema: z.object({}),
+    async run({ user, tx }) {
+      const app = await myApplication(tx, user.id);
+      if (!app || app.ageBand === 'Open' || app.status === 'accepted') throw bad(l('Дахин илгээх зөвшөөрөл алга.', 'There is no consent to resend.'));
+      const recent = await count(tx, sql`select count(*)::int as n from audit_logs where actor_id = ${user.id} and kind = 'consent' and created_at > now() - interval '10 minutes'`);
+      if (recent) throw new HttpError(429, l('10 минутын дараа дахин илгээнэ үү.', 'Please wait 10 minutes before resending.'), 'cooldown');
+      const [g] = await tx.select().from(s.consentRecords).where(and(eq(s.consentRecords.applicationId, app.id), eq(s.consentRecords.kind, 'guardian'), eq(s.consentRecords.policyVersion, policyVersion()), isNull(s.consentRecords.withdrawnAt)));
+      if (!g?.guardianEmail || g.verifiedAt) throw bad(l('Дахин илгээх зөвшөөрөл алга.', 'There is no consent to resend.'));
+      const mail = await requestGuardianConsent(tx, { userId: user.id, applicationId: app.id, guardianName: g.guardianName ?? '', guardianContact: g.guardianContact ?? '', guardianEmail: g.guardianEmail, guardianRelation: g.guardianRelation ?? '', participantName: app.legalName || user.displayName });
+      return { message: l('Холбоосыг дахин илгээлээ.', 'Link sent again.'), after: mail ? async () => void (await sendEmail(mail)) : undefined };
     },
   }),
 
@@ -272,7 +269,8 @@ export const ACTIONS = {
       if (await activeTeam(ctx.tx, app.id)) throw conflict(l('Та аль хэдийн багтай байна.', 'You are already in a team.'));
       const dup = await count(ctx.tx, sql`select count(*)::int as n from teams where event_id = ${EVENT_ID} and lower(name) = lower(${teamName})`);
       if (dup) throw conflict(l('Ийм нэртэй баг байна. Өөр нэр сонгоно уу.', 'A team with this name exists. Choose another name.'));
-      const [team] = await ctx.tx.insert(s.teams).values({ eventId: EVENT_ID, name: teamName, trackId: app.trackId, ageBand: app.ageBand, createdBy: ctx.user.id }).returning({ id: s.teams.id });
+      const joinCode = newTicketToken().replace(/[^A-Z0-9]/g, '').slice(-6);
+      const [team] = await ctx.tx.insert(s.teams).values({ eventId: EVENT_ID, name: teamName, trackId: app.trackId, ageBand: app.ageBand, createdBy: ctx.user.id, joinCode }).returning({ id: s.teams.id });
       await ctx.tx.insert(s.teamMemberships).values({ teamId: team.id, applicationId: app.id });
       await audit(ctx.tx, ctx.user.id, 'team', l(`${ctx.user.displayName} “${teamName}” баг үүсгэсэн`, `${ctx.user.displayName} created team “${teamName}”`), 'team', team.id);
       return { message: l(`“${teamName}” баг үүслээ. Одоо гишүүд урьж болно.`, `Team “${teamName}” created. You can invite members now.`) };
@@ -391,6 +389,7 @@ export const ACTIONS = {
     roles: ['crew', 'organizer'],
     schema: z.object({ token: z.string().max(60) }),
     async run({ user, tx }, { token: raw }) {
+      if (hosted() && !(await dutiesOf(tx, user)).has('checkin')) throw forbidden();
       const token = raw.trim().toUpperCase().replace(/\s+/g, '');
       const record = (ticketId: string | null, result: 'checkin' | 'duplicate' | 'invalid') => tx.insert(s.checkInRecords).values({ ticketId, presentedToken: token.slice(0, 40), result, crewId: user.id });
       const [t] = /^HTD-[0-9A-Z]{4}(-[0-9A-Z]{4}){1,2}$/.test(token) ? await tx.select().from(s.participantTickets).where(eq(s.participantTickets.token, token)) : [];
@@ -428,8 +427,12 @@ export const ACTIONS = {
 
   checkOut: def({
     roles: ['crew', 'organizer'],
-    schema: z.object({ applicantId: ID }),
-    async run({ user, tx }, { applicantId }) {
+    schema: z.object({ applicantId: ID, handoverTo: text(120).optional() }),
+    async run({ user, tx }, { applicantId, handoverTo }) {
+      if (hosted() && !(await dutiesOf(tx, user)).has('checkin')) throw forbidden();
+      // Minors leave only through the approved handover: the crew records who collected them.
+      const [who0] = await tx.select({ ageBand: s.applications.ageBand }).from(s.applications).where(eq(s.applications.id, applicantId));
+      if (who0 && who0.ageBand !== 'Open' && (!handoverTo || handoverTo.length < 3)) throw bad(l('Насанд хүрээгүй оролцогчийг хэн хүлээн авсныг бичнэ үү.', 'Record who collected this minor participant.'), 'handover_required');
       const rows = await tx
         .update(s.participantTickets)
         .set({ checkedOutAt: new Date() })
@@ -437,7 +440,7 @@ export const ACTIONS = {
         .returning({ id: s.participantTickets.id });
       if (!rows.length) throw conflict(l('Check-in хийгээгүй эсвэл аль хэдийн гарсан.', 'Not checked in, or already checked out.'));
       const who = (await nameOf(tx, applicantId)).name;
-      await tx.insert(s.checkInRecords).values({ ticketId: rows[0].id, presentedToken: '-', result: 'checkout', crewId: user.id });
+      await tx.insert(s.checkInRecords).values({ ticketId: rows[0].id, presentedToken: '-', result: 'checkout', crewId: user.id, note: handoverTo ? `handover: ${handoverTo}` : '' });
       await audit(tx, user.id, 'checkout', l(`${who} check-out хийсэн`, `${who} checked out`), 'ticket', rows[0].id);
       return { message: l(`${who} check-out хийлээ.`, `${who} checked out.`) };
     },
@@ -447,6 +450,7 @@ export const ACTIONS = {
     roles: ['crew', 'organizer'],
     schema: z.object({ applicantId: ID, field: z.enum(['merch', 'lunch', 'dinner']), value: z.boolean() }),
     async run({ user, tx }, { applicantId, field, value }) {
+      if (hosted() && !(await dutiesOf(tx, user)).has(field === 'merch' ? 'merch' : 'food')) throw forbidden();
       const [t] = await tx.select().from(s.participantTickets).where(eq(s.participantTickets.applicationId, applicantId));
       if (!t) throw notFound();
       if (value && !t.checkedInAt) throw conflict(l('Эхлээд check-in хийнэ үү.', 'Check in first.'));
@@ -469,8 +473,9 @@ export const ACTIONS = {
   // ── equipment (crew) ──
   lendEquipment: def({
     roles: ['crew', 'organizer'],
-    schema: z.object({ itemId: ID, teamId: ID }),
-    async run({ user, tx }, { itemId, teamId }) {
+    schema: z.object({ itemId: ID, teamId: ID, requestId: ID.optional() }),
+    async run({ user, tx }, { itemId, teamId, requestId }) {
+      if (hosted() && !(await dutiesOf(tx, user)).has('equipment')) throw forbidden();
       await tx.execute(sql`select id from equipment where id = ${itemId} for update`); // no overselling under concurrency
       const [item] = await tx.select().from(s.equipment).where(eq(s.equipment.id, itemId));
       const [team] = await tx.select().from(s.teams).where(eq(s.teams.id, teamId));
@@ -478,7 +483,21 @@ export const ACTIONS = {
       const out = await count(tx, sql`select count(*)::int as n from equipment_loans where equipment_id = ${itemId} and returned_at is null`);
       const available = item.total - item.outOfService - out;
       if (available <= 0) throw conflict(l(`${item.nameMn} нөөц дууссан (0/${item.total}).`, `${item.nameEn} is out of stock (0/${item.total}).`), 'stock');
-      await tx.insert(s.equipmentLoans).values({ equipmentId: itemId, teamId, lentBy: user.id });
+      let requester: string | null = null;
+      if (requestId) {
+        await tx.execute(sql`select id from support_requests where id = ${requestId} for update`);
+        const [request] = await tx.select().from(s.supportRequests).where(eq(s.supportRequests.id, requestId));
+        const application = request ? await myApplication(tx, request.userId) : null;
+        if (request?.kind !== 'equipment' || request.loanId || request.resolvedAt || application?.status !== 'accepted' || (await activeTeam(tx, application.id))?.id !== teamId) {
+          throw conflict(l('Хүсэлт энэ багт хамаарахгүй эсвэл аль хэдийн шийдсэн.', 'Request is not for this team or has already been fulfilled.'));
+        }
+        requester = request.userId;
+      }
+      const [loan] = await tx.insert(s.equipmentLoans).values({ equipmentId: itemId, teamId, lentBy: user.id }).returning({ id: s.equipmentLoans.id });
+      if (requestId && requester) {
+        await tx.update(s.supportRequests).set({ loanId: loan.id, resolvedAt: new Date(), answer: item.nameMn }).where(eq(s.supportRequests.id, requestId));
+        await notify(tx, requester, 'support', l('Тоног төхөөрөмж олголоо.', 'Equipment was lent.'));
+      }
       await audit(tx, user.id, 'loan', l(`${item.nameMn} олгосон · ${team.name}`, `${item.nameEn} lent · ${team.name}`), 'equipment', itemId);
       return { message: l(`${item.nameMn} → ${team.name}. Үлдэгдэл: ${available - 1}.`, `${item.nameEn} → ${team.name}. Remaining: ${available - 1}.`) };
     },
@@ -488,14 +507,17 @@ export const ACTIONS = {
     roles: ['crew', 'organizer'],
     schema: z.object({ loanId: ID, condition: z.enum(['good', 'check', 'damaged']) }),
     async run({ user, tx }, { loanId, condition }) {
+      if (hosted() && !(await dutiesOf(tx, user)).has('equipment')) throw forbidden();
       const rows = await tx
         .update(s.equipmentLoans)
         .set({ returnedAt: new Date(), conditionIn: condition })
         .where(and(eq(s.equipmentLoans.id, loanId), isNull(s.equipmentLoans.returnedAt)))
-        .returning({ equipmentId: s.equipmentLoans.equipmentId, teamId: s.equipmentLoans.teamId });
+        .returning({ id: s.equipmentLoans.id, equipmentId: s.equipmentLoans.equipmentId, teamId: s.equipmentLoans.teamId });
       if (!rows.length) throw conflict(l('Идэвхтэй зээл олдсонгүй.', 'No active loan found.'));
       const [item] = await tx.select().from(s.equipment).where(eq(s.equipment.id, rows[0].equipmentId));
       if (condition === 'damaged') await tx.update(s.equipment).set({ outOfService: sql`${s.equipment.outOfService} + 1` }).where(eq(s.equipment.id, item.id));
+      const [request] = await tx.select({ userId: s.supportRequests.userId }).from(s.supportRequests).where(eq(s.supportRequests.loanId, rows[0].id));
+      if (request) await notify(tx, request.userId, 'support', l('Тоног төхөөрөмж буцаан авлаа.', 'Equipment was returned.'));
       const cond = condition === 'good' ? l('хэвийн', 'good') : condition === 'check' ? l('шалгах шаардлагатай', 'needs a check') : l('гэмтэлтэй — ашиглалтаас хассан', 'damaged — taken out of service');
       await audit(tx, user.id, 'return', l(`${item.nameMn} буцаагдсан · ${cond.mn}`, `${item.nameEn} returned · ${cond.en}`), 'equipment', item.id);
       return { message: l(`${item.nameMn} буцаагдлаа (${cond.mn}).`, `${item.nameEn} returned (${cond.en}).`) };
@@ -642,10 +664,76 @@ export const ACTIONS = {
     },
   }),
 
+  approveExpoProject: def({
+    roles: ['organizer'],
+    schema: z.object({ projectId: ID, approved: z.boolean() }),
+    async run({ user, tx }, { projectId, approved }) {
+      const [project] = await tx.update(s.projects).set({ expoApproved: approved }).where(and(
+        eq(s.projects.id, projectId), eq(s.projects.status, 'submitted'), eq(s.projects.expoConsent, true),
+      )).returning({ id: s.projects.id });
+      if (!project) throw notFound();
+      await audit(tx, user.id, 'publish', l('Төслийн үзэсгэлэнгийн төлөв өөрчлөгдлөө.', 'Expo publication changed.'), 'project', projectId);
+      return { message: l('Үзэсгэлэнгийн төлөв хадгалагдлаа.', 'Expo publication saved.') };
+    },
+  }),
+
+  requestSupport: def({
+    roles: 'any',
+    schema: z.object({ kind: z.enum(['help', 'mentor', 'equipment']), message: text(400).min(8) }),
+    async run(ctx, input) {
+      await requireBuilder(ctx);
+      await ctx.tx.execute(sql`select id from users where id = ${ctx.user.id} for update`);
+      const open = await count(ctx.tx, sql`select count(*)::int as n from support_requests where user_id = ${ctx.user.id} and resolved_at is null`);
+      if (open >= 3) throw conflict(l('Хариу хүлээж буй хүсэлт гурав байна.', 'Three requests are already open.'));
+      await ctx.tx.insert(s.supportRequests).values({ ...input, userId: ctx.user.id });
+      return { message: l('Хүсэлт хүрлээ.', 'Request sent.') };
+    },
+  }),
+
+  resolveSupport: def({
+    roles: ['crew', 'organizer'],
+    schema: z.object({ requestId: ID, answer: text(400).min(3) }),
+    async run({ user, tx }, { requestId, answer }) {
+      if (hosted()) {
+        const [item] = await tx.select({ kind: s.supportRequests.kind }).from(s.supportRequests).where(eq(s.supportRequests.id, requestId));
+        if (!item || !(await dutiesOf(tx, user)).has(item.kind === 'help' ? 'operations' : item.kind)) throw notFound();
+      }
+      const [request] = await tx.update(s.supportRequests).set({ answer, resolvedAt: new Date() }).where(and(
+        eq(s.supportRequests.id, requestId), isNull(s.supportRequests.resolvedAt),
+      )).returning({ userId: s.supportRequests.userId });
+      if (!request) throw notFound();
+      await notify(tx, request.userId, 'support', l('Тусламжийн хүсэлтэд хариу ирлээ.', 'Your support request has a reply.'));
+      await audit(tx, user.id, 'support', l('Тусламжийн хүсэлтийг шийдвэрлэв.', 'Support request resolved.'), 'support', requestId);
+      return { message: l('Хариу илгээгдлээ.', 'Reply sent.') };
+    },
+  }),
+
+  markNoticeRead: def({
+    roles: 'any',
+    schema: z.object({ notificationId: ID }),
+    async run({ user, tx }, { notificationId }) {
+      await tx.update(s.notifications).set({ readAt: new Date() }).where(and(
+        eq(s.notifications.userId, user.id), eq(s.notifications.id, notificationId), isNull(s.notifications.readAt),
+      ));
+      return { message: '' };
+    },
+  }),
+
+  setGuide: def({
+    roles: ['organizer'],
+    schema: z.object({ enabled: z.boolean() }),
+    async run({ user, tx }, { enabled }) {
+      await tx.update(s.eventSettings).set({ guideEnabled: enabled }).where(eq(s.eventSettings.eventId, EVENT_ID));
+      await audit(tx, user.id, 'settings', l('Тарвага туслахын тохиргоо өөрчлөгдлөө.', 'Guide setting changed.'));
+      return { message: l('Туслахын тохиргоог хадгаллаа.', 'Guide setting saved.') };
+    },
+  }),
+
   setResultsPublished: def({
     roles: ['organizer'],
     schema: z.object({ published: z.boolean() }),
     async run({ user, tx }, { published }) {
+      if (hosted() && !user.isOwner) throw forbidden();
       await tx.update(s.eventSettings).set({ resultsPublished: published, updatedAt: new Date() }).where(eq(s.eventSettings.eventId, EVENT_ID));
       await audit(tx, user.id, 'publish', published ? l('Үр дүн нийтлэгдсэн', 'Results published') : l('Үр дүнг нуусан', 'Results hidden'));
       return { message: published ? l('Үр дүн төслийн галерейд харагдана.', 'Results now show in the project gallery.') : l('Үр дүнг нуулаа.', 'Results hidden.') };
@@ -665,8 +753,9 @@ export const ACTIONS = {
 
   updateSettings: def({
     roles: ['organizer'],
-    schema: z.object({ capacity: z.number().int().min(1).max(500).optional(), merchTotal: z.number().int().min(0).max(2000).optional(), submissionDeadline: z.string().datetime().nullable().optional() }),
+    schema: z.object({ capacity: z.number().int().min(1).max(500).optional(), trackCapacity: z.object({ digital: z.number().int().min(0).max(500), engineering: z.number().int().min(0).max(500), open: z.number().int().min(0).max(500) }).optional(), merchTotal: z.number().int().min(0).max(2000).optional(), submissionDeadline: z.string().datetime().nullable().optional() }),
     async run({ user, tx }, input) {
+      await tx.execute(sql`select event_id from event_settings where event_id = ${EVENT_ID} for update`);
       if (input.capacity !== undefined) {
         const accepted = await count(tx, sql`select count(*)::int as n from applications where event_id = ${EVENT_ID} and status = 'accepted'`);
         if (input.capacity < accepted) throw conflict(l(`Багтаамж хүлээн авсан тооноос (${accepted}) бага байж болохгүй.`, `Capacity cannot be below the accepted count (${accepted}).`));
@@ -675,6 +764,11 @@ export const ACTIONS = {
         .update(s.eventSettings)
         .set({ ...(input.capacity !== undefined ? { capacity: input.capacity } : {}), ...(input.submissionDeadline !== undefined ? { submissionDeadline: input.submissionDeadline ? new Date(input.submissionDeadline) : null } : {}), updatedAt: new Date() })
         .where(eq(s.eventSettings.eventId, EVENT_ID));
+      for (const [trackId, capacity] of Object.entries(input.trackCapacity ?? {})) {
+        const used = await count(tx, sql`select count(*)::int as n from applications where event_id = ${EVENT_ID} and track_id = ${trackId} and status = 'accepted'`);
+        if (capacity < used) throw conflict(l('Чиглэлийн суудлыг бүртгэгдсэн хүний тооноос багасгах боломжгүй.', 'Category capacity cannot be below enrollment.'));
+        await tx.update(s.tracks).set({ proposedSeats: capacity }).where(and(eq(s.tracks.eventId, EVENT_ID), eq(s.tracks.id, trackId)));
+      }
       if (input.merchTotal !== undefined) await tx.update(s.merchandiseInventory).set({ total: input.merchTotal }).where(eq(s.merchandiseInventory.id, 'kit'));
       await audit(tx, user.id, 'settings', l('Эвентийн тохиргоо шинэчлэгдсэн', 'Event settings updated'));
       return { message: l('Тохиргоо хадгалагдлаа.', 'Settings saved.') };
@@ -685,21 +779,56 @@ export const ACTIONS = {
     roles: ['organizer'],
     schema: z.object({ userId: ID, role: z.enum(['crew', 'judge', 'organizer', 'admin']), grant: z.boolean() }),
     async run({ user, tx }, { userId, role, grant }) {
-      // Organizers may manage crew and judges; only administrators may grant organizer/admin.
-      if ((role === 'organizer' || role === 'admin') && !user.roles.includes('admin')) throw forbidden();
-      const [target] = await tx.select({ id: s.users.id, email: s.users.email }).from(s.users).where(eq(s.users.id, userId));
-      if (!target) throw notFound();
-      if (!grant && role === 'admin') {
-        if (userId === user.id) throw conflict(l('Өөрийн администратор эрхийг хасах боломжгүй.', 'You cannot remove your own administrator role.'));
-        const admins = await count(tx, sql`select count(*)::int as n from user_roles where role = 'admin'`);
-        if (admins <= 1) throw conflict(l('Сүүлчийн администраторыг хасах боломжгүй.', 'The last administrator cannot be removed.'));
+      const { account, roles, owner, admin } = await managedAccount(tx, user, userId);
+      if ((hosted() && !admin) || (role === 'admin' && !owner) || (role === 'organizer' && !admin)) throw forbidden();
+      if (grant && (!account.verified || account.disabled)) throw conflict(l('Идэвхтэй, баталгаажсан бүртгэл шаардлагатай.', 'An active, verified account is required.'));
+      if (roles.includes(role) === grant) return { message: l('Эрх хэвээр байна.', 'Access unchanged.') };
+      if (grant) await tx.insert(s.userRoles).values({ userId, role, grantedBy: user.id, staffAuthorized: true });
+      else {
+        await tx.delete(s.userRoles).where(and(eq(s.userRoles.userId, userId), eq(s.userRoles.role, role)));
+        if (role === 'crew') await tx.delete(s.userDuties).where(eq(s.userDuties.userId, userId));
       }
-      if (grant) await tx.insert(s.userRoles).values({ userId, role, grantedBy: user.id }).onConflictDoNothing();
-      else await tx.delete(s.userRoles).where(and(eq(s.userRoles.userId, userId), eq(s.userRoles.role, role)));
-      const [profile] = await tx.select({ name: s.userProfiles.displayName }).from(s.userProfiles).where(eq(s.userProfiles.userId, userId));
-      const who = profile?.name ?? '—';
-      await audit(tx, user.id, 'role', l(`${who}: ${role} эрх ${grant ? 'олгосон' : 'хассан'}`, `${who}: role ${role} ${grant ? 'granted' : 'revoked'}`), 'user', userId);
-      return { message: l(`${who}: ${role} эрх ${grant ? 'олгогдлоо' : 'хасагдлаа'}.`, `${who}: ${role} ${grant ? 'granted' : 'revoked'}.`) };
+      const next = grant ? [...roles, role].sort() : roles.filter((r) => r !== role);
+      await securityChange(tx, user, userId, 'role', 'Roles', roles.join(', '), next.join(', '));
+      return { message: l('Эрх шинэчлэгдэж, хэрэглэгчийн сессүүд хаагдлаа.', 'Access updated and the user was signed out.') };
+    },
+  }),
+
+  setAccountStatus: def({
+    roles: ['admin'],
+    schema: z.object({ userId: ID, suspended: z.boolean() }),
+    async run({ user, tx }, { userId, suspended }) {
+      const { account } = await managedAccount(tx, user, userId);
+      if (!!account.disabled === suspended) return { message: l('Төлөв хэвээр байна.', 'Status unchanged.') };
+      await tx.update(s.users).set({ disabledAt: suspended ? new Date() : null, failedLogins: 0, lockedUntil: null }).where(eq(s.users.id, userId));
+      await securityChange(tx, user, userId, 'account', 'Account', suspended ? 'active' : 'suspended', suspended ? 'suspended' : 'active');
+      return { message: suspended ? l('Бүртгэл түр хаагдлаа.', 'Account suspended.') : l('Бүртгэл сэргээгдлээ.', 'Account restored.') };
+    },
+  }),
+
+  setReleaseGate: def({
+    roles: ['admin'],
+    schema: z.object({ gate: z.enum(['eventApplicationsApproved', 'matchingApproved', 'submissionsApproved', 'judgingApproved']), approved: z.boolean() }),
+    async run({ user, tx }, { gate, approved }) {
+      if (hosted() && !user.isOwner) throw forbidden();
+      await lockSettings(tx);
+      await tx.update(s.eventSettings).set({ [gate]: approved }).where(eq(s.eventSettings.eventId, EVENT_ID));
+      await audit(tx, user.id, 'settings', l(`Тохиргоо: ${gate} → ${approved}`, `Release gate: ${gate} → ${approved}`));
+      return { message: l('Тохиргоо хадгалагдлаа.', 'Setting saved.') };
+    },
+  }),
+
+  setPublicSignup: def({
+    roles: ['admin'],
+    schema: z.object({ approved: z.boolean() }),
+    async run({ user, tx }, { approved }) {
+      if (hosted() && !user.isOwner) throw forbidden();
+      if (approved && hosted() && (process.env.HTD_ACCOUNT_CREATION !== 'open' || emailTransport() === 'none')) {
+        throw conflict(l('Имэйл хүргэлт болон production бүртгэлийн тохиргоог шалгана уу.', 'Configure production account creation and email first.'));
+      }
+      await tx.update(s.eventSettings).set({ publicSignupApproved: approved }).where(eq(s.eventSettings.eventId, EVENT_ID));
+      await audit(tx, user.id, 'settings', l(`Нийтийн бүртгэл: ${approved ? 'нээлттэй' : 'хаалттай'}`, `Public sign-up: ${approved ? 'open' : 'closed'}`));
+      return { message: l('Нийтийн бүртгэлийн төлөв хадгалагдлаа.', 'Public sign-up status saved.') };
     },
   }),
 
@@ -707,9 +836,16 @@ export const ACTIONS = {
     roles: ['admin'],
     schema: z.object({ to: z.enum(LIFECYCLE) }),
     async run({ user, tx }, { to }) {
+      await tx.execute(sql`select event_id from event_settings where event_id = ${EVENT_ID} for update`);
       const settings = await settingsOf(tx);
       if (!NEXT[settings.lifecycle].includes(to)) throw conflict(l(`${settings.lifecycle} → ${to} шилжилт зөвшөөрөгдөөгүй.`, `Transition ${settings.lifecycle} → ${to} is not allowed.`), 'lifecycle');
       if (to === 'REGISTRATION_OPEN') {
+        if (!enrollmentEnabled() || (hosted() && !process.env.HTD_CONSENT_VERSION)) throw conflict(l('Бүртгэлийг нээх тохиргоо баталгаажаагүй.', 'The registration release gate is closed.'), 'closed');
+        if (hosted()) {
+          if (!user.isOwner || !settings.dateConfirmed || !settings.venueConfirmed) throw conflict(l('Эзэмшигч огноо, танхимыг баталгаажуулах шаардлагатай.', 'The owner must verify the date and venue.'), 'event_approval');
+          // The rules, privacy and guardian texts of the configured version must be recorded as owner-approved.
+          if (!(await approvedEnrollmentPolicies(tx)).length) throw conflict(l('Дүрэм, нууцлал, асран хамгаалагчийн баталсан бодлого (HTD_CONSENT_VERSION) бүрдээгүй.', 'Approved rules, privacy and guardian policies for HTD_CONSENT_VERSION are missing.'), 'policies');
+        }
         // Real registration must never open on top of fictional test accounts.
         const fixtures = await count(tx, sql`select count(*)::int as n from users where is_fixture`);
         if (fixtures > 0) throw conflict(l(`Бүртгэл нээхийн өмнө ${fixtures} туршилтын (зохиомол) бүртгэлийг устгана уу.`, `Remove the ${fixtures} fictional test accounts before opening registration.`), 'fixtures');
@@ -734,18 +870,28 @@ export const ACTIONS = {
   }),
 };
 
-export type ActionType = keyof typeof ACTIONS;
+Object.assign(ACTIONS, OPS_ACTIONS);
+type AllActions = typeof ACTIONS & typeof OPS_ACTIONS;
+export type ActionType = keyof AllActions;
 export const isActionType = (t: string): t is ActionType => Object.prototype.hasOwnProperty.call(ACTIONS, t);
+const REGISTRY = ACTIONS as unknown as Record<ActionType, ActionDef<unknown>>;
 
 /** Authorize → validate → run in one transaction. Throws HttpError for every refusal. */
 export async function dispatch(user: SessionUser, type: ActionType, payload: unknown): Promise<ActionResult> {
-  const action = ACTIONS[type] as ActionDef<unknown>;
+  const action = REGISTRY[type];
   if (action.roles !== 'any' && !hasRole(user, ...action.roles)) throw forbidden();
   const parsed = action.schema.safeParse(payload ?? {});
   if (!parsed.success) throw new HttpError(400, l('Оруулсан мэдээлэл буруу байна.', 'The submitted data is invalid.'), 'validation');
   const db = await getDb();
   try {
-    return await db.transaction((tx) => action.run({ user, tx }, parsed.data));
+    const result = await db.transaction(async (tx) => {
+      if (hosted() && ['setCriterion', 'setJudgeNote', 'lockScore', 'requestAiReview', 'verifyAiReview'].includes(type) && !(await settingsOf(tx)).judgingApproved) {
+        throw conflict(l('Шүүлт одоогоор хаалттай.', 'Judging is currently closed.'), 'judging_closed');
+      }
+      return action.run({ user, tx }, parsed.data);
+    });
+    if (result.after) await result.after().catch((err) => console.error('[action] after-commit', type, err instanceof Error ? err.message : 'failed'));
+    return { message: result.message, meta: result.meta };
   } catch (err) {
     // A unique/check constraint firing means a concurrent request won the race: report it as a conflict.
     const code = (err as { code?: string; cause?: { code?: string } })?.code ?? (err as { cause?: { code?: string } })?.cause?.code;

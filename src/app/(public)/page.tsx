@@ -5,7 +5,7 @@
 //   1 Signal (assembled) → 2 Deconstruction (rays frame the page) → 3 Playground (one ray per track)
 //   → 4 Gathering (rays behind the images) → 5 Journey (rays point the way) → 6 Next signal (reassembled).
 // Section backgrounds sit under the canvas; anything marked .z-over sits above it.
-import { ArrowRight, ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useState, type CSSProperties } from 'react';
@@ -17,8 +17,11 @@ import { JourneyRail, LinkArrow, ScheduleTimeline } from '@/components/public/se
 import { setActiveTrack } from '@/components/signal/bus';
 import { Converge, MarkFallback, RowFallback, SignalCanvas, SignalStage } from '@/components/signal/signal';
 import { cx, StatusTag } from '@/components/ui/primitives';
+import { EntryAction } from '@/features/landing/entry-action';
+import { ApprovedSponsors } from '@/features/landing/approved-sponsors';
 import { LIVE } from '@/lib/app-mode';
-import { APPROVAL_GATES, CATEGORIES, categorySub, EVENT, SCHEDULE } from '@/lib/demo/config';
+import { TarvagaGuide } from '@/features/guide/tarvaga-guide';
+import { CATEGORIES, categorySub, EVENT, SCHEDULE } from '@/lib/demo/config';
 import { l } from '@/lib/i18n/core';
 import { useLang } from '@/lib/i18n/lang';
 
@@ -27,10 +30,10 @@ const PLAN = [
   { v: '50–80', l: l('Builder', 'Builders'), t: l('Санал', 'Proposed') },
   { v: '≤ 4', l: l('Хүнтэй баг', 'Per team'), t: l('Шийдсэн', 'Decided') },
   { v: '12', l: l('Цаг · нэг өдөр', 'Hours · one day'), t: l('Санал', 'Proposed') },
-  { v: '0', l: l('Бодит бүртгэл', 'Real registrations'), t: l('Нээгдээгүй', 'Not open') },
+  { v: '3', l: l('Бүтээлийн чиглэл', 'Tracks'), t: l('Санал', 'Proposed') },
 ];
 
-const MANIFESTO = l('Дарханыг нэг өдөр бүтээгчдийн цех болгоно.', 'For one day, Darkhan becomes a makers’ workshop.');
+const MANIFESTO = l('Дарханд нэг өдөр цуглаж, санаагаа бодит болгоно.', 'One day in Darkhan to bring ideas to life.');
 
 // One ray per track: charcoal, cobalt, orange (the same colours the sculpture takes in this scene).
 const TRACK_TONE = [
@@ -101,8 +104,6 @@ function TrackExperience() {
 
 export default function HomePage() {
   const { t, lang } = useLang();
-  const platformHref = '/demo';
-  const platformLabel = LIVE ? t('Платформ', 'Platform') : t('Demo үзэх', 'View demo');
   const words = t(MANIFESTO).split(' ');
   return (
     <div className="relative">
@@ -143,9 +144,7 @@ export default function HomePage() {
                 </Reveal>
               </p>
               <Reveal eager delay={940} y={0} className="mt-5 flex flex-col gap-3 sm:flex-row">
-                <Link href={platformHref} className="btn btn-lg btn-primary">
-                  {platformLabel} <ArrowRight className="size-5" aria-hidden />
-                </Link>
+                <EntryAction />
                 <Link href="/about#proposal" className="btn btn-lg btn-outline">
                   {t('Төслийн санал', 'Proposal')}
                 </Link>
@@ -165,7 +164,7 @@ export default function HomePage() {
               <li className="border-l border-charcoal px-3 py-4">
                 <p className="eyebrow text-muted">{t('Хэр удаан', 'How long')}</p>
                 <p className="font-display mt-1 text-2xl leading-none font-extrabold uppercase sm:text-3xl">{t('1 өдөр', '1 day')}</p>
-                <p className="mt-2 text-xs font-semibold text-muted">08:00–20:00</p>
+                <p className="mt-2 text-xs font-semibold text-muted">12–15 цаг · санал</p>
               </li>
             </Reveal>
           </div>
@@ -267,6 +266,27 @@ export default function HomePage() {
         </div>
       </section>
 
+      <section aria-labelledby="founders" className="relative border-t border-charcoal bg-cream">
+        <div className={cx(WIDE, 'z-over grid gap-9 py-16 lg:grid-cols-12 lg:py-24')}>
+          <div className="lg:col-span-5">
+            <p className="eyebrow text-muted">ZEVQORA</p>
+            <Split as="h2" id="founders" lines={['Үүсгэн', 'байгуулагчид']} className="display-xl mt-4 text-[clamp(2.8rem,6.5vw,6.75rem)] leading-[.86]" />
+          </div>
+          <Reveal as="ul" stagger className="divide-y divide-charcoal border-y border-charcoal lg:col-span-7">
+            {[
+              ['N', 'Nero', 'Үүсгэн байгуулагч, ерөнхий удирдагч'],
+              ['Х', 'Хүслэн', 'Технологийн ахлагч'],
+              ['Б', 'Бат-Очир', 'Маркетингийн ахлагч'],
+            ].map(([initial, name, role]) => (
+              <li key={name} className="flex items-center gap-5 py-4">
+                <span aria-hidden className="grid size-12 shrink-0 place-items-center border border-charcoal bg-orange font-display text-3xl font-black">{initial}</span>
+                <div><h3 className="font-display text-3xl font-black">{name}</h3><p className="text-sm font-semibold text-muted">{role}</p></div>
+              </li>
+            ))}
+          </Reveal>
+        </div>
+      </section>
+
       {/* ───────── 6 · THE NEXT SIGNAL — the rays come back together ───────── */}
       <section aria-labelledby="closing" className="on-dark relative overflow-clip bg-charcoal text-on-dark">
         <div className={cx(WIDE, 'relative grid min-h-[100svh] content-between gap-10 py-16 lg:py-24')}>
@@ -278,30 +298,20 @@ export default function HomePage() {
 
           <div className="z-over grid gap-10 lg:grid-cols-12 lg:items-end">
             <div className="flex flex-col gap-3 sm:flex-row lg:col-span-5">
-              <Link href={platformHref} className="btn btn-lg btn-primary">
-                {platformLabel} <ArrowRight className="size-5" aria-hidden />
-              </Link>
+              <EntryAction />
               <Link href="/about#proposal" className="btn btn-lg border border-on-dark-muted text-on-dark hover:bg-charcoal-3">
                 {t('Төслийн санал', 'Proposal')}
               </Link>
             </div>
-            <div className="lg:col-span-6 lg:col-start-7">
-              <p className="eyebrow text-on-dark-muted">
-                {t('Эхлэхээс өмнө батлагдах ёстой', 'To be approved before anything opens')} · {APPROVAL_GATES.length}
-              </p>
-              <ol className="mt-3 grid gap-x-8 sm:grid-cols-2">
-                {APPROVAL_GATES.map((g, i) => (
-                  <li key={g.id} className="flex items-baseline gap-3 border-t border-charcoal-3 py-2.5 text-sm">
-                    <span className="font-mono text-on-dark-muted tabular-nums">{String(i + 1).padStart(2, '0')}</span>
-                    <span className="min-w-0 flex-1 font-semibold">{t(g.label)}</span>
-                    <span className="font-mono text-[11px] font-semibold tracking-[0.06em] text-orange uppercase">Pending</span>
-                  </li>
-                ))}
-              </ol>
+            <div id="partners" className="border-t border-on-dark-muted pt-4 lg:col-span-6 lg:col-start-7">
+              <h3 className="font-display text-4xl font-black">{t('Хамтран ажиллах', 'Partner with us')}</h3>
+              <p className="mt-2 max-w-lg text-on-dark-muted">{t('Танхим, тоног төхөөрөмж, менторын дэмжлэгээр Hack the Darkhan-ийн анхны дугаарыг хамт бүтээе.', 'Help build the first Hack the Darkhan with a venue, equipment or mentoring.')}</p>
+              {LIVE && <ApprovedSponsors />}
             </div>
           </div>
         </div>
       </section>
+      <TarvagaGuide />
     </div>
   );
 }

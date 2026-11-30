@@ -2,7 +2,7 @@
 
 // Live-mode control panels for organizers and administrators. Every button calls a server action;
 // the server decides whether the caller is allowed (this UI only hides what would be refused anyway).
-import { Check, Megaphone, ShieldCheck, Trash2, UserCog, X } from 'lucide-react';
+import { Check, Megaphone, ShieldCheck, Trash2, UserCog } from 'lucide-react';
 import { useState } from 'react';
 import { ConfirmDialog } from '@/components/ui/dialog';
 import { Button, cx, EmptyState, Panel, StatusTag, TrackTag } from '@/components/ui/primitives';
@@ -34,6 +34,7 @@ export function OrganizerLive() {
         <SettingsPanel />
         <AnnouncementsPanel />
       </div>
+      <ExpoAndGuidePanel />
       <RolesPanel isAdmin={isAdmin} />
     </div>
   );
@@ -94,12 +95,12 @@ function ReviewQueue() {
   const { state, extra } = useDemo();
   const { act } = useToast();
   const { t } = useLang();
-  const queue = state.applicants.filter((a) => a.status === 'review' || a.status === 'waitlist');
+  const queue = state.applicants.filter((a) => a.status === 'review' && !!extra?.consent?.[a.id]);
   return (
-    <Panel id="review" title={t('Өргөдөл хянах', 'Application review')} eyebrow={t(`${queue.length} хүлээгдэж буй`, `${queue.length} waiting`)} bodyClassName="p-0">
+    <Panel id="review" title={t('Асран хамгаалагчийн зөвшөөрөл', 'Application review')} eyebrow={t(`${queue.length} хүлээгдэж буй`, `${queue.length} waiting`)} bodyClassName="p-0">
       {queue.length === 0 ? (
         <div className="p-4">
-          <EmptyState icon={<Check />} title={t('Хянах өргөдөл алга', 'Nothing to review')} />
+          <EmptyState icon={<Check />} title={t('Баталгаажуулах зөвшөөрөл алга', 'Nothing to review')} />
         </div>
       ) : (
         <ul className="divide-y divide-line">
@@ -114,7 +115,7 @@ function ReviewQueue() {
                     {a.displayName}
                     <TrackTag id={a.category} />
                     <StatusTag tone="neutral">{a.ageBand}</StatusTag>
-                    <StatusTag tone={a.status === 'waitlist' ? 'warning' : 'info'}>{a.status === 'waitlist' ? t('Хүлээлгэд', 'Waitlisted') : t('Хянагдаж буй', 'In review')}</StatusTag>
+                    <StatusTag tone={a.status === 'waitlist' ? 'warning' : 'info'}>{a.status === 'waitlist' ? t('Хүлээлгэд', 'Waitlisted') : t('Зөвшөөрөл', 'In review')}</StatusTag>
                   </p>
                   <p className="mt-1 text-sm text-muted">
                     {t(affiliationLabel(a.affiliation))} · {a.skills.join(', ')}
@@ -137,17 +138,6 @@ function ReviewQueue() {
                       <ShieldCheck className="size-4" aria-hidden /> {t('Зөвшөөрөл баталгаажсан', 'Consent verified')}
                     </Button>
                   )}
-                  <Button size="sm" variant="dark" aria-disabled={blocked ? 'true' : undefined} onClick={() => void act(A.reviewApplication(a.id, 'accepted'))}>
-                    <Check className="size-4" aria-hidden /> {t('Хүлээн авах', 'Accept')}
-                  </Button>
-                  {a.status !== 'waitlist' && (
-                    <Button size="sm" variant="outline" onClick={() => void act(A.reviewApplication(a.id, 'waitlist'))}>
-                      {t('Хүлээлгэд', 'Waitlist')}
-                    </Button>
-                  )}
-                  <Button size="sm" variant="ghost" onClick={() => void act(A.reviewApplication(a.id, 'rejected'))}>
-                    <X className="size-4" aria-hidden /> {t('Татгалзах', 'Reject')}
-                  </Button>
                 </div>
               </li>
             );
@@ -171,7 +161,7 @@ function SettingsPanel() {
           e.preventDefault();
           const f = new FormData(e.currentTarget);
           const deadline = String(f.get('deadline') ?? '');
-          void act(A.updateSettings({ capacity: Number(f.get('capacity')), merchTotal: Number(f.get('merch')), submissionDeadline: deadline ? new Date(deadline).toISOString() : null }));
+          void act(A.updateSettings({ capacity: Number(f.get('capacity')), trackCapacity: { digital: Number(f.get('digital')), engineering: Number(f.get('engineering')), open: Number(f.get('open')) }, merchTotal: Number(f.get('merch')), submissionDeadline: deadline ? new Date(deadline).toISOString() : null }));
         }}
       >
         <div>
@@ -186,6 +176,12 @@ function SettingsPanel() {
           </label>
           <input id="set-merch" name="merch" type="number" min={0} max={2000} defaultValue={extra?.merchTotal ?? 0} className="input mt-1" />
         </div>
+        {([{ id: 'digital', label: 'Дижитал ба хиймэл оюун' }, { id: 'engineering', label: 'Шинэ бүтээл ба инженерчлэл' }, { id: 'open', label: 'Нээлттэй инновац' }] as const).map(({ id, label }) => {
+          const track = extra?.trackSeats.find((row) => row.id === id);
+          return <label key={id} className="field-label text-sm">{label} · {track?.used ?? 0} бүртгэгдсэн
+            <input name={id} type="number" min={track?.used ?? 0} max={500} defaultValue={track?.capacity ?? 0} required className="input mt-1" />
+          </label>;
+        })}
         <div className="sm:col-span-2">
           <label htmlFor="set-deadline" className="field-label text-sm">
             {t('Илгээлтийн эцсийн хугацаа', 'Submission deadline')}
@@ -326,6 +322,34 @@ function RolesPanel({ isAdmin }: { isAdmin: boolean }) {
           </tbody>
         </table>
       </div>
+    </Panel>
+  );
+}
+
+function ExpoAndGuidePanel() {
+  const { state, extra } = useDemo();
+  const { act } = useToast();
+  const projects = state.projects.filter((project) => project.status === 'submitted' && project.expoConsent);
+  const { t } = useLang();
+  return (
+    <Panel id="expo-and-guide" title="Үзэсгэлэн ба Тарвага туслах">
+      <label className="choice">
+        <input type="checkbox" checked={extra?.guideEnabled ?? false} onChange={(event) => void act(A.setGuide(event.target.checked))} />
+        <span>Тарвага туслахын хиймэл оюуны нэмэлт хариултыг идэвхжүүлэх</span>
+      </label>
+      <p className="mt-4 font-bold">Нийтлэхийг зөвшөөрсөн төслүүд</p>
+      {projects.length ? <ul className="divide-y divide-line">{projects.map((project) => (
+        <li key={project.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
+          <details className="min-w-0">
+            <summary className="cursor-pointer font-bold">{t(project.title)}</summary>
+            <p className="mt-2">{t(project.problem)}</p>
+            <p className="mt-1">{t(project.solution)}</p>
+          </details>
+          <Button variant="outline" onClick={() => void act(A.approveExpoProject(project.id, !project.expoApproved))}>
+            {project.expoApproved ? 'Нуух' : 'Үзэсгэлэнд нийтлэх'}
+          </Button>
+        </li>
+      ))}</ul> : <p className="mt-2 text-muted">Зөвшөөрөлтэй илгээлт хараахан алга.</p>}
     </Panel>
   );
 }

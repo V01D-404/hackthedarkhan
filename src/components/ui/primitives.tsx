@@ -68,11 +68,11 @@ export const trackSwatch: Record<CategoryId, string> = {
 };
 
 export function TrackTag({ id, className, long = false }: { id: CategoryId; className?: string; long?: boolean }) {
-  const c = CATEGORIES.find((x) => x.id === id)!;
+  const c = CATEGORIES.find((x) => x.id === id);
   return (
     <span className={cx('inline-flex items-center gap-1.5 rounded-xs border border-line-strong bg-paper px-2 py-0.5 text-xs leading-5 font-semibold text-charcoal whitespace-nowrap', className)}>
-      <span aria-hidden className={cx('size-2.5 rounded-[1px]', trackSwatch[id])} />
-      {long ? c.name : c.short}
+      <span aria-hidden className={cx('size-2.5 rounded-[1px]', trackSwatch[id] ?? 'bg-charcoal')} />
+      {c ? (long ? c.name : c.short) : id}
     </span>
   );
 }

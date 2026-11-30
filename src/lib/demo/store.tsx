@@ -15,12 +15,14 @@ import type { DemoState, Outcome } from './types';
 type Transition = (s: DemoState) => Outcome;
 
 export interface LiveUser {
+  isOwner?: boolean;
   id: string;
   email: string;
   displayName: string;
   roles: string[];
   emailVerified: boolean;
   isFixture: boolean;
+  mfa?: { enabled: boolean; passed: boolean; staffPending: boolean };
 }
 
 interface StoreValue {
