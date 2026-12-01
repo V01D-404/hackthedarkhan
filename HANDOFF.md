@@ -199,3 +199,15 @@ TOTP, add founders with **Control center → Settings → Private testing invita
   and track/schedule layouts inside the new shell; only its shared pieces were restyled.
 - Next action: owner reviews the branch; on approval push `ui/clean-hackathon-platform-20261201` for a Vercel preview.
   Do not merge to `main` before the preview is approved.
+
+### Follow-up, same day (second pass)
+- Close review of judge, crew and control-center screens: check-in table no longer clips its action column, choice
+  tiles use body-size text, alert boxes lost their heavy frames, the dashboard announcements panel has an empty state.
+  Certificate and guardian pages are centred with one line of guidance; the public footer sits at the bottom of the
+  window on short pages.
+- Checks on the final build: typecheck ✓, lint ✓, `npm run build:all` ✓, Playwright full suite **97 passed, 1 skipped,
+  0 failed**. The intermittent 404 from the first pass did not appear in this run or in five targeted runs; its cause
+  is still unknown.
+- Width sweep re-run after the fixes at 320, 375, 390, 430, 768, 1024, 1280, 1440 and 1920 px over 38 screens
+  (`qa/screens/redesign/sweep2`): one overflow left (account at 320 px, the two-step heading), fixed and re-checked
+  with `scripts/qa-overflow.mjs`. No console errors.

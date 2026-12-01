@@ -181,6 +181,7 @@ function Dashboard() {
             </Link>
           </Panel>
           <Panel title={t('Мэдэгдэл', 'Notices')} eyebrow={LIVE ? t('Апп дотор', 'In-app') : t('Жишээ · зөвхөн апп дотор', 'Examples · in-app only')} id="notices">
+            {LIVE && !(extra?.announcements ?? []).length && <p className="text-sm text-muted">{t('Одоогоор мэдэгдэл алга.', 'No announcements yet.')}</p>}
             <ul className="divide-y divide-line">
               {(LIVE ? (extra?.announcements ?? []).map((a) => ({ t: a.at, title: l(a.title, a.title), body: l(a.body, a.body) })) : NOTICES).map((n) => (
                 <li key={n.title.en} className="flex gap-3 py-3 first:pt-0 last:pb-0">

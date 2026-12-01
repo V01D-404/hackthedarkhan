@@ -484,3 +484,9 @@ body:has(.guided-tour-bar) .tarvaga-dock { --tarvaga-tour-space: 8rem; }
   outline: none;
   box-shadow: none;
 }
+
+/* Choice tiles read as form options, not headlines. */
+.choice {
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}

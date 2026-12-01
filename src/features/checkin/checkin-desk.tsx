@@ -194,11 +194,11 @@ function Desk() {
                 <table className="w-full min-w-[560px] text-left text-sm">
                   <thead className="sticky top-0 bg-cream text-xs text-muted">
                     <tr>
-                      <th scope="col" className="px-4 py-2 font-semibold">{t('Оролцогч', 'Participant')}</th>
-                      <th scope="col" className="px-4 py-2 font-semibold">{t('Токен', 'Token')}</th>
-                      <th scope="col" className="px-4 py-2 font-semibold">{t('Төлөв', 'Status')}</th>
-                      <th scope="col" className="px-4 py-2 font-semibold">Merch</th>
-                      <th scope="col" className="px-4 py-2 font-semibold">
+                      <th scope="col" className="px-3 py-2 font-semibold">{t('Оролцогч', 'Participant')}</th>
+                      <th scope="col" className="px-3 py-2 font-semibold">{t('Токен', 'Token')}</th>
+                      <th scope="col" className="px-3 py-2 font-semibold">{t('Төлөв', 'Status')}</th>
+                      <th scope="col" className="px-3 py-2 font-semibold">Merch</th>
+                      <th scope="col" className="px-3 py-2 font-semibold">
                         <span className="sr-only">{t('Үйлдэл', 'Action')}</span>
                       </th>
                     </tr>
@@ -208,19 +208,19 @@ function Desk() {
                       const ci = checkInLabel(a);
                       return (
                         <tr key={a.id} className={cx(a.id === me?.id && 'bg-orange-soft/40')}>
-                          <td className="px-4 py-2.5 font-semibold whitespace-nowrap">{a.displayName}</td>
-                          <td className="px-4 py-2.5 font-mono text-xs whitespace-nowrap">{a.ticketToken}</td>
-                          <td className="px-4 py-2.5">
+                          <td className="px-3 py-2.5 font-semibold whitespace-nowrap">{a.displayName}</td>
+                          <td className="px-3 py-2.5 font-mono text-xs whitespace-nowrap">{a.ticketToken}</td>
+                          <td className="px-3 py-2.5">
                             <StatusTag tone={ci.tone}>{t(ci.label)}</StatusTag>
                           </td>
-                          <td className="px-4 py-2.5">{a.checkIn.merch ? <StatusTag tone="success">{t('Авсан', 'Given')}</StatusTag> : <span className="text-muted">—</span>}</td>
-                          <td className="px-4 py-2.5 text-right">
+                          <td className="px-3 py-2.5">{a.checkIn.merch ? <StatusTag tone="success">{t('Авсан', 'Given')}</StatusTag> : <span className="text-muted">—</span>}</td>
+                          <td className="px-3 py-2.5 text-right">
                             {a.checkIn.checkedInAt && !a.checkIn.checkedOutAt ? (
-                              <button type="button" className="btn btn-sm btn-ghost" onClick={() => act(A.checkOut(a.id))}>
+                              <button type="button" className="btn btn-sm btn-ghost px-2" onClick={() => act(A.checkOut(a.id))}>
                                 <LogOut className="size-4" aria-hidden /> Check-out
                               </button>
                             ) : !a.checkIn.checkedInAt ? (
-                              <button type="button" className="btn btn-sm btn-ghost" onClick={() => submitToken(a.ticketToken)}>
+                              <button type="button" className="btn btn-sm btn-ghost px-2" onClick={() => submitToken(a.ticketToken)}>
                                 Check-in
                               </button>
                             ) : null}

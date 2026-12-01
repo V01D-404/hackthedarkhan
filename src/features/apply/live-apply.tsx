@@ -90,7 +90,7 @@ export function LiveApply() {
     );
   if (!user.emailVerified)
     return (
-      <Link href="/account" className="anim-rise flex max-w-xl items-center gap-3 rounded-lg border-2 border-warning bg-warning-soft p-5 font-semibold text-warning">
+      <Link href="/account" className="anim-rise flex max-w-xl items-center gap-3 rounded-lg border border-warning/40 bg-warning-soft p-5 font-semibold text-warning">
         <MailWarning className="size-6 shrink-0" aria-hidden />
         {t('Бүртгүүлэхийн өмнө имэйлээ баталгаажуулна уу.', 'Verify your email before registering.')}
         <ArrowRight className="ml-auto size-4" aria-hidden />

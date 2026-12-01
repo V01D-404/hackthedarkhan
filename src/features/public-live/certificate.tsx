@@ -28,11 +28,12 @@ export function CertificateVerify() {
   const check = async (c: string) => setCert(await fetchCert(c));
   const kind = (k: string) => (k === 'grand' ? 'Grand Prize' : k === 'category' ? t('Чиглэлийн ялагч', 'Category winner') : t('Оролцооны гэрчилгээ', 'Certificate of participation'));
   return (
-    <section className="mx-auto max-w-3xl px-4 py-14 md:py-20">
+    <section className="mx-auto max-w-2xl px-5 py-12 md:py-20">
       <h1 className="h-page">{t('Гэрчилгээ шалгах', 'Verify a certificate')}</h1>
+      <p className="mt-2 text-muted">{t('Гэрчилгээн дээрх кодыг оруулж жинхэнэ эсэхийг шалгана.', 'Enter the code printed on the certificate to check that it is genuine.')}</p>
       <form className="mt-6 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); void check(code); }}>
         <label className="sr-only" htmlFor="cert-code">{t('Код', 'Code')}</label>
-        <input id="cert-code" className="input max-w-xs font-mono uppercase" placeholder="HTD27-XXXXXXXXXX" value={code} onChange={(e) => setCode(e.target.value)} required pattern="[Hh][Tt][Dd]27-[A-Za-z0-9]{10}" />
+        <input id="cert-code" className="input min-w-0 flex-1 font-mono uppercase sm:max-w-xs" placeholder="HTD27-XXXXXXXXXX" value={code} onChange={(e) => setCode(e.target.value)} required pattern="[Hh][Tt][Dd]27-[A-Za-z0-9]{10}" />
         <button className="btn btn-primary">{t('Шалгах', 'Verify')}</button>
       </form>
       {cert === 'missing' && <p role="alert" className="mt-6 flex items-center gap-2 font-semibold text-danger"><CircleX className="size-5" aria-hidden />{t('Ийм гэрчилгээ олдсонгүй (эсвэл үр дүн нийтлэгдээгүй).', 'No such certificate (or results are not published).')}</p>}

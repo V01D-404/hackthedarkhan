@@ -36,12 +36,12 @@ export function GuardianPage() {
     if (r.ok) setDone(b.message); else setError(b.message);
   };
   return (
-    <section className="mx-auto max-w-2xl px-4 py-14 md:py-20">
+    <section className="mx-auto max-w-2xl px-5 py-12 md:py-20">
       <h1 className="h-page">{t('Асран хамгаалагчийн зөвшөөрөл', 'Guardian consent')}</h1>
       {token === null ? (
         <div aria-busy="true" className="skeleton mt-6 h-40 rounded-md" />
       ) : !token || (error && !view) ? (
-        <p role="alert" className="mt-6 rounded-md border-2 border-danger bg-danger-soft p-4 font-semibold text-danger">{error ? t(error) : t('Холбоос дутуу байна.', 'The link is incomplete.')}</p>
+        <p role="alert" className="mt-6 rounded-lg bg-danger-soft p-4 font-semibold text-danger">{error ? t(error) : t('Холбоос дутуу байна.', 'The link is incomplete.')}</p>
       ) : !view ? (
         <div aria-busy="true" className="skeleton mt-6 h-40 rounded-md" />
       ) : done ? (

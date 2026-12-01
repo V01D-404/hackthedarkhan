@@ -57,7 +57,7 @@ export function AccountSecurity() {
   return (
     <div className="space-y-8">
       <section id="security" className="space-y-3 border-t border-line pt-6" aria-labelledby="sec-h">
-        <h2 id="sec-h" className="flex items-center gap-2 text-lg font-bold"><ShieldCheck className="size-5 text-cobalt" aria-hidden /> {t('Хоёр алхамт баталгаажуулалт', 'Two-step verification')}
+        <h2 id="sec-h" className="flex flex-wrap items-center gap-2 text-lg font-bold"><ShieldCheck className="size-5 text-orange-ink" aria-hidden /> {t('Хоёр алхамт баталгаажуулалт', 'Two-step verification')}
           <StatusTag tone={mfa?.enabled ? 'success' : 'neutral'}>{mfa?.enabled ? t('Идэвхтэй', 'On') : t('Унтраалттай', 'Off')}</StatusTag>
         </h2>
         <p className="text-sm text-muted">{t('Зохион байгуулагч, шүүгч, crew-ийн эрх нээгдэхэд баталгаажуулах аппын (Google Authenticator, 1Password г.м.) 6 оронтой код шаардлагатай.', 'Staff access (organizer, judge, crew) needs a 6-digit code from an authenticator app (Google Authenticator, 1Password, …).')}</p>
@@ -104,7 +104,7 @@ export function AccountSecurity() {
         {!confirmDelete ? (
           <button type="button" className="btn btn-ghost text-danger" onClick={() => setConfirmDelete(true)}><Trash2 className="size-4" aria-hidden /> {t('Бүртгэл устгах', 'Delete account')}</button>
         ) : (
-          <form className="anim-rise space-y-2 rounded-md border-2 border-danger bg-danger-soft p-4" onSubmit={async (e) => {
+          <form className="anim-rise space-y-2 rounded-md border border-danger/40 bg-danger-soft p-4" onSubmit={async (e) => {
             e.preventDefault();
             const r = await post('delete', { password: String(new FormData(e.currentTarget).get('password')), confirm: 'DELETE' });
             notify(r.message, r.ok ? 'success' : 'error');
