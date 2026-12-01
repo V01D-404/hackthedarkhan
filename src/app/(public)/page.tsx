@@ -18,6 +18,7 @@ import { setActiveTrack } from '@/components/signal/bus';
 import { Converge, MarkFallback, RowFallback, SignalCanvas, SignalStage } from '@/components/signal/signal';
 import { cx, StatusTag } from '@/components/ui/primitives';
 import { EntryAction } from '@/features/landing/entry-action';
+import { LiveHomePage } from '@/features/landing/live-home-page';
 import { ApprovedSponsors } from '@/features/landing/approved-sponsors';
 import { LiveEventFacts, LiveProgrammePreview, LiveTrackList } from '@/features/landing/published-event';
 import { LIVE } from '@/lib/app-mode';
@@ -106,6 +107,7 @@ function TrackExperience() {
 export default function HomePage() {
   const { t, lang } = useLang();
   const words = t(MANIFESTO).split(' ');
+  if (LIVE) return <LiveHomePage />;
   return (
     <div className="relative">
       <SignalCanvas />
