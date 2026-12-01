@@ -86,6 +86,10 @@ function ApplyResult() {
   const { state } = useDemo();
   const { t } = useLang();
   const me = currentApplicant(state)!;
+  // The form above was long: show the result (and the ticket) from the top of the page.
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, []);
   return (
     <div className="anim-rise grid gap-6 lg:grid-cols-12">
       <div className="lg:col-span-7">
@@ -284,7 +288,7 @@ function ApplyForm() {
                       const on = d.skills.includes(s.id);
                       const disabled = !on && d.skills.length >= 4;
                       return (
-                        <label key={s.id} className={cx('inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-sm border px-3 text-sm font-semibold transition-colors has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-cobalt', on ? 'border-charcoal bg-charcoal text-paper' : 'border-line-strong bg-white hover:border-charcoal', disabled && 'cursor-not-allowed opacity-45')}>
+                        <label key={s.id} className={cx('inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-sm border px-3 text-sm font-semibold transition-colors has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-cobalt', on ? 'border-line-strong bg-charcoal text-paper' : 'border-line-strong bg-white hover:border-line-strong', disabled && 'cursor-not-allowed opacity-45')}>
                           <input type="checkbox" className="sr-only" checked={on} disabled={disabled} onChange={() => toggleSkill(s.id)} />
                           <span aria-hidden className={cx('size-2 rounded-[1px]', on ? 'bg-orange' : 'bg-line-strong')} />
                           {t(s.label)}

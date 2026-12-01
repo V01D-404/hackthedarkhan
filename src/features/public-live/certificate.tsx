@@ -29,8 +29,7 @@ export function CertificateVerify() {
   const kind = (k: string) => (k === 'grand' ? 'Grand Prize' : k === 'category' ? t('Чиглэлийн ялагч', 'Category winner') : t('Оролцооны гэрчилгээ', 'Certificate of participation'));
   return (
     <section className="mx-auto max-w-3xl px-4 py-14 md:py-20">
-      <p className="eyebrow text-muted">HACK THE DARKHAN 2027</p>
-      <h1 className="font-display mt-2 text-5xl leading-none font-black uppercase">{t('Гэрчилгээ шалгах', 'Verify a certificate')}</h1>
+      <h1 className="h-page">{t('Гэрчилгээ шалгах', 'Verify a certificate')}</h1>
       <form className="mt-6 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); void check(code); }}>
         <label className="sr-only" htmlFor="cert-code">{t('Код', 'Code')}</label>
         <input id="cert-code" className="input max-w-xs font-mono uppercase" placeholder="HTD27-XXXXXXXXXX" value={code} onChange={(e) => setCode(e.target.value)} required pattern="[Hh][Tt][Dd]27-[A-Za-z0-9]{10}" />
@@ -38,12 +37,12 @@ export function CertificateVerify() {
       </form>
       {cert === 'missing' && <p role="alert" className="mt-6 flex items-center gap-2 font-semibold text-danger"><CircleX className="size-5" aria-hidden />{t('Ийм гэрчилгээ олдсонгүй (эсвэл үр дүн нийтлэгдээгүй).', 'No such certificate (or results are not published).')}</p>}
       {cert && cert !== 'missing' && (
-        <article className="anim-rise relative mt-8 overflow-hidden rounded-lg border-4 border-charcoal bg-paper p-8 shadow-[8px_8px_0_#161514]">
+        <article className="anim-rise relative mt-8 overflow-hidden rounded-lg border border-line-strong bg-paper p-8">
           <Image src="/brand/mark_transparent_derived.webp" alt="" width={96} height={96} className="absolute -top-2 -right-2 w-24 opacity-90" />
           <p className="flex items-center gap-2 font-mono text-xs font-bold tracking-[0.2em] uppercase">{cert.valid ? <><BadgeCheck className="size-4 text-success" aria-hidden />{t('Хүчинтэй', 'Valid')}</> : <><CircleX className="size-4 text-danger" aria-hidden />{t('Хүчингүй болсон', 'Revoked')}</>}</p>
-          <p className="font-display mt-4 text-3xl leading-none font-black uppercase"><Award className="mr-2 inline size-7 text-orange-ink" aria-hidden />{kind(cert.kind)}</p>
+          <p className="mt-4 text-3xl leading-none font-bold tracking-[-0.02em]"><Award className="mr-2 inline size-7 text-orange-ink" aria-hidden />{kind(cert.kind)}</p>
           <p className="mt-6 text-sm text-muted">{t('Олгосон', 'Awarded to')}</p>
-          <p className="font-display text-4xl font-black">{cert.holder}</p>
+          <p className="text-4xl font-bold tracking-[-0.02em]">{cert.holder}</p>
           {cert.project && <p className="mt-2 text-lg">“{cert.project}”</p>}
           <p className="mt-6 font-mono text-xs text-muted">{cert.code} · {cert.issued}</p>
         </article>

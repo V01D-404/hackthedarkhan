@@ -146,7 +146,7 @@ test('organizer control centre: lifecycle is admin-only, review queue and roles 
 
 test('motion + navigation: hero settles, menu is keyboard-operable, reduced motion is respected', async ({ page, browser }) => {
   const errors: string[] = [];
-  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text() + ' @ ' + m.location().url));
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/');
   await expect(page.locator('html')).toHaveClass(/motion/);
@@ -157,8 +157,10 @@ test('motion + navigation: hero settles, menu is keyboard-operable, reduced moti
   await shot(page, 'live-home-hero');
 
   const mobile = test.info().project.name.endsWith('390');
-  // Full-screen menu (all widths): opens, traps focus, Esc closes and returns focus, links navigate.
-  {
+  // Full-screen menu (below the desktop breakpoint): opens, traps focus, Esc closes and returns focus, links navigate.
+  // On desktop the same links sit in the bar, so there is no menu button.
+  if (!mobile) await expect(page.getByRole('button', { name: 'Цэс нээх' })).toBeHidden();
+  if (mobile) {
     await page.getByRole('button', { name: 'Цэс нээх' }).click();
     const sheet = page.locator('#site-menu');
     await expect(sheet).toHaveAttribute('data-open', '');
@@ -235,7 +237,7 @@ test('live public pages use real platform labels and the legacy demo URL redirec
   await page.goto('/projects');
   await expect(page).toHaveTitle(/Төслүүд/);
   await expect(page).not.toHaveTitle(/DEMO/i);
-  await expect(page.getByRole('heading', { name: 'Экспо.' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Төслүүд' })).toBeVisible();
   await expect(page.getByText(/DEMO илгээлт|Төсөл илгээх demo|DEMO үр дүн/)).toHaveCount(0);
 });
 

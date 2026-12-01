@@ -9,12 +9,18 @@ export function ApprovedSponsors() {
   const { data } = useOps<{ sponsors: { name: string; tier: string; website: string }[] }>('public');
   if (!data?.sponsors.length) return null;
   return (
-    <div className="mt-4">
-      <p className="eyebrow text-on-dark-muted">{t('Батлагдсан түншүүд', 'Confirmed partners')}</p>
-      <ul className="mt-2 flex flex-wrap gap-2">
+    <div>
+      <h3 className="text-[0.8125rem] font-medium text-muted">{t('Баталгаажсан түншүүд', 'Confirmed partners')}</h3>
+      <ul className="mt-3 flex flex-wrap gap-2">
         {data.sponsors.map((s) => (
-          <li key={s.name} className="rotate-[-1deg] rounded-sm border-2 border-paper bg-orange px-3 py-1 font-display text-lg font-black text-charcoal uppercase shadow-[3px_3px_0_#f4f1ea]">
-            {s.website ? <a href={s.website} target="_blank" rel="noopener noreferrer">{s.name}</a> : s.name}
+          <li key={s.name} className="surface rounded-md px-4 py-2.5 font-semibold">
+            {s.website ? (
+              <a href={s.website} target="_blank" rel="noopener noreferrer" className="link-underline">
+                {s.name}
+              </a>
+            ) : (
+              s.name
+            )}
           </li>
         ))}
       </ul>

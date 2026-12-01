@@ -16,15 +16,28 @@ Read this first, then `HANDOFF.md` (current factual state). Do not repeat a broa
 - Repo: `V01D-404/hackthedarkhan`. Canonical facts: `_reference/HTD_HANDOFF/01_CONTEXT/MASTER_CONTEXT.md`; brand: `_reference/HTD_HANDOFF/04_BRAND/`.
 - Drive data room and agent context folder are listed in `HANDOFF.md`. Never put credentials, real child data or private evidence there.
 
-## Non-negotiable visual rules
-- Keep the original 3D home ("THE FIRST SIGNAL"): WebGL/three.js `SignalCanvas`/`SignalStage` in `src/components/signal/*`,
-  scroll storytelling, category exhibition, Converge/Reveal/Split/Wipe, original navigation and page transitions.
-  Never flatten it into a static page. Section backgrounds sit under the fixed canvas; content needs `.z-over`;
-  never put a transform on an ancestor of the canvas.
-- Keep supplied brand PNGs in `public/brand` unaltered; no redrawn mascot or mark. Keep `public/media/htd-intro.mp4`
-  (login/register video panel: muted autoplay, pause/play, poster, saveData and reduced-motion fallbacks).
+## Visual rules (owner brief 2026-12-01: premium frontend redesign)
+- Palette: orange `#F04416`, off-white `#FAF9F7`, white, charcoal `#171717` + neutrals and three status colours
+  (`src/app/globals.css`). No blue accent (the `cobalt` tokens are neutral aliases), no gradients, glass, neon or
+  offset shadows. Soft radii (8–14 px), hairline borders, white `.surface` cards.
+- Type: Inter for interface headings (`.h-page`, `.h-section`, `.h-card`), sentence case. The condensed display face is
+  for the home hero, the ticket and the stage display only. No small uppercase label above every heading, no section
+  numbers, no viewport-filling headlines.
+- Less text: one short lede per page; details belong on the dedicated page. Keep rules, eligibility, safety and legal
+  disclosures. Never add filler copy.
+- The three-ray mark stays the signature: WebGL `SignalCanvas`/`SignalStage` (`src/components/signal/*`) assembles it
+  in the home hero and poses it in each inner-page hero; `AssembleMark` (SVG/CSS) repeats the assembly at the end of
+  a page. Section backgrounds sit under the fixed canvas; content needs `.z-over`; never put a transform on an
+  ancestor of the canvas.
+- One public navigation bar (links, sign-in, registration). The full-screen ray-burst menu exists below 1024 px only.
+  The platform has one sidebar (desktop) or one scrolling tab row (mobile).
+- Keep supplied brand PNGs in `public/brand` unaltered; no redrawn mascot or mark; the mascot appears sparingly.
+  Keep `public/media/htd-intro.mp4` (login/register video panel: muted autoplay, pause/play, poster, saveData and
+  reduced-motion fallbacks).
 - Motion tokens only in `src/app/motion.css`, primitives in `src/components/motion/*`; animate opacity/transform/clip-path;
-  no decorative motion inside operational forms. Integrate features into the existing design — no generic SaaS redesign.
+  no decorative motion inside operational forms. Language of motion: assembly, convergence, continuity (see
+  `MOTION_SYSTEM.md`).
+- Live pages show server data only (facts, tracks, programme, partners); unconfirmed date or venue reads as not announced.
 
 ## Architecture
 - Next.js 16 App Router, React 19, TypeScript strict, Tailwind 4, Drizzle + PostgreSQL (Supabase hosted, PGlite locally/tests).

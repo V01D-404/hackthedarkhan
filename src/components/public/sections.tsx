@@ -13,7 +13,7 @@ import { l, type L } from '@/lib/i18n/core';
 import { useLang } from '@/lib/i18n/lang';
 
 export function Container({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cx('mx-auto w-full max-w-[1280px] px-4 md:px-8', className)}>{children}</div>;
+  return <div className={cx('wrap', className)}>{children}</div>;
 }
 
 // ---------------- Tracks ----------------

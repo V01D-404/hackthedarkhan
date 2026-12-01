@@ -17,15 +17,15 @@ export function Stepper({ steps, current, orientation = 'responsive', onSelect }
           <>
             <span
               className={cx(
-                'relative z-10 grid size-9 shrink-0 place-items-center rounded-sm font-mono text-sm font-bold transition-colors duration-200',
+                'relative z-10 grid size-9 shrink-0 place-items-center rounded-full text-sm font-semibold tabular-nums transition-colors duration-200',
                 state === 'done' && 'bg-charcoal text-paper',
                 state === 'current' && 'bg-orange text-charcoal',
-                state === 'upcoming' && 'border-2 border-line-strong bg-paper text-muted',
+                state === 'upcoming' && 'border border-line-strong bg-paper text-muted',
               )}
             >
               {state === 'done' ? <Check className="size-4" aria-hidden /> : i + 1}
             </span>
-            <span className={cx('text-sm leading-5', vertical ? 'hidden lg:block' : 'hidden sm:block', state === 'upcoming' ? 'text-muted' : 'font-semibold')}>
+            <span className={cx('relative z-10 bg-paper pr-2 text-sm leading-5', vertical ? 'hidden lg:block' : 'hidden xl:block', state === 'upcoming' ? 'text-muted' : 'font-semibold')}>
               {label}
               <span className="sr-only">{state === 'done' ? t(' (дууссан)', ' (done)') : state === 'current' ? t(' (одоогийн алхам)', ' (current step)') : ''}</span>
             </span>
@@ -37,8 +37,8 @@ export function Stepper({ steps, current, orientation = 'responsive', onSelect }
               <span
                 aria-hidden
                 className={cx(
-                  'absolute top-[17px] left-9 h-0.5 w-[calc(100%-36px)]',
-                  vertical && 'lg:top-9 lg:left-[17px] lg:h-[calc(100%-36px)] lg:w-0.5',
+                  'absolute top-[17.5px] left-9 h-px w-[calc(100%-36px)]',
+                  vertical && 'lg:top-9 lg:left-[17.5px] lg:h-[calc(100%-36px)] lg:w-px',
                   i < current ? 'bg-charcoal' : 'bg-line-strong',
                 )}
               />

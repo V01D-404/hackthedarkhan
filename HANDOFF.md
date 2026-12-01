@@ -161,3 +161,41 @@ TOTP, add founders with **Control center → Settings → Private testing invita
 - Based on main 5c50bae2f45114331a0db08f0162acae0140df94; preserves cinematic branding, intro, and existing server-authoritative participant workflows. Live public pages use DB track and published schedule/facts read models. Unpublished schedule has an empty state, not the sample agenda. About, FAQ, enrollment, judging, and submission copy no longer describes production as a demonstration. Local presentation regression routes remain isolated by the hosted build guard.
 - Dedicated Supabase project zfjawalhpxcmnjbrvkjp: all 9 Drizzle migrations applied and recorded; 58/58 application tables RLS enabled, no read grants to public API roles, private project-evidence bucket 4 MB. Security advisor returned no findings. Runtime login and verified TLS connection remain required; no production mail/storage credentials or launch-gate activation in this patch.
 - Added regression coverage; new commit's CI and production smoke tests must pass before release.
+
+
+## 2026-12-01 — premium frontend redesign (Claude Code)
+- Owner brief: redesign the whole frontend (less text, clearer hierarchy, one motion language), keep every backend rule.
+  Start commit `60d5ca6` on `ui/clean-hackathon-platform-20261201`. Frontend only: no change under `src/server`,
+  `src/app/api`, `drizzle`, `ops`, env handling, auth logic or role checks. No migration.
+- Design system (`src/app/globals.css`): orange `#F04416`, off-white `#FAF9F7`, white, charcoal `#171717`; the blue
+  accent is gone (`cobalt` tokens are neutral aliases); radii 8–14 px; `.surface`, `.wrap`, `.h-page`, `.h-section`,
+  `.h-card`; pills for status; no paper grain, no offset shadows. Rules are in `AGENTS.md` → Visual rules.
+- Public: one navigation bar (links, sign-in, registration); the ray-burst menu below 1024 px only; minimal footer.
+  Live home rebuilt in eight short sections (`src/features/landing/live-home-page.tsx`); facts, tracks, programme and
+  partners come from `/api/ops/public` and `/api/state` (`published-event.tsx`). About, Tracks, Schedule, FAQ
+  (compact accordion) and Projects use one compact page hero (`components/public/page-kit.tsx`). The proposal poster,
+  budget figure, Darkhan statistics and status counters are no longer on the public pages.
+- Accounts: sign-in, sign-up, verify, recovery and account settings share one card; the intro video panel is kept.
+- Platform: sidebar with a sliding marker and the user block (desktop), scrolling tab row (mobile), compact page titles,
+  one "next step" card on the participant dashboard, readiness on one line; in live mode the dashboard shows the
+  published programme instead of the sample schedule and no merch mock-up. Organizer, judge and crew screens take the
+  new primitives (`Panel`, `StatusTag`, `Tabs`, `Table`, `Metric`, `Stepper`) without behaviour changes.
+- Motion: see `MOTION_SYSTEM.md` → Platform redesign (assembly, convergence, continuity).
+- Behaviour changes worth knowing: the public menu button is hidden on desktop; after a demo application is sent the
+  page scrolls to the top; a script-focused container (`tabindex="-1"`) no longer shows a focus ring.
+- Checks (local, synthetic fixtures only): `npm run typecheck` ✓, `npm run lint` ✓ (0 problems), `npm run build:all` ✓.
+  Playwright full suite on the final build: **96 passed, 1 skipped, 1 failed** — the failure was
+  `live.spec.ts › motion + navigation` on live-1440 reporting one 404 resource in the console. It did not reproduce:
+  the same test passed alone and in five later runs of the api + live-1440 projects. The console listener now records
+  the URL, so the next occurrence names the resource. Treat it as an open intermittent issue, not as fixed.
+  Tests changed: desktop no longer opens the menu (asserts the button is hidden), the projects heading is «Төслүүд»,
+  the QR decode test centres the code before the screenshot.
+- Visual QA: `node scripts/qa-redesign.mjs <liveUrl> <widths> <tag>` captures every public, account and role screen and
+  reports overflow and console errors. Run at 320, 375, 390, 430, 768, 1024, 1280, 1440, 1920: five overflows were
+  found and fixed (apply stepper at 768/1024, account at 320, stage at 320/375); 1440 and 390 were re-captured clean
+  afterwards, the other widths were **not** re-run after those fixes. Captures are in `qa/screens/redesign/` (ignored).
+- Not verified: real phones, Safari, Firefox; Lighthouse; the hosted preview (nothing was pushed or deployed in this
+  session); real email or Supabase paths (untouched). The presentation (demo) build keeps its older long-form home
+  and track/schedule layouts inside the new shell; only its shared pieces were restyled.
+- Next action: owner reviews the branch; on approval push `ui/clean-hackathon-platform-20261201` for a Vercel preview.
+  Do not merge to `main` before the preview is approved.

@@ -78,7 +78,7 @@ function Desk() {
                       )}
                     </td>
                     <td className="px-4 py-3">
-                      <span className="font-display text-2xl font-extrabold tabular-nums">{e.available}</span>
+                      <span className="text-2xl font-bold tabular-nums tracking-[-0.02em]">{e.available}</span>
                       <span className="text-muted">/{e.total}</span>
                       {e.outOfService > 0 && <span className="ml-2 text-xs text-danger">{t(`${e.outOfService} гэмтэлтэй`, `${e.outOfService} damaged`)}</span>}
                     </td>

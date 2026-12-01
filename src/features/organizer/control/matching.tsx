@@ -29,7 +29,7 @@ export function MatchingTab({ d, run }: { d: any; run: Run }) {
 
   return (
     <div className="space-y-5">
-      <div className="grid gap-4 rounded-lg border-2 border-charcoal bg-paper p-5 sm:grid-cols-4">
+      <div className="grid gap-4 rounded-lg border border-line-strong bg-paper p-5 sm:grid-cols-4">
         <Metric label={t('Check-in хийсэн', 'Checked in')} value={people.filter((p) => p.checkedIn).length} />
         <Metric label={t('Тохируулгад нэгдсэн', 'Opted in, no team')} value={pool.length} tone="accent" />
         <Metric label={t('Бүрдсэн баг', 'Teams formed')} value={confirmed} />
@@ -95,7 +95,7 @@ export function MatchingTab({ d, run }: { d: any; run: Run }) {
 function Proposal({ p, byId, run, others }: { p: any; byId: Map<string, any>; run: Run; others: any[] }) {
   const { t, lang } = useLang();
   return (
-    <article className="rounded-lg border-2 border-charcoal bg-white">
+    <article className="rounded-lg border border-line-strong bg-white">
       <header className="flex items-center justify-between gap-2 border-b border-line px-4 py-2.5">
         <p className="flex items-center gap-2 font-bold"><Users className="size-4" aria-hidden /> <TrackTag id={p.track as CategoryId} /> <span className="font-mono text-xs text-muted">{p.band}</span></p>
         <span className="font-mono text-sm font-bold text-orange-ink">{p.score}/100</span>

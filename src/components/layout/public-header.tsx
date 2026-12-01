@@ -1,5 +1,8 @@
 'use client';
 
+// One navigation bar for the public site. Desktop: links with a single indicator that slides between
+// them, then sign-in and the registration action. Below 1024px the links move into a full-screen menu
+// that opens with the three rays of the mark.
 import { ArrowUpRight, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -7,30 +10,23 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProp
 import { Wordmark } from '@/components/brand/brand';
 import { MiniSculpture, RayBurst, type MiniPose } from '@/components/signal/signal';
 import { cx } from '@/components/ui/primitives';
-import { EVENT } from '@/lib/demo/config';
 import { LIVE } from '@/lib/app-mode';
 import { useRegistrationEntry } from '@/features/landing/entry-action';
+import { useDemo } from '@/lib/demo/store';
 import { l, type L } from '@/lib/i18n/core';
 import { useLang } from '@/lib/i18n/lang';
 
-const NAV = [
-  { href: '/about', label: l('Тухай', 'About') },
-  { href: '/tracks', label: l('Чиглэлүүд', 'Tracks') },
-  { href: '/schedule', label: l('Хуваарь', 'Schedule') },
-  { href: '/projects', label: l('Төслүүд', 'Projects') },
-  { href: '/faq', label: l('Асуулт, хариулт', 'FAQ') },
-];
-
 // Each destination re-poses the three rays of the mark (same shapes, different arrangement).
 const ray = (x: number, y: number, r: number, s: number) => ({ x, y, r, s });
-const MENU: { href: string; label: L; note: L; pose: MiniPose }[] = [
-  { href: '/', label: l('Нүүр', 'Home'), note: l('Анхны дохио', 'The first signal'), pose: [ray(-27, 27, -73, 0.62), ray(-27, 27, -43, 0.62), ray(-27, 27, -15, 0.62)] },
-  { href: '/about', label: l('Тухай', 'About'), note: l('Хакатоны тухай', 'About the event'), pose: [ray(-6, 30, -118, 0.52), ray(-2, 32, -68, 0.6), ray(4, 30, -18, 0.52)] },
-  { href: '/tracks', label: l('Чиглэлүүд', 'Tracks'), note: l('Бүтээх чиглэл', 'Build tracks'), pose: [ray(-26, 30, -97, 0.56), ray(0, 30, -90, 0.6), ray(26, 30, -83, 0.56)] },
-  { href: '/schedule', label: l('Хуваарь', 'Schedule'), note: l('Өдрийн хөтөлбөр', 'Programme'), pose: [ray(0, 2, -90, 0.5), ray(0, 2, 30, 0.38), ray(0, 2, 150, 0.26)] },
-  { href: '/projects', label: l('Төслүүд', 'Projects'), note: l('Төслийн галерей', 'Project gallery'), pose: [ray(-29, -22, 0, 0.58), ray(-29, 0, 0, 0.58), ray(-29, 22, 0, 0.58)] },
-  { href: '/faq', label: l('Асуулт, хариулт', 'FAQ'), note: l('Асуулт, хариулт', 'Questions, answers'), pose: [ray(-30, 28, -64, 0.66), ray(2, 28, -64, 0.42), ray(22, 28, -64, 0.24)] },
+const MENU: { href: string; label: L; short?: L; pose: MiniPose }[] = [
+  { href: '/', label: l('Нүүр', 'Home'), pose: [ray(-27, 27, -73, 0.62), ray(-27, 27, -43, 0.62), ray(-27, 27, -15, 0.62)] },
+  { href: '/about', label: l('Хакатоны тухай', 'About'), short: l('Тухай', 'About'), pose: [ray(-6, 30, -118, 0.52), ray(-2, 32, -68, 0.6), ray(4, 30, -18, 0.52)] },
+  { href: '/tracks', label: l('Чиглэлүүд', 'Tracks'), pose: [ray(-26, 30, -97, 0.56), ray(0, 30, -90, 0.6), ray(26, 30, -83, 0.56)] },
+  { href: '/schedule', label: l('Хуваарь', 'Schedule'), pose: [ray(0, 2, -90, 0.5), ray(0, 2, 30, 0.38), ray(0, 2, 150, 0.26)] },
+  { href: '/projects', label: l('Төслүүд', 'Projects'), pose: [ray(-29, -22, 0, 0.58), ray(-29, 0, 0, 0.58), ray(-29, 22, 0, 0.58)] },
+  { href: '/faq', label: l('Түгээмэл асуулт', 'FAQ'), short: l('Асуулт', 'FAQ'), pose: [ray(-30, 28, -64, 0.66), ray(2, 28, -64, 0.42), ray(22, 28, -64, 0.24)] },
 ];
+const NAV = MENU.slice(1);
 
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
@@ -38,12 +34,15 @@ export function PublicHeader() {
   const pathname = usePathname();
   const { t, lang } = useLang();
   const cta = useRegistrationEntry();
+  const { user, hydrated } = useDemo();
+  // Signed-out visitors get a quiet sign-in link beside the main action (unless that action is sign-in).
+  const showLogin = LIVE && hydrated && !user && cta.href !== '/login';
   // Menu state is tied to the path it was opened on, so navigating closes it without an effect.
   const [openOn, setOpenOn] = useState<string | null>(null);
   const open = openOn === pathname;
   const close = useCallback(() => setOpenOn(null), []);
 
-  // ── desktop: one indicator that slides to the hovered / active link (Continuity) ──
+  // ── desktop: one indicator that slides to the hovered / active link ──
   const listRef = useRef<HTMLUListElement>(null);
   const [hover, setHover] = useState<string | null>(null);
   const [pill, setPill] = useState<{ x: number; w: number } | null>(null);
@@ -51,12 +50,22 @@ export function PublicHeader() {
   useIsoLayoutEffect(() => {
     const measure = () => {
       const el = target ? listRef.current?.querySelector<HTMLElement>(`[data-nav="${target}"]`) : null;
-      setPill(el ? { x: el.offsetLeft + 12, w: el.offsetWidth - 24 } : null);
+      const li = el?.parentElement;
+      setPill(el && li ? { x: li.offsetLeft + 14, w: li.offsetWidth - 28 } : null);
     };
     measure();
     window.addEventListener('resize', measure);
     return () => window.removeEventListener('resize', measure);
   }, [target, lang]);
+
+  // ── the bar gains a hairline once the page has moved ──
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const on = () => setScrolled(window.scrollY > 8);
+    on();
+    window.addEventListener('scroll', on, { passive: true });
+    return () => window.removeEventListener('scroll', on);
+  }, []);
 
   // ── menu: Esc closes, focus is trapped inside and returns to the trigger, the page keeps its scroll ──
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -85,11 +94,16 @@ export function PublicHeader() {
         first.focus();
       }
     };
+    // the menu only exists below the desktop breakpoint: leaving it closes the menu
+    const wide = window.matchMedia('(min-width: 1024px)');
+    const onWide = () => wide.matches && close();
+    wide.addEventListener('change', onWide);
     document.addEventListener('keydown', onKey);
     document.documentElement.style.overflow = 'hidden';
     const id = window.setTimeout(() => menuRef.current?.querySelector<HTMLElement>('.sm-link')?.focus(), 60);
     return () => {
       window.clearTimeout(id);
+      wide.removeEventListener('change', onWide);
       document.removeEventListener('keydown', onKey);
       document.documentElement.style.overflow = '';
     };
@@ -99,27 +113,26 @@ export function PublicHeader() {
 
   return (
     <header className="sticky top-0 z-40">
-      {/* Honest status strip — present on every public page */}
-      <div className="on-dark border-b border-charcoal/10 bg-charcoal text-on-dark">
-        <div className="mx-auto flex max-w-[1680px] items-center justify-between gap-3 px-4 py-1.5 text-xs md:px-8 xl:px-12">
-          <p className="flex min-w-0 items-center gap-2">
-            <span className="shrink-0 rounded-xs bg-orange px-1.5 py-0.5 font-mono text-[10.5px] font-bold tracking-[0.08em] whitespace-nowrap text-charcoal">{LIVE ? t('2027 ОНЫ ДУГААР', '2027 EDITION') : t('ТӨСЛИЙН КОНЦЕПЦ', 'PROJECT CONCEPT')}</span>
-            <span className="truncate text-on-dark-muted">
-              {LIVE ? cta.status : t(EVENT.monthLabel) + ' · ' + t(EVENT.dateStatus) + ' · ' + cta.status}
-            </span>
+      {/* Presentation build only: every page says it is a concept with fictional data. */}
+      {!LIVE && (
+        <div className="on-dark bg-charcoal text-on-dark">
+          <p className="wrap flex items-center gap-2 py-1.5 text-xs">
+            <span className="shrink-0 rounded-xs bg-orange px-1.5 py-0.5 text-[11px] font-bold whitespace-nowrap text-charcoal">{t('ТӨСЛИЙН КОНЦЕПЦ', 'PROJECT CONCEPT')}</span>
+            <span className="truncate text-on-dark-muted">{cta.status}</span>
           </p>
         </div>
-      </div>
-      <div className="relative border-b border-line bg-cream/95 backdrop-blur-[2px]">
-        <nav className="mx-auto flex h-16 max-w-[1680px] items-center justify-between gap-4 px-4 md:px-8 xl:px-12" aria-label={t('Үндсэн цэс', 'Main menu')}>
-          <Link href="/" className="-m-1 rounded p-1 transition-transform duration-200 hover:-rotate-2" aria-label={t('HACK THE DARKHAN нүүр хуудас', 'HACK THE DARKHAN homepage')}>
+      )}
+      <div className={cx('site-bar relative border-b bg-cream/85 backdrop-blur-md transition-colors duration-300', scrolled ? 'border-line' : 'border-transparent')}>
+        <nav className="wrap flex h-16 items-center justify-between gap-4" aria-label={t('Үндсэн цэс', 'Main menu')}>
+          <Link href="/" className="-m-1 rounded-md p-1" aria-label={t('HACK THE DARKHAN нүүр хуудас', 'HACK THE DARKHAN homepage')}>
             <Wordmark />
           </Link>
-          <ul ref={listRef} className="relative hidden items-center lg:flex" onMouseLeave={() => setHover(null)}>
+          <ul ref={listRef} className="relative hidden items-center gap-1 lg:flex" onMouseLeave={() => setHover(null)}>
+            <span aria-hidden className="nav-pill" style={{ '--pill-x': `${pill?.x ?? 0}px`, '--pill-w': pill?.w ?? 0, opacity: pill ? 1 : 0 } as CSSProperties} />
             {NAV.map((n) => {
               const active = pathname === n.href;
               return (
-                <li key={n.href}>
+                <li key={n.href} className="relative">
                   <Link
                     href={n.href}
                     data-nav={n.href}
@@ -127,23 +140,27 @@ export function PublicHeader() {
                     onMouseEnter={() => setHover(n.href)}
                     onFocus={() => setHover(n.href)}
                     onBlur={() => setHover(null)}
-                    className={cx('inline-flex min-h-11 items-center px-3 text-[0.9375rem] font-semibold transition-colors duration-200', active || hover === n.href ? 'text-charcoal' : 'text-muted')}
+                    className={cx('inline-flex h-9 items-center rounded-full px-3.5 text-[0.9rem] font-medium whitespace-nowrap transition-colors duration-200', active ? 'text-charcoal' : 'text-muted hover:text-charcoal')}
                   >
-                    {t(n.label)}
+                    {t(n.short ?? n.label)}
                   </Link>
                 </li>
               );
             })}
-            <span aria-hidden className="nav-pill" style={{ '--pill-x': `${pill?.x ?? 0}px`, '--pill-w': pill?.w ?? 0, opacity: pill ? 1 : 0 } as CSSProperties} />
           </ul>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
+            {showLogin && (
+              <Link href="/login" className="btn btn-sm btn-ghost hidden sm:inline-flex">
+                {t('Нэвтрэх', 'Sign in')}
+              </Link>
+            )}
             <Link href={cta.href} className="btn btn-sm btn-primary">
               {cta.label}
             </Link>
             <button
               ref={triggerRef}
               type="button"
-              className="burger inline-flex h-11 items-center gap-3 rounded-sm border border-line-strong px-3 transition-colors hover:border-charcoal"
+              className="burger inline-flex size-11 items-center justify-center rounded-md transition-colors hover:bg-cream-deep lg:hidden"
               aria-expanded={open}
               aria-controls="site-menu"
               aria-label={t('Цэс нээх', 'Open menu')}
@@ -152,9 +169,6 @@ export function PublicHeader() {
                 setOpenOn(pathname);
               }}
             >
-              <span aria-hidden className="hidden text-[0.9375rem] font-semibold sm:inline">
-                {t('Цэс', 'Menu')}
-              </span>
               <span aria-hidden className="flex flex-col gap-1.5">
                 <i />
                 <i />
@@ -162,71 +176,59 @@ export function PublicHeader() {
             </button>
           </div>
         </nav>
-        {/* reading progress (scroll-driven, decorative) */}
-        <span aria-hidden className="scroll-progress absolute inset-x-0 bottom-[-1px] h-[2px] bg-orange" />
       </div>
 
       {/* Full-screen menu: three rays burst from the trigger corner and become the surface. */}
       <div ref={menuRef} id="site-menu" role="dialog" aria-modal="true" aria-label={t('Сайтын цэс', 'Site menu')} data-open={open ? '' : undefined} inert={!open} className="site-menu on-dark text-on-dark">
         <RayBurst phase={open ? 'cover' : 'idle'} origin="tr" className="burst-menu" />
         <div className="sm-surface" />
-        <div className="relative z-10 mx-auto flex h-full max-w-[1680px] flex-col px-4 md:px-8 xl:px-12">
-          <div className="sm-item flex h-[6.5rem] shrink-0 items-end justify-between pb-3" style={{ '--i': 0 } as CSSProperties}>
-            <p className="eyebrow text-on-dark-muted">
-              {t(EVENT.monthLabel)} · {t(EVENT.city)}
-            </p>
-            <button type="button" onClick={close} className="inline-flex h-11 items-center gap-3 rounded-sm border border-charcoal-3 px-3 text-[0.9375rem] font-semibold transition-colors hover:border-on-dark" aria-label={t('Цэс хаах', 'Close menu')}>
-              <span aria-hidden className="hidden sm:inline">
-                {t('Хаах', 'Close')}
-              </span>
-              <X className="size-5" aria-hidden />
+        <div className="wrap relative z-10 flex h-full flex-col">
+          <div className="sm-item flex h-16 shrink-0 items-center justify-between" style={{ '--i': 0 } as CSSProperties}>
+            <Wordmark invert />
+            <button type="button" onClick={close} className="-mr-2 inline-flex size-11 items-center justify-center rounded-md transition-colors hover:bg-charcoal-3" aria-label={t('Цэс хаах', 'Close menu')}>
+              <X className="size-6" aria-hidden />
             </button>
           </div>
 
-          <div className="grid min-h-0 flex-1 gap-6 overflow-y-auto border-t border-charcoal-3 lg:grid-cols-12 lg:overflow-visible">
-            <ul className="sm-list self-center py-4 lg:col-span-7" onMouseLeave={() => setPreview(null)}>
+          <div className="grid min-h-0 flex-1 gap-6 overflow-y-auto md:grid-cols-12">
+            <ul className="sm-list self-center py-4 md:col-span-7" onMouseLeave={() => setPreview(null)}>
               {MENU.map((m, i) => {
                 const active = pathname === m.href;
                 return (
-                  <li key={m.href} className="sm-item" style={{ '--i': i + 1 } as CSSProperties}>
+                  <li key={m.href} className="sm-item border-b border-charcoal-3" style={{ '--i': i + 1 } as CSSProperties}>
                     <Link
                       href={m.href}
                       aria-current={active ? 'page' : undefined}
                       onClick={active ? close : undefined}
                       onMouseEnter={() => setPreview(m.href)}
                       onFocus={() => setPreview(m.href)}
-                      className="sm-link group flex items-baseline gap-4 py-1 outline-offset-4 sm:gap-6"
+                      className="sm-link group flex min-h-14 items-center justify-between gap-4 outline-offset-4"
                     >
-                      <span className="w-6 font-mono text-xs text-on-dark-muted tabular-nums">{String(i).padStart(2, '0')}</span>
-                      <span className="sm-label font-display text-[clamp(2.6rem,min(9.5vw,10.5svh),6.75rem)] leading-[0.92] font-extrabold uppercase">{t(m.label)}</span>
-                      <ArrowUpRight className="size-6 self-center text-on-dark-muted opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100" aria-hidden />
+                      <span className="sm-label text-[clamp(1.5rem,6.4vw,2.25rem)] leading-tight font-semibold tracking-[-0.02em]">{t(m.label)}</span>
+                      <ArrowUpRight className={cx('size-5 shrink-0 transition-opacity duration-200', active ? 'text-orange' : 'text-on-dark-muted opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100')} aria-hidden />
                     </Link>
                   </li>
                 );
               })}
             </ul>
 
-            {/* preview: the mark re-arranges itself for the destination under the pointer */}
-            <div aria-hidden className="sm-item relative hidden items-center justify-center lg:col-span-5 lg:flex" style={{ '--i': 3 } as CSSProperties}>
-              <MiniSculpture pose={shown.pose} className="aspect-square w-[min(100%,58svh)] text-orange" />
-              <p key={shown.href} className="swap-in font-display absolute bottom-[8%] left-0 text-3xl leading-none font-extrabold uppercase">
-                {t(shown.note)}
-              </p>
+            {/* the mark re-arranges itself for the destination in focus */}
+            <div aria-hidden className="sm-item relative hidden items-center justify-center md:col-span-5 md:flex" style={{ '--i': 3 } as CSSProperties}>
+              <MiniSculpture pose={shown.pose} className="aspect-square w-[min(100%,46svh)] text-orange" />
             </div>
           </div>
 
-          <div className="sm-item flex shrink-0 flex-wrap items-center justify-between gap-4 border-t border-charcoal-3 py-5" style={{ '--i': MENU.length + 1 } as CSSProperties}>
-            <span className="flex items-center gap-4">
-              <MiniSculpture pose={shown.pose} className="size-12 text-orange lg:hidden" />
-            </span>
-            <span className="flex items-center gap-2">
-              <Link href="/about#proposal" onClick={pathname === '/about' ? close : undefined} className="btn border border-charcoal-3 text-on-dark hover:border-on-dark">
-                {t('Төслийн санал', 'Proposal')}
+          <div className="sm-item grid shrink-0 grid-cols-2 items-center gap-2 py-5" style={{ '--i': MENU.length + 1 } as CSSProperties}>
+            {showLogin ? (
+              <Link href="/login" onClick={pathname === '/login' ? close : undefined} className="btn btn-lg border border-charcoal-3 text-on-dark hover:border-on-dark">
+                {t('Нэвтрэх', 'Sign in')}
               </Link>
-              <Link href={cta.href} onClick={pathname === cta.href ? close : undefined} className="btn btn-primary">
-                {cta.label}
-              </Link>
-            </span>
+            ) : (
+              <MiniSculpture pose={shown.pose} className="size-12 text-orange md:hidden" />
+            )}
+            <Link href={cta.href} onClick={pathname === cta.href ? close : undefined} className={cx('btn btn-lg btn-primary', !showLogin && 'col-start-2 justify-self-end')}>
+              {cta.label}
+            </Link>
           </div>
         </div>
       </div>

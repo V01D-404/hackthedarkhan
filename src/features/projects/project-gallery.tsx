@@ -25,15 +25,14 @@ export function ProjectsIntro() {
   if (LIVE)
     return (
       <>
-        <p className="eyebrow text-muted">{t('Төслийн галерей', 'Project gallery')}</p>
-        <h1 className="display-xl mt-4 text-[clamp(3rem,9vw,6.5rem)]">{t('Экспо.', 'Expo.')}</h1>
-        <p className="mt-6 max-w-2xl text-lg leading-8 text-muted">{t('Зөвшөөрөлтэй, баталгаажсан төслүүд энд гарна.', 'Projects appear here once results are published.')}</p>
+        <h1 className="text-[clamp(2rem,1.3rem+3vw,3.5rem)] leading-[1.05] font-bold tracking-[-0.03em]">{t('Төслүүд', 'Projects')}</h1>
+        <p className="mt-4 max-w-xl text-[1.0625rem] leading-7 text-muted">{t('Зөвшөөрөлтэй, баталгаажсан төслүүд энд гарна.', 'Projects appear here once results are published.')}</p>
       </>
     );
   return (
     <>
-      <p className="eyebrow text-muted">{t('Төслийн галерей · зохиомол', 'Project gallery · fictional')}</p>
-      <h1 className="display-xl mt-4 text-[clamp(3rem,9vw,6.5rem)]">{t('Экспогийн жишээ.', 'An expo preview.')}</h1>
+      <p className="text-sm font-medium text-muted">{t('Төслийн галерей · зохиомол', 'Project gallery · fictional')}</p>
+      <h1 className="mt-2 text-[clamp(2rem,1.3rem+3vw,3.5rem)] leading-[1.05] font-bold tracking-[-0.03em]">{t('Экспогийн жишээ', 'An expo preview')}</h1>
       <p className="mt-6 max-w-2xl text-lg leading-8 text-muted">
         {lang === 'mn' ? (
           <>
@@ -62,7 +61,7 @@ function LivePublishedResults() {
   return (
     <OpsState error={error} loading={!data}>
       {!!data?.results.length && (
-        <section aria-labelledby="official-results-h" className="mb-10 rounded-lg border border-charcoal bg-paper p-5 sm:p-6">
+        <section aria-labelledby="official-results-h" className="mb-10 rounded-lg border border-line-strong bg-paper p-5 sm:p-6">
           <h2 id="official-results-h" className="flex items-center gap-2 text-lg font-bold">
             <Trophy className="size-5 text-orange-ink" aria-hidden /> {t('Албан ёсны үр дүн', 'Official results')}
           </h2>
@@ -97,13 +96,13 @@ export function ProjectGallery() {
   const leaderIds = new Set(leaders.map((x) => x.leader?.project.id).filter(Boolean));
 
   const chip = (active: boolean) =>
-    cx('inline-flex min-h-11 items-center gap-2 rounded-sm border px-3.5 text-sm font-semibold transition-colors', active ? 'border-charcoal bg-charcoal text-paper' : 'border-line-strong bg-paper text-charcoal hover:border-charcoal');
+    cx('inline-flex min-h-11 items-center gap-2 rounded-sm border px-3.5 text-sm font-semibold transition-colors', active ? 'border-line-strong bg-charcoal text-paper' : 'border-line-strong bg-paper text-charcoal hover:border-line-strong');
 
   return (
     <StoreGate>
       {LIVE && <LivePublishedResults />}
       {!LIVE && state.resultsPublished && (
-        <section aria-labelledby="results-h" className="anim-rise mb-10 rounded-lg border border-charcoal bg-paper p-5 sm:p-6">
+        <section aria-labelledby="results-h" className="anim-rise mb-10 rounded-lg border border-line-strong bg-paper p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 id="results-h" className="flex items-center gap-2 text-lg font-bold">
               <Trophy className="size-5 text-orange-ink" aria-hidden /> {t('DEMO үр дүн', 'DEMO results')}
@@ -192,12 +191,12 @@ export function ProjectGallery() {
             const K = KIND[p.kind];
             const res = projectResult(state, p.id);
             return (
-              <li key={p.id} className={cx('anim-rise flex flex-col rounded-lg border bg-paper p-5', leaderIds.has(p.id) ? 'border-charcoal ring-2 ring-orange' : 'border-line')}>
+              <li key={p.id} className={cx('anim-rise flex flex-col rounded-lg border bg-paper p-5', leaderIds.has(p.id) ? 'border-line-strong ring-2 ring-orange' : 'border-line')}>
                 <div className="flex items-center justify-between gap-2">
                   <TrackTag id={p.category} />
                   <DemoTag />
                 </div>
-                <h3 className="font-display mt-4 text-2xl leading-[1.02] font-extrabold uppercase">{t(p.title)}</h3>
+                <h3 className="mt-4 text-2xl leading-[1.02] font-bold tracking-[-0.02em]">{t(p.title)}</h3>
                 <p className="mt-1 text-sm font-semibold text-muted">{team ? t(team.name) : '—'}</p>
                 <p className="mt-3 line-clamp-3 text-[0.9375rem] leading-6">{t(p.solution)}</p>
                 <div className="mt-auto flex flex-wrap items-center gap-2 pt-5">

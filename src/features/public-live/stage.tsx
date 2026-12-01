@@ -70,7 +70,7 @@ export function StageDisplay() {
                 <p className="font-display mt-2 text-[22vw] leading-[0.85] font-black tabular-nums lg:text-[13vw]" aria-live="off">{pad(Math.floor(left / 3600))}:{pad(Math.floor((left % 3600) / 60))}<span className="text-orange">:{pad(left % 60)}</span></p>
               </>
             ) : (
-              <p className="font-display text-7xl leading-none font-black uppercase md:text-9xl">{t('Бүтээцгээе.', 'Let’s build.')}</p>
+              <p className="font-display text-[clamp(2.75rem,17vw,4.5rem)] leading-none font-black uppercase md:text-9xl">{t('Бүтээцгээе.', 'Let’s build.')}</p>
             )}
             {data?.stage.message && <p className="mt-6 max-w-4xl text-3xl leading-snug font-semibold md:text-4xl">{data.stage.message}</p>}
           </div>

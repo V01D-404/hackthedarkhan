@@ -91,15 +91,15 @@ export function TarvagaGuide() {
 
   return (
     <div ref={dock} className="tarvaga-dock">
-      <button ref={launcher} type="button" hidden={open} onClick={() => setOpen(true)} className="tarvaga-launcher items-center gap-2 rounded-full border-2 border-charcoal bg-orange py-1 pr-4 pl-2 font-bold shadow-[3px_3px_0_var(--color-charcoal)]" aria-expanded={open} aria-controls={open ? panelId : undefined}>
+      <button ref={launcher} type="button" hidden={open} onClick={() => setOpen(true)} className="tarvaga-launcher items-center gap-2 rounded-full border border-line-strong bg-paper py-1 pr-4 pl-1.5 text-sm font-semibold shadow-[0_8px_24px_-12px_rgb(23_23_23/0.35)]" aria-expanded={open} aria-controls={open ? panelId : undefined}>
         <Image src={ASSETS.mascot.src} alt="" width={25} height={36} className="object-contain" />
         Тарвагаас асуу
       </button>
       {open && (
-        <section id={panelId} role="region" aria-label="Tarvaga AI" onKeyDown={(event) => { if (event.key === 'Escape') close(); }} className="tarvaga-panel overflow-hidden border-2 border-charcoal bg-paper shadow-[5px_5px_0_var(--color-charcoal)]">
-          <header className="flex items-center gap-3 border-b border-charcoal bg-cream px-3 py-2">
+        <section id={panelId} role="region" aria-label="Tarvaga AI" onKeyDown={(event) => { if (event.key === 'Escape') close(); }} className="tarvaga-panel overflow-hidden border border-line-strong bg-paper shadow-[0_16px_40px_-20px_rgb(23_23_23/0.4)]">
+          <header className="flex items-center gap-3 border-b border-line-strong bg-cream px-3 py-2">
             <Image src={ASSETS.mascot.src} alt="" width={24} height={35} className="object-contain" />
-            <h2 className="grow font-display text-2xl font-black">Tarvaga AI</h2>
+            <h2 className="grow font-display text-2xl font-bold">Tarvaga AI</h2>
             <button ref={closeButton} type="button" onClick={close} className="grid size-11 shrink-0 place-items-center rounded border border-line-strong" aria-label="Хаах"><X size={20} aria-hidden /></button>
           </header>
           <div ref={history} className="tarvaga-history space-y-2 overflow-y-auto overscroll-contain p-3" role="log" aria-label="Харилцан яриа" aria-live="polite">

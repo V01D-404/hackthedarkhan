@@ -515,13 +515,13 @@ function Submitted({ project, onEdit }: { project: Project; onEdit: () => void }
   return (
     <div className="anim-rise grid gap-6 xl:grid-cols-12">
       <div className="xl:col-span-8">
-        <div role="status" className="rounded-lg border-2 border-charcoal bg-paper p-6">
+        <div role="status" className="rounded-lg border border-line-strong bg-paper p-6">
           <div className="flex flex-wrap items-center gap-2">
             <StatusTag tone="success">{t('Илгээсэн', 'Submitted')} {project.submittedAt}</StatusTag>
             <TrackTag id={project.category} long />
             <DemoTag />
           </div>
-          <h2 className="font-display mt-4 text-4xl leading-none font-extrabold uppercase">{t(project.title)}</h2>
+          <h2 className="mt-4 text-4xl leading-none font-bold tracking-[-0.02em]">{t(project.title)}</h2>
           <dl className="mt-5 grid gap-4 sm:grid-cols-2">
             <div>
               <dt className="eyebrow text-muted">{t('Асуудал', 'Problem')}</dt>

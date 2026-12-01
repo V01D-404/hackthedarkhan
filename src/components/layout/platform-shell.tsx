@@ -1,10 +1,10 @@
 'use client';
 
-import { ChevronRight, ClipboardCheck, Gavel, Home, KeyRound, LifeBuoy, LayoutDashboard, LayoutGrid, LogOut, MessagesSquare, Monitor, Package, QrCode, RotateCcw, Send, ShieldAlert, Sparkles, UserPlus, UserRound, Users, WifiOff } from 'lucide-react';
+import { ClipboardCheck, Gavel, Home, KeyRound, LifeBuoy, LayoutDashboard, LayoutGrid, LogOut, MessagesSquare, Monitor, Package, QrCode, RotateCcw, Send, ShieldAlert, Sparkles, UserPlus, UserRound, Users, WifiOff } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useState, type ReactNode } from 'react';
-import { BrandMark } from '@/components/brand/brand';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { BrandMark, Wordmark } from '@/components/brand/brand';
 import { PageEnter } from '@/components/motion/reveal';
 import { ConfirmDialog } from '@/components/ui/dialog';
 import { cx } from '@/components/ui/primitives';
@@ -77,7 +77,7 @@ function RoleSwitcher({ current }: { current: Workspace }) {
       <label htmlFor="role-switch" className="sr-only">
         {t('Дүр солих (симуляц — нэвтрэлт биш)', 'Switch role (simulation — not a login)')}
       </label>
-      <span aria-hidden className="hidden font-mono text-[11px] font-semibold tracking-[0.06em] text-muted uppercase xl:inline">
+      <span aria-hidden className="hidden text-xs font-medium text-muted xl:inline">
         {t('Дүр', 'Role')}
       </span>
       <select id="role-switch" value={current.id} onChange={(e) => router.push(WORKSPACES.find((w) => w.id === e.target.value)!.home)} className="input min-h-11 w-auto py-2 pr-8 text-sm font-semibold">
@@ -91,29 +91,36 @@ function RoleSwitcher({ current }: { current: Workspace }) {
   );
 }
 
-function UserMenu() {
-  const { user, refresh } = useDemo();
+function SignOutButton() {
+  const { refresh } = useDemo();
   const { t } = useLang();
   const router = useRouter();
+  return (
+    <button
+      type="button"
+      className="inline-flex size-11 shrink-0 items-center justify-center rounded-md text-muted transition-colors hover:bg-cream-deep hover:text-charcoal"
+      aria-label={t('Гарах', 'Sign out')}
+      onClick={async () => {
+        await signOut();
+        await refresh();
+        router.replace('/');
+      }}
+    >
+      <LogOut className="size-4" aria-hidden />
+    </button>
+  );
+}
+
+function UserMenu() {
+  const { user } = useDemo();
   if (!user) return null;
   return (
     <div className="flex items-center gap-1">
-      <Link href="/account" className="btn btn-sm btn-ghost max-w-44" title={user.email}>
+      <Link href="/account" className="btn btn-sm btn-ghost max-w-40" title={user.email}>
         <UserRound className="size-4 shrink-0" aria-hidden />
         <span className="truncate">{user.displayName}</span>
       </Link>
-      <button
-        type="button"
-        className="btn btn-sm btn-ghost px-2.5"
-        aria-label={t('Гарах', 'Sign out')}
-        onClick={async () => {
-          await signOut();
-          await refresh();
-          router.replace('/');
-        }}
-      >
-        <LogOut className="size-4" aria-hidden />
-      </button>
+      <SignOutButton />
     </div>
   );
 }
@@ -171,7 +178,7 @@ function LiveGate({ ws, children }: { ws: Workspace; children: ReactNode }) {
     );
   if (offline && !user)
     return (
-      <div role="alert" className="anim-rise mx-auto max-w-md rounded-lg border-2 border-danger bg-paper p-6 text-center">
+      <div role="alert" className="anim-rise mx-auto max-w-md surface p-8 text-center">
         <WifiOff className="mx-auto size-8 text-danger" aria-hidden />
         <p className="mt-3 text-lg font-bold">{t('Сервертэй холбогдож чадсангүй', 'Could not reach the server')}</p>
         <p className="mt-1 text-sm text-muted">{t('Бодит өгөгдлийг харуулах боломжгүй байна. Зохиомол өгөгдөл харуулахгүй.', 'Real data cannot be shown right now. No placeholder data is displayed.')}</p>
@@ -182,8 +189,8 @@ function LiveGate({ ws, children }: { ws: Workspace; children: ReactNode }) {
     );
   if (!allowed(ws, user?.roles) && user?.mfa?.staffPending)
     return (
-      <div role="alert" className="anim-rise mx-auto max-w-md rounded-lg border-2 border-charcoal bg-paper p-6 text-center">
-        <KeyRound className="mx-auto size-8 text-cobalt" aria-hidden />
+      <div role="alert" className="anim-rise mx-auto max-w-md surface p-8 text-center">
+        <KeyRound className="mx-auto size-8 text-orange-ink" aria-hidden />
         <p className="mt-3 text-lg font-bold">{t('Хоёр алхамт баталгаажуулалт шаардлагатай', 'Two-step verification required')}</p>
         <p className="mt-1 text-sm text-muted">{t('Ажилтны эрх нээгдэхийн тулд баталгаажуулах аппын кодоо оруулна уу.', 'Enter the code from your authenticator app to unlock staff access.')}</p>
         <Link href="/account#security" className="btn btn-primary mt-4">{t('Код оруулах', 'Enter code')}</Link>
@@ -191,7 +198,7 @@ function LiveGate({ ws, children }: { ws: Workspace; children: ReactNode }) {
     );
   if (!allowed(ws, user?.roles))
     return (
-      <div role="alert" className="anim-rise mx-auto max-w-md rounded-lg border-2 border-charcoal bg-paper p-6 text-center">
+      <div role="alert" className="anim-rise mx-auto max-w-md surface p-8 text-center">
         <ShieldAlert className="mx-auto size-8 text-orange-ink" aria-hidden />
         <p className="mt-3 text-lg font-bold">{t('Энэ хэсэгт нэвтрэх эрхгүй', 'You do not have access to this area')}</p>
         <p className="mt-1 text-sm text-muted">{t('Эрхийг зөвхөн зохион байгуулагч, администратор олгоно.', 'Access is granted only by an organizer or administrator.')}</p>
@@ -203,135 +210,166 @@ function LiveGate({ ws, children }: { ws: Workspace; children: ReactNode }) {
   return <>{children}</>;
 }
 
+/** Sidebar navigation: workspaces the user may open, one marker that slides to the active page. */
+function SideNav({ visible, ws }: { visible: Workspace[]; ws: Workspace }) {
+  const pathname = usePathname();
+  const { t } = useLang();
+  const ref = useRef<HTMLElement>(null);
+  const [marker, setMarker] = useState<{ y: number; h: number } | null>(null);
+  useEffect(() => {
+    const measure = () => {
+      const el = ref.current?.querySelector<HTMLElement>('[aria-current="page"]');
+      setMarker(el ? { y: el.offsetTop, h: el.offsetHeight } : null);
+    };
+    measure();
+    // labels and groups arrive with the session and the fonts: follow every size change of the list
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    if (ro && ref.current) ro.observe(ref.current);
+    return () => ro?.disconnect();
+  }, [pathname, visible.length]);
+  return (
+    <nav ref={ref} aria-label={t('Дүрийн ажлын орчин', 'Role workspaces')} className="relative">
+      <span aria-hidden className="side-marker" style={{ '--marker-y': `${marker?.y ?? 0}px`, height: marker?.h ?? 0, opacity: marker ? 1 : 0 } as CSSProperties} />
+      {visible.map((w) => (
+        <div key={w.id} className="mb-5">
+          {visible.length > 1 && <p className={cx('mb-1 px-3 text-xs font-medium transition-colors', w.id === ws.id ? 'text-charcoal' : 'text-muted')}>{t(w.label)}</p>}
+          <ul>
+            {w.links.map((x) => {
+              const active = pathname === x.href;
+              return (
+                <li key={x.href}>
+                  <Link href={x.href} aria-current={active ? 'page' : undefined} className={cx('nav-item relative flex min-h-10 items-center gap-3 rounded-md px-3 text-[0.9rem] font-medium transition-colors', active ? 'text-charcoal' : 'text-muted hover:text-charcoal')}>
+                    <x.icon className={cx('size-[1.125rem] shrink-0', active ? 'text-orange-ink' : '')} aria-hidden />
+                    {t(x.label)}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+    </nav>
+  );
+}
+
 export function PlatformShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const ws = workspaceFor(pathname);
   const { recoveredFromCorruption, user, extra, offline } = useDemo();
   const { t } = useLang();
   const visible = WORKSPACES.filter((w) => allowed(w, user?.roles));
+  const lifecycle = LIVE ? t(lifecycleLabel(extra?.lifecycle)) : null;
 
   return (
-    <div className="min-h-dvh">
-      {/* Persistent status strip: DEMO in presentation mode, lifecycle in live mode */}
-      <div className="sticky top-0 z-40">
-        <div className="on-dark bg-charcoal text-on-dark">
-          <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-3 px-4 py-1.5 text-xs md:px-6">
-            <p className="flex min-w-0 items-center gap-2">
-              {LIVE ? (
-                <>
-                  <span className="shrink-0 rounded-xs bg-orange px-1.5 py-0.5 font-mono text-[10.5px] font-bold tracking-[0.08em] whitespace-nowrap text-charcoal uppercase">{t(lifecycleLabel(extra?.lifecycle))}</span>
-                  <span className="hidden truncate text-on-dark-muted sm:inline">
-                    {user?.isFixture ? t('Зохиомол туршилтын бүртгэл · бодит оролцогч биш', 'Fictional test account · not a real participant') : t('Огноо, байршил баталгаажаагүй', 'Date and venue not confirmed')}
-                  </span>
-                </>
-              ) : (
-                <>
-                  <span className="shrink-0 rounded-xs bg-orange px-1.5 py-0.5 font-mono text-[10.5px] font-bold tracking-[0.08em] whitespace-nowrap text-charcoal">{t('DEMO / ТӨСЛИЙН КОНЦЕПЦ', 'DEMO / PROJECT CONCEPT')}</span>
-                  <span className="hidden truncate text-on-dark-muted sm:inline">{t('Зохиомол өгөгдөл · зөвхөн энэ браузерт · нэвтрэлт, сервер, бодит бүртгэл байхгүй', 'Fictional data · this browser only · no login, server or real registration')}</span>
-                </>
-              )}
-            </p>
-            <div className="flex shrink-0 items-center gap-2">
-              <DemoResetButton />
+    <div className="min-h-dvh lg:grid lg:grid-cols-[15.5rem_minmax(0,1fr)]">
+      {/* Desktop sidebar */}
+      <aside className="sticky top-0 hidden h-dvh flex-col border-r border-line bg-paper lg:flex" aria-label={t('Ажлын орчин', 'Workspaces')}>
+        <div className="flex h-16 shrink-0 items-center px-5">
+          <Link href="/" className="-m-1 rounded-md p-1" aria-label={t('Олон нийтийн сайт руу буцах', 'Back to the public site')}>
+            <Wordmark size="sm" />
+          </Link>
+        </div>
+        <div className="scroll-region min-h-0 flex-1 overflow-y-auto px-2.5 py-3">
+          <SideNav visible={visible} ws={ws} />
+          {!LIVE && <p className="mt-2 border-t border-line px-3 pt-4 text-xs leading-5 text-muted">{t('Дүр солих нь нэвтрэлт биш — танилцуулгын симуляц.', 'Switching roles is not a login — it is a presentation simulation.')}</p>}
+        </div>
+        {LIVE && user && (
+          <div className="shrink-0 border-t border-line p-2.5">
+            <div className="flex items-center gap-1">
+              <Link href="/account" className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-md px-2.5 transition-colors hover:bg-cream-deep" title={user.email}>
+                <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-orange-soft text-sm font-semibold text-orange-ink">
+                  {user.displayName.trim().charAt(0).toUpperCase()}
+                </span>
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-semibold">{user.displayName}</span>
+                  <span className="block truncate text-xs text-muted">{t('Тохиргоо', 'Settings')}</span>
+                </span>
+              </Link>
+              <SignOutButton />
             </div>
           </div>
+        )}
+      </aside>
+
+      <div className="min-w-0">
+        <div className="sticky top-0 z-40">
+          {!LIVE && (
+            <div className="on-dark bg-charcoal text-on-dark">
+              <div className="flex items-center justify-between gap-3 px-4 py-1.5 text-xs md:px-6">
+                <p className="flex min-w-0 items-center gap-2">
+                  <span className="shrink-0 rounded-xs bg-orange px-1.5 py-0.5 text-[11px] font-bold whitespace-nowrap text-charcoal">{t('DEMO / ТӨСЛИЙН КОНЦЕПЦ', 'DEMO / PROJECT CONCEPT')}</span>
+                  <span className="hidden truncate text-on-dark-muted sm:inline">{t('Зохиомол өгөгдөл · зөвхөн энэ браузерт · нэвтрэлт, сервер, бодит бүртгэл байхгүй', 'Fictional data · this browser only · no login, server or real registration')}</span>
+                </p>
+                <DemoResetButton />
+              </div>
+            </div>
+          )}
           {recoveredFromCorruption && (
-            <p role="status" className="border-t border-charcoal-3 bg-warning-soft px-4 py-1.5 text-center text-xs font-semibold text-warning">
+            <p role="status" className="bg-warning-soft px-4 py-1.5 text-center text-xs font-semibold text-warning">
               {t('Хадгалсан demo өгөгдөл уншигдахгүй байсан тул анхны төлөвт аюулгүй сэргээлээ.', 'Saved demo data could not be read, so the demo was safely reset to its starting state.')}
             </p>
           )}
           {LIVE && offline && user && (
-            <p role="alert" className="border-t border-charcoal-3 bg-danger-soft px-4 py-1.5 text-center text-xs font-semibold text-danger">
+            <p role="alert" className="bg-danger-soft px-4 py-1.5 text-center text-xs font-semibold text-danger">
               {t('Сервертэй холболт тасарлаа — харагдаж буй өгөгдөл хуучирсан байж болно.', 'Connection to the server was lost — what you see may be out of date.')}
             </p>
           )}
-        </div>
 
-        <header className="border-b border-line bg-cream/95 backdrop-blur-[2px]">
-          <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-3 px-4 md:px-6">
-            <div className="flex min-w-0 items-center gap-3">
-              <Link href="/" className="-m-1 flex items-center gap-2 rounded p-1" aria-label={t('Олон нийтийн сайт руу буцах', 'Back to the public site')}>
-                <BrandMark size={28} />
-                <span className="font-display hidden text-[15px] leading-[0.85] font-extrabold uppercase sm:block">
-                  Hack the
-                  <br />
-                  Darkhan
-                </span>
-              </Link>
-              <span aria-hidden className="hidden h-8 w-px bg-line-strong sm:block" />
-              <nav aria-label={t('Байршил', 'Breadcrumb')} className="min-w-0">
-                <ol className="flex items-center gap-1 text-sm">
-                  <li className="hidden text-muted md:block">Эвентийн хэсэг</li>
-                  <li aria-hidden className="hidden text-muted md:block">
-                    <ChevronRight className="size-4" />
-                  </li>
-                  <li key={ws.id} className="anim-rise hidden truncate font-bold sm:block">
-                    {t(ws.label)}
-                  </li>
-                </ol>
-              </nav>
+          <header className="border-b border-line bg-cream/90 backdrop-blur-md">
+            <div className="flex h-14 items-center justify-between gap-3 px-4 md:px-6 lg:h-16 lg:px-8">
+              <div className="flex min-w-0 items-center gap-3">
+                <Link href="/" className="-m-1 rounded-md p-1 lg:hidden" aria-label={t('Олон нийтийн сайт руу буцах', 'Back to the public site')}>
+                  <BrandMark size={28} />
+                </Link>
+                <p key={ws.id} className="anim-rise truncate text-sm font-semibold lg:text-[0.9375rem]">
+                  {t(ws.label)}
+                </p>
+                {lifecycle && (
+                  <span className="hidden shrink-0 items-center gap-1.5 rounded-full border border-line bg-paper px-2.5 py-0.5 text-xs font-medium text-muted sm:inline-flex">
+                    <span aria-hidden className="size-1.5 rounded-full bg-orange" />
+                    {lifecycle}
+                  </span>
+                )}
+                {LIVE && user?.isFixture && <span className="hidden truncate text-xs text-muted xl:inline">{t('Зохиомол туршилтын бүртгэл · бодит оролцогч биш', 'Fictional test account · not a real participant')}</span>}
+              </div>
+              <div className="flex items-center gap-2">
+                {LIVE ? (
+                  <div className="lg:hidden">
+                    <UserMenu />
+                  </div>
+                ) : (
+                  <>
+                    <RoleSwitcher current={ws} />
+                    <Link href="/demo" className="btn btn-sm btn-ghost hidden md:inline-flex">
+                      <ClipboardCheck className="size-4" aria-hidden /> {t('Аялал', 'Tour')}
+                    </Link>
+                  </>
+                )}
+              </div>
             </div>
-            <div className="flex items-center gap-2">
-              {LIVE ? (
-                <UserMenu />
-              ) : (
-                <>
-                  <RoleSwitcher current={ws} />
-                  <Link href="/demo" className="btn btn-sm btn-ghost hidden md:inline-flex">
-                    <ClipboardCheck className="size-4" aria-hidden /> {t('Аялал', 'Tour')}
-                  </Link>
-                </>
-              )}
-            </div>
-          </div>
-          {/* Mobile: workspaces (live) or the current workspace's pages as tabs — never hidden */}
-          {(LIVE || ws.links.length > 1) && (
-            <nav aria-label={t(`${ws.label.mn} хуудсууд`, `${ws.label.en} pages`)} className="scroll-region overflow-x-auto border-t border-line lg:hidden">
-              <ul className="flex min-w-max gap-1 px-3">
-                {(LIVE ? visible.flatMap((w) => w.links) : ws.links).map((x) => {
-                  const active = pathname === x.href;
-                  return (
-                    <li key={x.href}>
-                      <Link href={x.href} aria-current={active ? 'page' : undefined} className={cx('relative inline-flex min-h-11 items-center gap-2 px-3 text-sm font-semibold transition-colors', active ? 'text-charcoal' : 'text-muted')}>
-                        <x.icon className="size-4" aria-hidden />
-                        {t(x.label)}
-                        <span aria-hidden className={cx('absolute inset-x-2 bottom-0 h-0.5 origin-left bg-orange transition-transform duration-300', active ? 'scale-x-100' : 'scale-x-0')} />
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </nav>
-          )}
-        </header>
-      </div>
-
-      <div className="mx-auto flex max-w-[1440px] gap-6 px-4 md:px-6">
-        {/* Desktop side nav — grouped by role (Proximity + Common region) */}
-        <aside className="sticky top-[109px] hidden h-[calc(100dvh-109px)] w-56 shrink-0 overflow-y-auto py-6 lg:block" aria-label={t('Ажлын орчин', 'Workspaces')}>
-          <nav aria-label={t('Дүрийн ажлын орчин', 'Role workspaces')}>
-            {visible.map((w) => (
-              <div key={w.id} className="mb-4">
-                <p className={cx('eyebrow mb-1 px-2 transition-colors', w.id === ws.id ? 'text-charcoal' : 'text-muted')}>{t(w.label)}</p>
-                <ul>
-                  {w.links.map((x) => {
+            {/* Below the desktop breakpoint the same pages are a scrolling tab row — never hidden */}
+            {(LIVE || ws.links.length > 1) && (
+              <nav aria-label={t(`${ws.label.mn} хуудсууд`, `${ws.label.en} pages`)} className="scroll-region overflow-x-auto border-t border-line lg:hidden">
+                <ul className="flex min-w-max gap-1 px-2">
+                  {(LIVE ? visible.flatMap((w) => w.links) : ws.links).map((x) => {
                     const active = pathname === x.href;
                     return (
                       <li key={x.href}>
-                        <Link href={x.href} aria-current={active ? 'page' : undefined} className={cx('nav-item flex min-h-10 items-center gap-2.5 overflow-hidden rounded-sm px-2.5 text-sm font-semibold', active ? 'bg-charcoal text-paper' : 'text-charcoal/80 hover:bg-cream-deep hover:text-charcoal')}>
-                          <x.icon className={cx('size-4', active ? 'text-orange' : 'text-muted')} aria-hidden />
+                        <Link href={x.href} aria-current={active ? 'page' : undefined} className={cx('relative inline-flex min-h-11 items-center gap-2 px-3 text-sm font-medium transition-colors', active ? 'text-charcoal' : 'text-muted')}>
+                          <x.icon className={cx('size-4', active && 'text-orange-ink')} aria-hidden />
                           {t(x.label)}
+                          <span aria-hidden className={cx('absolute inset-x-3 bottom-0 h-0.5 origin-left rounded-full bg-orange transition-transform duration-300', active ? 'scale-x-100' : 'scale-x-0')} />
                         </Link>
                       </li>
                     );
                   })}
                 </ul>
-              </div>
-            ))}
-          </nav>
-          {!LIVE && <p className="mt-6 border-t border-line px-2 pt-4 text-xs leading-5 text-muted">{t('Дүр солих нь нэвтрэлт биш — танилцуулгын симуляц.', 'Switching roles is not a login — it is a presentation simulation.')}</p>}
-        </aside>
-        <main id="main" tabIndex={-1} className="min-w-0 flex-1 py-6 outline-none lg:py-8">
+              </nav>
+            )}
+          </header>
+        </div>
+
+        <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[1180px] min-w-0 px-4 py-6 outline-none md:px-6 lg:px-8 lg:py-8">
           <PageEnter>{LIVE ? <LiveGate ws={ws}>{children}</LiveGate> : children}</PageEnter>
           <TourSpacer />
         </main>
@@ -341,16 +379,16 @@ export function PlatformShell({ children }: { children: ReactNode }) {
   );
 }
 
-export function PageHeader({ eyebrow, title, lede, actions, status }: { eyebrow: ReactNode; title: ReactNode; lede?: ReactNode; actions?: ReactNode; status?: ReactNode }) {
+/** Page title inside the platform. `eyebrow` is accepted for older callers and no longer shown. */
+export function PageHeader({ title, lede, actions, status }: { eyebrow?: ReactNode; title: ReactNode; lede?: ReactNode; actions?: ReactNode; status?: ReactNode }) {
   return (
-    <div className="mb-6 flex flex-col gap-4 border-b border-line pb-6 lg:flex-row lg:items-end lg:justify-between">
+    <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
       <div className="min-w-0">
-        <p className="eyebrow flex flex-wrap items-center gap-2 text-muted">
-          {eyebrow}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          <h1 className="h-page">{title}</h1>
           {status}
-        </p>
-        <h1 className="font-display mt-2 text-[2.25rem] leading-[0.95] font-extrabold uppercase sm:text-[2.6rem]">{title}</h1>
-        {lede && <p className="mt-2 max-w-2xl text-[0.9375rem] leading-6 text-muted">{lede}</p>}
+        </div>
+        {lede && <p className="mt-1.5 max-w-2xl text-[0.9375rem] leading-6 text-muted">{lede}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </div>

@@ -37,8 +37,7 @@ export function GuardianPage() {
   };
   return (
     <section className="mx-auto max-w-2xl px-4 py-14 md:py-20">
-      <p className="eyebrow text-muted">HACK THE DARKHAN 2027</p>
-      <h1 className="font-display mt-2 text-5xl leading-none font-black uppercase">{t('Асран хамгаалагчийн зөвшөөрөл', 'Guardian consent')}</h1>
+      <h1 className="h-page">{t('Асран хамгаалагчийн зөвшөөрөл', 'Guardian consent')}</h1>
       {token === null ? (
         <div aria-busy="true" className="skeleton mt-6 h-40 rounded-md" />
       ) : !token || (error && !view) ? (
@@ -48,11 +47,11 @@ export function GuardianPage() {
       ) : done ? (
         <p role="status" className="mt-6 rounded-md border-2 border-success bg-success-soft p-4 font-semibold text-success">{t(done)}</p>
       ) : view.withdrawn ? (
-        <p role="status" className="mt-6 rounded-md border border-charcoal p-4">{t('Энэ зөвшөөрлийг цуцалсан байна.', 'This consent has been withdrawn.')}</p>
+        <p role="status" className="mt-6 rounded-md border border-line-strong p-4">{t('Энэ зөвшөөрлийг цуцалсан байна.', 'This consent has been withdrawn.')}</p>
       ) : (
         <form className="mt-6 space-y-5" onSubmit={(e) => { e.preventDefault(); void decide(e.currentTarget, 'confirm'); }}>
           <p className="text-lg">{t(`${view.participant} HACK THE DARKHAN хакатонд оролцохоор бүртгүүлж, таныг асран хамгаалагчаар нэрлэсэн.`, `${view.participant} registered for HACK THE DARKHAN and named you as their guardian.`)}</p>
-          <div className="rounded-md border-2 border-charcoal bg-paper p-4">
+          <div className="rounded-md border border-line-strong bg-paper p-4">
             <p className="flex flex-wrap items-center gap-2 font-bold"><ShieldCheck className="size-5 text-cobalt" aria-hidden />{view.policy ? (lang === 'mn' ? view.policy.titleMn : view.policy.titleEn) : t('Зөвшөөрлийн нөхцөл', 'Consent terms')}
               <StatusTag tone={view.policy?.approved ? 'success' : 'warning'}>{view.policy?.approved ? t('Батлагдсан', 'Approved') : 'DRAFT'}</StatusTag><span className="font-mono text-xs text-muted">v{view.policyVersion}</span></p>
             <div className="mt-2 max-h-72 overflow-y-auto whitespace-pre-wrap text-sm">{view.policy ? (lang === 'mn' ? view.policy.bodyMn : view.policy.bodyEn) : t('Нэг өдрийн (ойролцоогоор 12 цаг) хакатон Дарханд, хонохгүй. Огноо, байршил, аюулгүй байдлын дүрэм баталгаажаагүй, зохион байгуулагч тантай холбогдож тайлбарлана. Хүүхдийн хоол, харшил, яаралтай холбоо барих мэдээлэл зөвхөн эрх бүхий зохион байгуулагчид харагдана.', 'A one-day (about 12 hours) onsite hackathon in Darkhan, no overnight stay. Date, venue and safety rules are not yet confirmed; an organizer will contact you. Food, allergy and emergency information is visible only to authorised organizers.')}</div>

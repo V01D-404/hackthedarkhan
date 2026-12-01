@@ -17,7 +17,7 @@ type Target = { p: THREE.Vector3; q: THREE.Quaternion; s: number; c: THREE.Color
 
 const DEG = Math.PI / 180;
 const ORANGE = new THREE.Color('#f04416');
-const TRACK_COLORS = [new THREE.Color('#2a2724'), new THREE.Color('#0648ae'), new THREE.Color('#f04416')];
+const TRACK_COLORS = [new THREE.Color('#2a2724'), new THREE.Color('#a39e96'), new THREE.Color('#f04416')];
 const CAM_Z = 10;
 const FOV = 28;
 const WORLD_H = 2 * CAM_Z * Math.tan((FOV * DEG) / 2);

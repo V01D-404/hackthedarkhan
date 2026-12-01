@@ -38,6 +38,8 @@ test('5-minute tour: apply → team → QR → submit → judge → organizer', 
   await expect(qr).toBeVisible();
 
   // The QR is real: decode the rendered pixels and compare with the opaque token.
+  // Centre it first: the fixed tour bar and the toast sit over the bottom edge of a phone screen.
+  await qr.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
   const png = PNG.sync.read(await qr.screenshot());
   const decoded = jsQR(new Uint8ClampedArray(png.data), png.width, png.height);
   expect(decoded?.data).toBe('HTD-DEMO-A7F2');

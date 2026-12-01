@@ -1,58 +1,138 @@
 'use client';
 
+// Public event information read from the server: facts (date, venue), tracks and the published
+// programme. Nothing here is static: an unconfirmed date or venue is shown as not announced yet.
 import Link from 'next/link';
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight, CalendarDays, MapPin, Ticket } from 'lucide-react';
+import { TRACK_COPY } from '@/components/public/sections';
+import { Reveal } from '@/components/motion/reveal';
+import { cx } from '@/components/ui/primitives';
+import { useRegistrationEntry } from '@/features/landing/entry-action';
 import { OpsState, useOps } from '@/features/ops/kit';
 import { useDemo } from '@/lib/demo/store';
 import { useLang } from '@/lib/i18n/lang';
+import type { CategoryId } from '@/lib/demo/types';
 
-type PublicEvent = {
+export type PublicEvent = {
   facts: { dateConfirmed: boolean; eventDate: string; venueConfirmed: boolean; venueName: string; capacity: number };
   schedulePublished: boolean;
   schedule: { id: string; startsAt: string; titleMn: string; titleEn: string }[];
 };
 
-export function LiveEventFacts() {
+function FactSkeleton() {
+  return <span aria-hidden className="skeleton mt-2 block h-6 w-32 rounded-md" />;
+}
+
+/** Date, venue and registration status in one quiet band. */
+export function LiveEventFacts({ className }: { className?: string }) {
   const { t } = useLang();
   const { data, error } = useOps<PublicEvent>('public', 30_000);
+  const entry = useRegistrationEntry();
+  const pending = !data && !error;
+  const facts = [
+    { icon: CalendarDays, label: t('Хэзээ', 'When'), value: data ? (data.facts.dateConfirmed ? data.facts.eventDate : t('Удахгүй зарлана', 'To be announced')) : null },
+    { icon: MapPin, label: t('Хаана', 'Where'), value: data ? (data.facts.venueConfirmed ? data.facts.venueName : t('Дархан · танхим удахгүй', 'Darkhan · venue to be announced')) : null },
+    { icon: Ticket, label: t('Бүртгэл', 'Registration'), value: entry.status },
+  ];
   return (
-    <div className="lg:col-span-5 lg:col-start-8">
-      <OpsState error={error} loading={!data}>
-        {data && <dl className="grid grid-cols-2 border-y border-charcoal bg-cream/70">
-          <div className="min-w-0 px-3 py-4"><dt className="eyebrow text-muted">{t('Хэзээ', 'When')}</dt><dd className="font-display mt-2 break-words text-2xl font-extrabold">{data.facts.dateConfirmed ? data.facts.eventDate : t('Удахгүй зарлана', 'To be announced')}</dd></div>
-          <div className="min-w-0 border-l border-charcoal px-3 py-4"><dt className="eyebrow text-muted">{t('Хаана', 'Where')}</dt><dd className="font-display mt-2 break-words text-2xl font-extrabold">{data.facts.venueConfirmed ? data.facts.venueName : t('Дархан · танхим хүлээгдэж байна', 'Darkhan · venue pending')}</dd></div>
-        </dl>}
-      </OpsState>
-    </div>
+    <dl className={cx('surface grid divide-y divide-line sm:grid-cols-3 sm:divide-x sm:divide-y-0', className)} aria-busy={pending}>
+      {facts.map(({ icon: Icon, label, value }) => (
+        <div key={label} className="flex min-w-0 items-start gap-3 px-5 py-4">
+          <Icon className="mt-0.5 size-5 shrink-0 text-orange-ink" aria-hidden />
+          <div className="min-w-0">
+            <dt className="text-[0.8125rem] font-medium text-muted">{label}</dt>
+            {value ? <dd className="mt-0.5 font-semibold break-words">{value}</dd> : error ? <dd className="mt-0.5 font-semibold text-muted">{t('Одоогоор харуулах боломжгүй', 'Unavailable right now')}</dd> : <FactSkeleton />}
+          </div>
+        </div>
+      ))}
+    </dl>
   );
 }
 
-export function LiveTrackList() {
+/** The tracks as they are configured for the event. `detail` adds example ideas (tracks page). */
+export function LiveTrackList({ detail = false }: { detail?: boolean }) {
   const { t, lang } = useLang();
   const { extra, hydrated, offline } = useDemo();
   const tracks = (extra?.trackSeats ?? []).filter((track) => !track.archived);
   return (
     <OpsState error={offline ? 'unavailable' : null} loading={!hydrated}>
-      {tracks.length ? <ul aria-label={t('Бүтээх чиглэлүүд', 'Build tracks')} className="border-t border-charcoal">
-        {tracks.map((track, i) => <li id={track.id} key={track.id} className="scroll-mt-24 flex min-w-0 items-center gap-4 border-b border-charcoal py-5">
-          <span aria-hidden className="shrink-0 font-mono text-sm text-muted">{String(i + 1).padStart(2, '0')}</span>
-          <div className="min-w-0 flex-1"><h3 className="font-display break-words text-[clamp(1.75rem,4vw,3.75rem)] leading-none font-extrabold">{lang === 'mn' ? track.name : track.nameEn || track.name}</h3>
-          <p className="mt-2 text-sm text-muted">{track.capacity} {t('суудлын багтаамж', 'seat capacity')}</p></div>
-          <Link href="/apply" aria-label={t('Хакатоны бүртгэл', 'Event enrollment')} className="btn btn-outline shrink-0"><ArrowUpRight className="size-5" aria-hidden /></Link>
-        </li>)}
-      </ul> : <p className="text-muted">{t('Чиглэлүүдийг удахгүй нийтэлнэ.', 'Tracks will be published soon.')}</p>}
+      {tracks.length ? (
+        <Reveal as="ul" stagger aria-label={t('Бүтээх чиглэлүүд', 'Build tracks')} className={cx('grid gap-4', tracks.length > 1 && 'md:grid-cols-2', tracks.length > 2 && 'lg:grid-cols-3')}>
+          {tracks.map((track) => {
+            const copy = TRACK_COPY[track.id as CategoryId] as (typeof TRACK_COPY)[CategoryId] | undefined;
+            const Icon = copy?.icon;
+            return (
+              <li id={track.id} key={track.id} className="card-lift surface flex min-w-0 scroll-mt-24 flex-col p-6">
+                <div className="flex items-center justify-between gap-3">
+                  {Icon ? (
+                    <span aria-hidden className="grid size-11 place-items-center rounded-md bg-orange-soft text-orange-ink">
+                      <Icon className="size-5" />
+                    </span>
+                  ) : (
+                    <span />
+                  )}
+                  <span className="text-[0.8125rem] font-medium text-muted tabular-nums">
+                    {track.capacity} {t('суудал', 'seats')}
+                  </span>
+                </div>
+                <h3 className="mt-5 text-xl leading-tight font-bold tracking-[-0.02em] break-words">{lang === 'mn' ? track.name : track.nameEn || track.name}</h3>
+                {copy && <p className="mt-2 text-[0.9375rem] leading-6 text-muted">{t(copy.lede)}</p>}
+                {detail && copy && (
+                  <>
+                    <ul className="mt-5 space-y-2 border-t border-line pt-5 text-sm">
+                      {copy.examples.map((ex) => (
+                        <li key={ex.mn} className="flex gap-2.5">
+                          <span aria-hidden className="mt-2 size-1.5 shrink-0 rounded-full bg-orange" />
+                          {t(ex)}
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="mt-5 text-sm leading-6 text-muted">{t(copy.forYou)}</p>
+                  </>
+                )}
+              </li>
+            );
+          })}
+        </Reveal>
+      ) : (
+        <p className="surface p-6 text-muted">{t('Чиглэлүүдийг удахгүй нийтэлнэ.', 'Tracks will be published soon.')}</p>
+      )}
     </OpsState>
   );
 }
 
-export function LiveProgrammePreview() {
+/** Published run of show as a timeline. `limit` shortens it for the home page. */
+export function LiveProgramme({ limit }: { limit?: number }) {
   const { t } = useLang();
   const { data, error } = useOps<PublicEvent>('public', 30_000);
-  return <OpsState error={error} loading={!data}>
-    {data?.schedulePublished && data.schedule.length ? <ol className="border-t border-charcoal">
-      {data.schedule.slice(0, 5).map((item) => <li key={item.id} className="grid grid-cols-[5rem_1fr] gap-4 border-b border-charcoal py-5 sm:grid-cols-[9rem_1fr]">
-        <time className="font-display text-3xl font-bold tabular-nums">{item.startsAt}</time><span className="font-display text-2xl font-bold">{t(item.titleMn, item.titleEn)}</span>
-      </li>)}
-    </ol> : <p className="font-display text-3xl font-bold">{t('Хөтөлбөр хараахан нийтлэгдээгүй байна.', 'The programme has not been published yet.')}</p>}
-  </OpsState>;
+  const items = data?.schedulePublished ? (limit ? data.schedule.slice(0, limit) : data.schedule) : [];
+  return (
+    <OpsState error={error} loading={!data}>
+      {items.length ? (
+        <Reveal as="ol" stagger className="timeline">
+          {items.map((item) => (
+            <li key={item.id} className="timeline-row grid grid-cols-[4.25rem_1.25rem_1fr] items-start gap-x-3 sm:grid-cols-[5.5rem_1.25rem_1fr] sm:gap-x-5">
+              <time dateTime={item.startsAt} className="pt-3.5 text-right font-semibold tabular-nums sm:text-lg">
+                {item.startsAt}
+              </time>
+              <span aria-hidden className="timeline-dot" />
+              <p className="border-b border-line py-3.5 font-medium sm:text-lg">{t(item.titleMn, item.titleEn)}</p>
+            </li>
+          ))}
+        </Reveal>
+      ) : (
+        <div className="surface flex flex-col items-start gap-3 p-6 sm:flex-row sm:items-center sm:justify-between">
+          <p className="font-medium">{t('Хөтөлбөр хараахан нийтлэгдээгүй байна.', 'The programme has not been published yet.')}</p>
+          {limit ? null : (
+            <Link href="/faq" className="btn btn-sm btn-outline">
+              {t('Түгээмэл асуулт', 'FAQ')} <ArrowUpRight className="size-4" aria-hidden />
+            </Link>
+          )}
+        </div>
+      )}
+    </OpsState>
+  );
 }
+
+/** Kept for existing imports. */
+export const LiveProgrammePreview = () => <LiveProgramme limit={5} />;

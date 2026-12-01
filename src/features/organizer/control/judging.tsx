@@ -17,8 +17,8 @@ export function JudgingTab({ d, run }: { d: any; run: Run }) {
   const slot = (kind: 'category' | 'grand', track: string, label: string, icon: React.ReactNode) => {
     const options = projects.filter((p) => ready(p) && (kind === 'grand' || p.track === track));
     return (
-      <div className="rounded-md border-2 border-charcoal bg-white p-4">
-        <p className="flex items-center gap-2 font-display text-lg font-black uppercase">{icon}{label}</p>
+      <div className="rounded-md border border-line-strong bg-white p-4">
+        <p className="flex items-center gap-2 text-lg font-bold tracking-[-0.02em]">{icon}{label}</p>
         <select aria-label={label} className="input mt-3" value={award(kind, track)} onChange={(e) => void run('setAward', { kind, trackId: track, projectId: e.target.value || null })}>
           <option value="">{t('— сонгоогүй —', '— not decided —')}</option>
           {options.map((p) => <option key={p.id} value={p.id}>{p.title} · {p.team} · {p.avg ?? '—'}</option>)}

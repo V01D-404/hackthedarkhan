@@ -93,3 +93,25 @@ is near the viewport, and clears the canvas otherwise, so reading a long covered
 Visual QA: `node scripts/qa-pages.mjs [baseUrl] [pages] [widths]` → `qa/screens/pages/`;
 `node scripts/qa-sheet.mjs <prefix> <out.png>` builds a contact sheet. Captured and inspected at
 360/390/768/1024/1440/1920 px: no console errors, no horizontal overflow.
+
+## Platform redesign (2026-12)
+
+One language: **assembly, convergence, continuity**. Not everything slides up and fades in.
+
+| Piece | Where | How |
+|---|---|---|
+| Brand assembly | home hero | WebGL rays grow from the shared tip and fan open (`engine.ts`); two hairline rings settle around it (`.hero-ring`); the headline rises line by line (`Split`). Registration is clickable from the first frame. |
+| Assembly, again | closing band of every public page, home call to action | `AssembleMark`: three SVG rays fly in and fan into the mark when scrolled into view (`.assemble`, CSS only). |
+| Navigation indicator | public bar | one 2 px line on the bar's edge slides to the hovered or current link (`.nav-pill`). |
+| Menu | below 1024 px | three rays burst from the trigger corner and become the surface; links arrive in order; the mini mark re-poses per destination. Esc, focus trap and focus return are unchanged. |
+| Sidebar marker | platform | one element slides between pages (`.side-marker`), measured with a ResizeObserver. |
+| Tabs | control center | the underline grows from the left on the selected tab. |
+| Steps | home | nodes joined by a line that draws from first to last (`.step-line.grow-x`). |
+| Timeline | programme | one continuous line with a node per row (`.timeline`). |
+| Cards | tracks, workspace | 3 px lift and a stronger hairline on hover (`.card-lift`); no shadow. |
+| Accordion | FAQ | plus turns into minus (`.acc-mark`); the answer opens with a short wipe. |
+| Form feedback | all forms | an invalid field settles with a short nudge (`.input[aria-invalid]`); busy buttons keep their stripe. |
+| Loading | everywhere | `.skeleton` shimmer in the shape of the content; never a blocking loader. |
+
+Removed: the dark status strip, the scroll-progress line, offset "sticker" shadows on buttons and cards, the
+viewport-high scroll scenes and oversized headlines on the live home and inner pages.

@@ -266,9 +266,9 @@ html.motion .poster-float {
 /* ── Navigation ── */
 .nav-pill {
   position: absolute;
-  bottom: 6px;
+  bottom: -14px;
   left: 0;
-  height: 3px;
+  height: 2px;
   width: 1px;
   background: var(--color-orange);
   transform-origin: 0 50%;
@@ -281,15 +281,15 @@ html.motion .poster-float {
 .burger i {
   display: block;
   width: 20px;
-  height: 2px;
+  height: 1.5px;
   background: currentColor;
   transition: transform var(--dur-base) var(--ease-out);
 }
 .burger[aria-expanded='true'] i:first-child {
-  transform: translate3d(0, 4px, 0) rotate(45deg);
+  transform: translate3d(0, 3.75px, 0) rotate(45deg);
 }
 .burger[aria-expanded='true'] i:last-child {
-  transform: translate3d(0, -4px, 0) rotate(-45deg);
+  transform: translate3d(0, -3.75px, 0) rotate(-45deg);
 }
 /* full-screen mobile menu: curtain wipe + staggered links */
 .menu-sheet {
@@ -340,16 +340,11 @@ html.motion .poster-float {
 }
 .btn-lg.btn-primary:hover:not(:disabled),
 .btn-lg.btn-dark:hover:not(:disabled) {
-  box-shadow: 4px 4px 0 0 var(--color-charcoal);
-  transform: translate3d(-2px, -2px, 0);
-}
-.btn-lg.btn-dark:hover:not(:disabled) {
-  box-shadow: 4px 4px 0 0 var(--color-orange);
+  transform: translate3d(0, -1px, 0);
 }
 .btn-lg.btn-primary:active:not(:disabled),
 .btn-lg.btn-dark:active:not(:disabled) {
-  box-shadow: 0 0 0 0 var(--color-charcoal);
-  transform: none;
+  transform: scale(0.98);
 }
 /* busy: an indeterminate bar along the bottom edge */
 @keyframes htd-busy {
@@ -517,20 +512,6 @@ details[open] > :not(summary) {
   transition:
     background-color var(--dur-fast) ease,
     color var(--dur-fast) ease;
-}
-.nav-item::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 20%;
-  bottom: 20%;
-  width: 3px;
-  background: var(--color-orange);
-  transform: scaleY(0);
-  transition: transform var(--dur-base) var(--ease-out);
-}
-.nav-item[aria-current='page']::before {
-  transform: scaleY(1);
 }
 .nav-item > svg {
   transition: transform var(--dur-fast) var(--ease-out);
@@ -866,5 +847,164 @@ html.motion details[open] > .answer {
 @media (prefers-reduced-motion: reduce) {
   .burst {
     display: none;
+  }
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   Platform redesign (2026-12): one motion language — assembly, convergence, continuity.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+/* Assembly: the three rays of the mark fly in from outside and fan open into the mark.
+   Markup: <Reveal y={0} className="assemble"><MiniSculpture pose={MARK_POSE} /></Reveal> */
+html.motion .assemble:not([data-in]) .mini-ray {
+  opacity: 0;
+}
+html.motion .assemble:not([data-in]) .mini-ray:nth-child(1) {
+  transform: translate(-27px, 78px) rotate(-96deg) scale(0.18) !important;
+}
+html.motion .assemble:not([data-in]) .mini-ray:nth-child(2) {
+  transform: translate(-70px, 70px) rotate(-43deg) scale(0.18) !important;
+}
+html.motion .assemble:not([data-in]) .mini-ray:nth-child(3) {
+  transform: translate(-78px, 27px) rotate(8deg) scale(0.18) !important;
+}
+.assemble .mini-ray {
+  transition:
+    transform 900ms var(--ease-out) calc(var(--i, 0) * 90ms + 80ms),
+    opacity 260ms ease calc(var(--i, 0) * 90ms + 80ms);
+}
+
+/* Hero: rings settle around the mark while it assembles. */
+@keyframes htd-ring {
+  from {
+    opacity: 0;
+    transform: scale(0.72);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+html.motion .hero-ring {
+  animation: htd-ring 1400ms var(--ease-out) both;
+  animation-delay: calc(500ms + var(--i, 0) * 140ms);
+}
+
+/* Cards: a quiet lift; the border does the work, not a shadow. */
+.card-lift {
+  transition:
+    transform var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) ease;
+}
+@media (hover: hover) {
+  .card-lift:hover {
+    transform: translate3d(0, -3px, 0);
+    border-color: var(--color-line-strong);
+  }
+}
+
+/* Timeline: one continuous line, a node per row. The line draws when the list arrives. */
+.timeline {
+  position: relative;
+}
+.timeline-row {
+  position: relative;
+}
+.timeline-dot {
+  position: relative;
+  align-self: stretch;
+  justify-self: center;
+  width: 1px;
+  background: var(--color-line-strong);
+}
+.timeline-dot::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 1.35rem;
+  width: 9px;
+  height: 9px;
+  margin-left: -4.5px;
+  border-radius: 999px;
+  background: var(--color-paper);
+  border: 2px solid var(--color-orange);
+}
+.timeline-row:first-child .timeline-dot {
+  background: linear-gradient(to bottom, transparent 1.35rem, var(--color-line-strong) 1.35rem);
+}
+.timeline-row:last-child .timeline-dot {
+  background: linear-gradient(to bottom, var(--color-line-strong) 1.35rem, transparent 1.35rem);
+}
+
+/* Steps: nodes joined by a line that draws from the first to the last. */
+.step-line {
+  position: absolute;
+  top: 1.375rem;
+  left: 2.75rem;
+  right: 0;
+  height: 1px;
+  background: var(--color-line-strong);
+}
+
+/* Accordion marker: plus that turns into a minus. */
+.acc-mark {
+  position: relative;
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+.acc-mark::before,
+.acc-mark::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 6.25px;
+  width: 14px;
+  height: 1.5px;
+  background: currentColor;
+  transition: transform var(--dur-base) var(--ease-out);
+}
+.acc-mark::after {
+  transform: rotate(90deg);
+}
+details[open] > summary .acc-mark::after {
+  transform: rotate(0deg);
+}
+
+/* Sidebar: the active marker is one element that slides between items. */
+.side-marker {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  border-radius: var(--radius-sm);
+  background: var(--color-cream-deep);
+  transform: translate3d(0, var(--marker-y, 0px), 0);
+  transition:
+    transform var(--dur-base) var(--ease-out),
+    opacity var(--dur-fast) ease;
+  pointer-events: none;
+}
+.side-marker::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 22%;
+  bottom: 22%;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--color-orange);
+}
+
+/* Form feedback: an invalid field settles with a short nudge; a status message unfolds. */
+html.motion .input[aria-invalid='true'] {
+  animation: htd-shake 320ms var(--ease-out) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .side-marker,
+  .card-lift,
+  .assemble .mini-ray {
+    transition: none;
   }
 }

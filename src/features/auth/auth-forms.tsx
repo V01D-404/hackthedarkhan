@@ -39,17 +39,16 @@ const LIFECYCLE_LABEL: Record<string, L> = {
 };
 export const lifecycleLabel = (v: string | undefined): L => (v && LIFECYCLE_LABEL[v]) || l('—', '—');
 
-function Shell({ eyebrow, title, children, aside }: { eyebrow: ReactNode; title: ReactNode; children: ReactNode; aside?: ReactNode }) {
+function Shell({ title, children, aside, media = true }: { eyebrow?: ReactNode; title: ReactNode; children: ReactNode; aside?: ReactNode; media?: boolean }) {
   return (
     <section className="border-b border-line">
-      <Container className="grid items-center gap-8 py-10 lg:grid-cols-[minmax(0,27rem)_1fr] lg:gap-14 lg:py-16">
-        <div className="rounded-xl border-2 border-charcoal bg-paper p-5 shadow-[5px_5px_0_var(--color-charcoal)] sm:p-8">
-          <p className="text-sm font-bold text-cobalt">{eyebrow}</p>
-          <h1 className="mt-2 font-display text-5xl leading-none font-black">{title}</h1>
-          {aside && <div className="mt-3 leading-relaxed text-muted">{aside}</div>}
+      <Container className={media ? 'grid items-center gap-8 py-10 lg:grid-cols-[minmax(0,26rem)_1fr] lg:gap-14 lg:py-16' : 'py-10 lg:py-14'}>
+        <div className={media ? 'surface p-6 sm:p-8' : 'surface mx-auto max-w-2xl p-6 sm:p-8'}>
+          <h1 className="h-page">{title}</h1>
+          {aside && <div className="mt-2 leading-relaxed text-muted">{aside}</div>}
           <div className="mt-6">{children}</div>
         </div>
-        <IntroPanel />
+        {media && <IntroPanel />}
       </Container>
     </section>
   );
@@ -80,7 +79,7 @@ function IntroPanel() {
   }, []);
 
   return (
-    <figure className="relative overflow-hidden rounded-xl border-2 border-charcoal bg-charcoal">
+    <figure className="relative overflow-hidden rounded-[18px] bg-charcoal">
       <div className="relative aspect-video">
         {failed ? (
           <Image src="/media/htd-intro-poster.webp" alt="Hack the Darkhan-ийн танилцуулгын дүрс" fill sizes="(min-width: 1024px) 52vw, 100vw" className="object-contain" />
@@ -169,7 +168,7 @@ function Divider() {
   return (
     <div className="flex items-center gap-3" role="separator">
       <span className="h-px flex-1 bg-line-strong" />
-      <span className="eyebrow text-muted">{t('эсвэл', 'or')}</span>
+      <span className="text-sm text-muted">{t('эсвэл', 'or')}</span>
       <span className="h-px flex-1 bg-line-strong" />
     </div>
   );
@@ -218,11 +217,11 @@ function CheckInbox({ email, delivery, initialCooldown = 60, onBack }: { email: 
   const gmail = /@(gmail|googlemail)\.com$/i.test(email);
   return (
     <div role="status" className="anim-rise space-y-5">
-      <span className="grid size-14 place-items-center border-2 border-charcoal bg-orange text-charcoal">
+      <span className="grid size-12 place-items-center rounded-full bg-orange-soft text-orange-ink">
         <MailCheck className="size-7" aria-hidden />
       </span>
       <div>
-        <p className="font-display text-3xl leading-none font-extrabold uppercase">{t('Имэйлээ шалгана уу', 'Check your inbox')}</p>
+        <p className="text-xl leading-tight font-bold tracking-[-0.02em]">{t('Имэйлээ шалгана уу', 'Check your inbox')}</p>
         <p className="mt-3 leading-7">
           {t('Баталгаажуулах холбоосыг дараах хаяг руу илгээлээ:', 'We sent a verification link to:')} <strong className="break-all">{email}</strong>
         </p>
@@ -306,7 +305,7 @@ export function LoginForm() {
     );
   };
   return (
-    <Shell eyebrow={t('Платформ', 'Platform')} title={t('Нэвтрэх.', 'Sign in.')} aside={t('Баг, тасалбар, бүтээлээ нэг дороос удирдаарай.', 'Application, team, ticket and submission — one account.')}>
+    <Shell eyebrow={t('Платформ', 'Platform')} title={t('Нэвтрэх', 'Sign in')} aside={t('Баг, тасалбар, бүтээлээ нэг дороос удирдаарай.', 'Application, team, ticket and submission — one account.')}>
       {mfaStep ? (
         <div className="space-y-4">
           <p className="text-sm">{t('Хоёр алхамт баталгаажуулалт идэвхтэй. Апп дээрх 6 оронтой кодоо оруулна уу.', 'Two-step verification is on. Enter the 6-digit code from your app.')}</p>
@@ -360,13 +359,13 @@ export function RegisterForm() {
     );
   };
   return (
-    <Shell eyebrow={t('Платформ', 'Platform')} title={t('Бүртгэл.', 'Join.')} aside={t('Имэйлээ баталгаажуулаад бүртгэлээ ашиглана. Хакатонд оролцох бүртгэл тусдаа нээгдэнэ.', 'Name, email, password — then confirm your email. Applying to the hackathon is a separate step inside the platform.')}>
+    <Shell eyebrow={t('Платформ', 'Platform')} title={t('Бүртгэл үүсгэх', 'Create an account')} aside={t('Имэйлээ баталгаажуулаад бүртгэлээ ашиглана. Хакатонд оролцох бүртгэл тусдаа нээгдэнэ.', 'Name, email, password — then confirm your email. Applying to the hackathon is a separate step inside the platform.')}>
       {sent ? (
         <CheckInbox email={sent.email} delivery={sent.delivery} initialCooldown={sent.cooldown} onBack={() => setSent(null)} />
       ) : (
         <div className="space-y-4">
           {inviteOnly ? (
-            <p role="status" className="rounded-md border border-charcoal bg-paper p-3 text-sm">{t('Нийтийн бүртгэл одоогоор хаалттай. Хаалттай туршилтын урилга авсан бол имэйлээ болон кодоо оруулна уу.', 'Public sign-up is closed. If you received a private testing invitation, enter your email and code.')} <Link href="/login" className="link-underline font-semibold">{t('Нэвтрэх', 'Sign in')}</Link></p>
+            <p role="status" className="rounded-md border border-line-strong bg-paper p-3 text-sm">{t('Нийтийн бүртгэл одоогоор хаалттай. Хаалттай туршилтын урилга авсан бол имэйлээ болон кодоо оруулна уу.', 'Public sign-up is closed. If you received a private testing invitation, enter your email and code.')} <Link href="/login" className="link-underline font-semibold">{t('Нэвтрэх', 'Sign in')}</Link></p>
           ) : <GoogleButton />}
           <form onSubmit={onSubmit} className="space-y-4" noValidate>
             {inviteOnly && <Field id="inviteCode" required autoComplete="off" maxLength={20} label={t('Урилгын код', 'Invitation code')} hint={t('Жишээ: ABCD-EFGH-JKLM. Зөвхөн урилга ирсэн имэйлд ажиллана.', 'e.g. ABCD-EFGH-JKLM. Works only for the invited address.')} />}
@@ -429,7 +428,7 @@ export function VerifyView() {
   };
 
   return (
-    <Shell eyebrow={t('Бүртгэл', 'Account')} title={t('Имэйл баталгаажуулах.', 'Verify email.')}>
+    <Shell eyebrow={t('Бүртгэл', 'Account')} title={t('Имэйл баталгаажуулах', 'Verify email')}>
       <div aria-live="polite" className="min-h-40">
         {state.kind === 'working' && (
           <div role="status" className="space-y-4">
@@ -439,10 +438,10 @@ export function VerifyView() {
         )}
         {state.kind === 'done' && (
           <div role="status" className="anim-rise space-y-4">
-            <span className="grid size-14 place-items-center border-2 border-charcoal bg-orange text-charcoal">
+            <span className="grid size-12 place-items-center rounded-full bg-orange-soft text-orange-ink">
               <ShieldCheck className="size-7" aria-hidden />
             </span>
-            <p className="font-display text-3xl leading-none font-extrabold uppercase">{t('Баталгаажлаа', 'Verified')}</p>
+            <p className="text-xl leading-tight font-bold tracking-[-0.02em]">{t('Баталгаажлаа', 'Verified')}</p>
             <p className="leading-7">{t(state.message)}</p>
             <Link href={state.to} className="btn btn-primary btn-lg w-full">
               {t('Самбар руу орох', 'Go to dashboard')} <ArrowRight className="size-5" aria-hidden />
@@ -487,10 +486,10 @@ export function ForgotForm() {
   const { busy, error, run } = useSubmit();
   const [done, setDone] = useState<L | null>(null);
   return (
-    <Shell eyebrow={t('Бүртгэл', 'Account')} title={t('Нууц үг сэргээх.', 'Reset password.')} aside={t('Бүртгэлтэй имэйлээ оруулбал нууц үг шинэчлэх холбоос илгээнэ.', 'Enter your account email and we will send a link to choose a new password.')}>
+    <Shell eyebrow={t('Бүртгэл', 'Account')} title={t('Нууц үг сэргээх', 'Reset password')} aside={t('Бүртгэлтэй имэйлээ оруулбал нууц үг шинэчлэх холбоос илгээнэ.', 'Enter your account email and we will send a link to choose a new password.')}>
       {done ? (
         <div role="status" className="anim-rise space-y-4">
-          <span className="grid size-14 place-items-center border-2 border-charcoal bg-orange text-charcoal">
+          <span className="grid size-12 place-items-center rounded-full bg-orange-soft text-orange-ink">
             <MailCheck className="size-7" aria-hidden />
           </span>
           <p className="text-lg font-bold">{t(done)}</p>
@@ -534,10 +533,10 @@ export function ResetForm() {
   const [done, setDone] = useState<L | null>(null);
   const [dead, setDead] = useState(false);
   return (
-    <Shell eyebrow={t('Бүртгэл', 'Account')} title={t('Шинэ нууц үг.', 'New password.')}>
+    <Shell eyebrow={t('Бүртгэл', 'Account')} title={t('Шинэ нууц үг', 'New password')}>
       {done ? (
         <div role="status" className="anim-rise space-y-4">
-          <span className="grid size-14 place-items-center border-2 border-charcoal bg-orange text-charcoal">
+          <span className="grid size-12 place-items-center rounded-full bg-orange-soft text-orange-ink">
             <ShieldCheck className="size-7" aria-hidden />
           </span>
           <p className="text-lg font-bold">{t(done)}</p>
@@ -592,14 +591,14 @@ export function AccountPanel() {
   useEffect(() => {
     if (hydrated && !user) router.replace('/login?next=/account');
   }, [hydrated, user, router]);
-  if (!user) return <Shell eyebrow={t('Бүртгэл', 'Account')} title="…">{null}</Shell>;
+  if (!user) return <Shell media={false} title={<span className="skeleton inline-block h-8 w-48 rounded-md align-middle" />}>{null}</Shell>;
   return (
     <Shell
-      eyebrow={t('Бүртгэл', 'Account')}
+      media={false}
       title={user.displayName}
       aside={
         <span className="flex flex-wrap items-center gap-2">
-          <span className="font-mono text-sm">{user.email}</span>
+          <span className="min-w-0 text-sm break-all">{user.email}</span>
           <StatusTag tone={user.emailVerified ? 'success' : 'pending'}>{user.emailVerified ? t('Баталгаажсан', 'Verified') : t('Баталгаажаагүй', 'Unverified')}</StatusTag>
           {user.roles.map((r) => (
             <StatusTag key={r} tone="neutral">
@@ -613,7 +612,7 @@ export function AccountPanel() {
         {!user.emailVerified && (
           <button
             type="button"
-            className="btn btn-cobalt w-full"
+            className="btn btn-dark w-full"
             onClick={async () => {
               const r = await post('resend', {});
               notify(r.message, r.ok ? 'success' : 'error');

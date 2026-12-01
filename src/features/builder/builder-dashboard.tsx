@@ -17,6 +17,7 @@ import { useDemo } from '@/lib/demo/store';
 import { NotificationList } from '@/features/support/support-panel';
 import { TarvagaGuide } from '@/features/guide/tarvaga-guide';
 import { TicketCard } from '@/features/ticket/ticket-card';
+import { LiveProgramme } from '@/features/landing/published-event';
 import { l } from '@/lib/i18n/core';
 import { useLang } from '@/lib/i18n/lang';
 
@@ -33,7 +34,6 @@ export function BuilderDashboard() {
   return (
     <>
       <TarvagaGuide />
-      <Image src={ASSETS.mascot.src} alt="" width={48} height={70} className="mb-2 h-16 w-auto motion-safe:animate-[workshop-arrive_.55s_ease-out]" />
       <PageHeader eyebrow="Бүтээгч" status={LIVE ? undefined : <DemoTag />} title={me || user ? 'Сайн уу, ' + (me?.displayName ?? user?.displayName) : 'Бүтээгчийн самбар'}
         lede={LIVE ? undefined : t('Тасалбар, баг, хуваарь, илгээлт — нэг дор. Бүх мэдээлэл зохиомол, зөвхөн энэ браузерт.', 'Ticket, team, schedule and submission in one place. Everything is fictional and stays in this browser.')} />
       <StoreGate>{me && (!LIVE || me.status === 'accepted') ? <Dashboard /> : <NoApplicant />}</StoreGate>
@@ -73,26 +73,32 @@ function Dashboard() {
   return (
     <div className="grid gap-6 xl:grid-cols-12">
       <div className="space-y-6 xl:col-span-8">
-        {/* Closure: partial progress makes the whole journey legible */}
+        {LIVE && <EventDayPanel hasProject={!!project} submitted={project?.status === 'submitted'} />}
+
+        {/* Readiness: the whole journey on one line */}
         <Panel
-          title={t('Бүтээгчийн дэвтэр', 'Readiness')}
-          eyebrow={t(`${done}/${steps.length} алхам`, `${done}/${steps.length} steps`)}
+          title={t('Бэлэн байдал', 'Readiness')}
           id="readiness"
           actions={
-            nextStep && (
-              <ButtonLink href={nextStep.href} variant="primary" size="sm">
-                {t('Дараагийн алхам', 'Next step')} <ArrowRight className="size-4" aria-hidden />
-              </ButtonLink>
-            )
+            <span className="flex items-center gap-3">
+              <span className="text-sm text-muted tabular-nums">
+                {done}/{steps.length}
+              </span>
+              {!LIVE && nextStep && (
+                <ButtonLink href={nextStep.href} variant="primary" size="sm">
+                  {t('Дараагийн алхам', 'Next step')} <ArrowRight className="size-4" aria-hidden />
+                </ButtonLink>
+              )}
+            </span>
           }
         >
           <ProgressBar value={done} max={steps.length} label={t('Бэлэн байдлын явц', 'Readiness progress')} tone="orange" />
-          <ol className="mt-5 grid gap-2 sm:grid-cols-5">
+          <ol className="mt-4 grid gap-x-4 gap-y-1 sm:grid-cols-2 lg:grid-cols-5">
             {steps.map((s, i) => (
               <li key={s.id}>
-                <Link href={s.href} className={cx('flex h-full items-start gap-2 rounded-md border p-3 text-sm transition-colors hover:border-charcoal', s.done ? 'border-charcoal bg-white' : 'border-dashed border-line-strong')}>
-                  {s.done ? <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" aria-hidden /> : <Circle className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden />}
-                  <span className={cx('leading-5', s.done ? 'font-semibold' : 'text-muted')}>
+                <Link href={s.href} className="flex min-h-11 items-start gap-2 rounded-md py-2 text-sm transition-colors hover:text-orange-ink">
+                  {s.done ? <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" aria-hidden /> : <Circle className="mt-0.5 size-4 shrink-0 text-line-strong" aria-hidden />}
+                  <span className={cx('leading-5', s.done ? 'font-medium' : 'text-muted')}>
                     <span className="sr-only">{s.done ? t('Хийгдсэн: ', 'Done: ') : t('Хүлээгдэж буй: ', 'Pending: ')}</span>
                     {i + 1}. {t(s.label)}
                   </span>
@@ -102,8 +108,6 @@ function Dashboard() {
           </ol>
         </Panel>
 
-        {LIVE && <EventDayPanel hasProject={!!project} submitted={project?.status === 'submitted'} />}
-
         <div className="grid gap-6 md:grid-cols-2">
           {/* Connectedness: roster chips are the same members shown in /builder/team */}
           <Panel
@@ -111,7 +115,7 @@ function Dashboard() {
             eyebrow={t('Баг', 'Team')}
             id="team"
             actions={
-              <ButtonLink href="/builder/team" variant="cobalt" size="sm">
+              <ButtonLink href="/builder/team" variant="outline" size="sm">
                 <Users className="size-4" aria-hidden /> {team ? t('Удирдах', 'Manage') : t('Баг бүрдүүлэх', 'Build a team')}
               </ButtonLink>
             }
@@ -130,8 +134,8 @@ function Dashboard() {
                     const m = members[i];
                     const inv = !m ? pending[i - members.length] : undefined;
                     return (
-                      <li key={i} className={cx('flex min-h-12 items-center gap-2 rounded-sm border px-3 text-sm', m ? 'border-charcoal bg-white font-semibold' : 'border-dashed border-line-strong text-muted')}>
-                        <span aria-hidden className={cx('size-2 rounded-[1px]', m ? (m.id === me.id ? 'bg-orange' : 'bg-charcoal') : 'bg-line')} />
+                      <li key={i} className={cx('flex min-h-11 items-center gap-2 rounded-md border px-3 text-sm', m ? 'border-line bg-cream font-medium' : 'border-dashed border-line-strong text-muted')}>
+                        <span aria-hidden className={cx('size-2 rounded-full', m ? (m.id === me.id ? 'bg-orange' : 'bg-charcoal') : 'bg-line-strong')} />
                         {m ? `${m.displayName}${m.id === me.id ? t(' (та)', ' (you)') : ''}` : inv ? t('Урилга хүлээгдэж буй', 'Invite pending') : t('Сул суудал', 'Open seat')}
                       </li>
                     );
@@ -148,7 +152,7 @@ function Dashboard() {
             eyebrow={t('Илгээлт', 'Submission')}
             id="project"
             actions={
-              <ButtonLink href="/builder/submit" variant="cobalt" size="sm">
+              <ButtonLink href="/builder/submit" variant="outline" size="sm">
                 <Send className="size-4" aria-hidden /> {project ? t('Нээх', 'Open') : t('Эхлэх', 'Start')}
               </ButtonLink>
             }
@@ -170,9 +174,9 @@ function Dashboard() {
         </div>
 
         <div className="grid gap-6 md:grid-cols-2">
-          <Panel title={t('Өдрийн хуваарь', 'Day schedule')} eyebrow={t('Санал · батлагдаагүй', 'Proposed · not approved')} id="schedule">
-            <ScheduleTimeline items={SCHEDULE.slice(1, 8)} dense />
-            <Link href="/schedule" className="text-sm font-semibold underline underline-offset-4">
+          <Panel title={t('Өдрийн хуваарь', 'Day schedule')} eyebrow={LIVE ? undefined : t('Санал · батлагдаагүй', 'Proposed · not approved')} id="schedule">
+            {LIVE ? <LiveProgramme limit={7} /> : <ScheduleTimeline items={SCHEDULE.slice(1, 8)} dense />}
+            <Link href="/schedule" className="link-underline mt-3 inline-flex min-h-9 items-center text-sm font-semibold">
               {t('Бүтэн хуваарь', 'Full schedule')}
             </Link>
           </Panel>
@@ -180,7 +184,7 @@ function Dashboard() {
             <ul className="divide-y divide-line">
               {(LIVE ? (extra?.announcements ?? []).map((a) => ({ t: a.at, title: l(a.title, a.title), body: l(a.body, a.body) })) : NOTICES).map((n) => (
                 <li key={n.title.en} className="flex gap-3 py-3 first:pt-0 last:pb-0">
-                  <Bell className="mt-0.5 size-4 shrink-0 text-cobalt" aria-hidden />
+                  <Bell className="mt-0.5 size-4 shrink-0 text-orange-ink" aria-hidden />
                   <div>
                     <p className="text-sm font-semibold">
                       <span className="font-mono text-muted">{n.t}</span> · {t(n.title)}
@@ -196,7 +200,7 @@ function Dashboard() {
 
       <div className="space-y-6 xl:col-span-4">
         {(!LIVE || me.ticketToken) && <div id="ticket"><TicketCard applicant={me} /></div>}
-        <Panel title="Merch" eyebrow={t('Концепц', 'Concept')} id="merch" bodyClassName="p-0">
+        {!LIVE && <Panel title="Merch" eyebrow={t('Концепц', 'Concept')} id="merch" bodyClassName="p-0">
           <div className="relative">
             <Image src={ASSETS.badges.src} width={ASSETS.badges.w} height={ASSETS.badges.h} alt={t('BUILDER, CREW бэйж ба тарвага стикер — концепц mockup', 'BUILDER and CREW badges and marmot stickers — concept mockup')} sizes="(min-width: 1280px) 30vw, 100vw" className="aspect-[16/9] w-full object-cover" />
             <ConceptLabel className="absolute top-3 left-3" />
@@ -207,12 +211,12 @@ function Dashboard() {
             </p>
             <StatusTag tone={me.checkIn.merch ? 'success' : 'neutral'}>{me.checkIn.merch ? t('Авсан', 'Received') : t('Check-in үед', 'At check-in')}</StatusTag>
           </div>
-        </Panel>
+        </Panel>}
         {LIVE && <NotificationList />}
         <Panel title={t('Тусламж', 'Help')} eyebrow={t('Эвентийн өдөр', 'Event day')} id="help">
           {LIVE && <Link href="/builder/help" className="link-underline mb-3 inline-block">Ментор, төхөөрөмж эсвэл тусламж хүсэх</Link>}
           <p className="flex gap-2 text-sm leading-6 text-muted">
-            <LifeBuoy className="mt-0.5 size-4 shrink-0 text-cobalt" aria-hidden />
+            <LifeBuoy className="mt-0.5 size-4 shrink-0 text-orange-ink" aria-hidden />
             {t(
               'Тусламж, анхны тусламж, амрах булан check-in ширээний хажууд байрлана (санал). Бага насны оролцогчид зориулсан чат/Discord ашиглахгүй — мэдээлэл апп дотор.',
               'Help, first aid and a quiet corner sit next to the check-in desk (proposed). No chat/Discord is used for young participants — information stays in the app.',

@@ -31,7 +31,7 @@ export function TechnicalReview({ projectId, canScore }: { projectId: string; ca
 
   return (
     <div className="space-y-4">
-      <section aria-labelledby="evidence-h" className="rounded-lg border border-charcoal bg-white p-4 sm:p-5">
+      <section aria-labelledby="evidence-h" className="rounded-lg border border-line-strong bg-white p-4 sm:p-5">
         <h2 id="evidence-h" className="flex items-center gap-2 font-bold"><ShieldCheck className="size-5 text-orange-ink" aria-hidden /> {t('Хүний нотолгооны үнэлгээ', 'Human evidence review')}</h2>
         <p className="mt-1 text-sm text-muted">{t('Програм, техник хангамж, санаа — бүх төрлийн төсөлд ижил. Software төслийг давуу эрхгүй.', 'Same for software, hardware and concepts — no advantage for software.')}</p>
         <div className="mt-3 grid gap-2 sm:grid-cols-2">

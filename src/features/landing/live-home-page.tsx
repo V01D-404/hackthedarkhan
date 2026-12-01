@@ -1,97 +1,188 @@
 'use client';
 
-import { ArrowUpRight, CalendarDays, Users, Lightbulb, Send } from 'lucide-react';
+// HOME (live). Eight short sections: hero, essential facts, how to take part, tracks, programme,
+// organizers and confirmed partners, a closing call to action, footer. The three-ray mark assembles
+// in the hero (WebGL, with the supplied PNG as the still version) and once more at the end.
+// Date, venue, registration status, tracks, programme and partners all come from the server.
+import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import Link from 'next/link';
+import type { CSSProperties } from 'react';
 import { Reveal, Split } from '@/components/motion/reveal';
-import { MarkFallback, SignalCanvas, SignalStage } from '@/components/signal/signal';
-import { EntryAction } from '@/features/landing/entry-action';
+import { AssembleMark, MarkFallback, SignalCanvas, SignalStage } from '@/components/signal/signal';
 import { ApprovedSponsors } from '@/features/landing/approved-sponsors';
-import { LiveEventFacts, LiveProgrammePreview, LiveTrackList } from '@/features/landing/published-event';
+import { EntryAction, useRegistrationEntry } from '@/features/landing/entry-action';
+import { LiveEventFacts, LiveProgramme, LiveTrackList } from '@/features/landing/published-event';
 import { TarvagaGuide } from '@/features/guide/tarvaga-guide';
 import { useLang } from '@/lib/i18n/lang';
 
-const wrap = 'mx-auto w-full max-w-[1280px] px-5 sm:px-8 xl:px-10';
+function SectionHead({ id, title, href, more }: { id: string; title: string; href?: string; more?: string }) {
+  return (
+    <Reveal className="mb-8 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+      <h2 id={id} className="h-section">
+        {title}
+      </h2>
+      {href && (
+        <Link href={href} className="link-underline inline-flex min-h-11 items-center gap-1 text-[0.9375rem] font-semibold">
+          {more} <ArrowUpRight className="size-4" aria-hidden />
+        </Link>
+      )}
+    </Reveal>
+  );
+}
 
 export function LiveHomePage() {
   const { t } = useLang();
+  const entry = useRegistrationEntry();
   const steps = [
-    { icon: Users, title: t('Багаа бүрдүүл', 'Form your team'), text: t('Бүртгүүлж, багаа нэг дор удирдана.', 'Register and manage your team.') },
-    { icon: Lightbulb, title: t('Санаагаа бүтээ', 'Build your idea'), text: t('Чиглэлээ сонгож, төслөө хөгжүүлнэ.', 'Choose a track and develop your project.') },
-    { icon: Send, title: t('Төслөө илгээ', 'Submit your project'), text: t('Бүтээл, нотолгоогоо платформоор илгээнэ.', 'Submit your build and evidence.') },
+    { title: t('Бүртгүүл', 'Register'), text: t('Бүртгэл үүсгээд хакатоны маягтаа бөглөнө.', 'Create an account and fill in the event form.') },
+    { title: t('Багаа бүрдүүл', 'Form a team'), text: t('4 хүртэл гишүүнтэй багт нэгдэнэ, эсвэл шинээр үүсгэнэ.', 'Join or start a team of up to four.') },
+    { title: t('Бүтээж, илгээ', 'Build and submit'), text: t('Чиглэлээ сонгож, бүтээлээ платформоор илгээнэ.', 'Pick a track and submit what you build.') },
+  ];
+  const team = [
+    ['Nero', t('Үүсгэн байгуулагч, ерөнхий удирдагч', 'Founder, executive lead')],
+    ['Хүслэн', t('Технологийн ахлагч', 'Technology lead')],
+    ['Бат-Очир', t('Маркетингийн ахлагч', 'Marketing lead')],
   ];
 
   return (
     <div className="relative">
       <SignalCanvas anchored />
-      <section aria-labelledby="hero-title" className="relative overflow-clip bg-cream">
-        <div className={wrap + ' grid items-center gap-8 py-12 sm:py-16 lg:min-h-[min(680px,85svh)] lg:grid-cols-[1.12fr_.88fr] lg:gap-12 lg:py-20'}>
-          <div className="z-over min-w-0">
-            <Reveal eager className="mb-5 inline-flex items-center gap-2 text-sm font-semibold text-orange-ink">
-              <span aria-hidden className="size-2 rounded-full bg-orange" />{t('Үндэсний инновацын хакатон · 2027', 'National innovation hackathon · 2027')}
+
+      {/* 1 — Hero */}
+      <section aria-labelledby="hero-title" className="relative overflow-clip">
+        <div className="wrap grid items-center gap-6 pt-8 pb-10 sm:pt-12 lg:min-h-[min(40rem,calc(100svh-4rem))] lg:grid-cols-[1.1fr_.9fr] lg:gap-10 lg:py-14">
+          <div className="z-over order-2 min-w-0 lg:order-1">
+            <Reveal eager y={10} className="mb-5 inline-flex items-center gap-2 rounded-full border border-line bg-paper py-1.5 pr-3.5 pl-3 text-[0.8125rem] font-medium">
+              <span aria-hidden className="size-2 rounded-full bg-orange" />
+              {entry.status}
             </Reveal>
-            <Split as="h1" id="hero-title" label="Hack the Darkhan 2027" lines={['Hack the', 'Darkhan']} className="display-xl block text-[clamp(4rem,14vw,10rem)] leading-[.84] tracking-[-0.025em] lg:text-[clamp(5rem,10vw,10rem)]" />
-            <Reveal eager delay={100} className="mt-6">
-              <p className="text-[clamp(1.4rem,4.5vw,2.1rem)] font-bold tracking-tight">{t('Бодит санаа. Бодит бүтээл.', 'Real ideas. Real builds.')}</p>
-              <p className="mt-2 max-w-lg text-base leading-7 text-muted">{t('Дархан хотод санаагаа хөгжүүлж, бүтээлээ танилцуулах хакатон.', 'A hackathon in Darkhan to develop ideas and present what you build.')}</p>
+            <Split
+              as="h1"
+              id="hero-title"
+              label="Hack the Darkhan 2027"
+              lines={['Hack the', 'Darkhan 2027']}
+              stagger={110}
+              className="display-xl block text-[clamp(3.25rem,13.5vw,5.25rem)] leading-[0.88] lg:text-[clamp(4.5rem,7.4vw,6.75rem)]"
+            />
+            <Reveal eager delay={220} y={14} className="mt-6">
+              <p className="text-[clamp(1.25rem,1rem+1.1vw,1.75rem)] leading-tight font-semibold tracking-[-0.02em]">
+                <span>{t('Бодит санаа.', 'Real ideas.')}</span> <span className="text-orange-ink">{t('Бодит бүтээл.', 'Real builds.')}</span>
+              </p>
+              <p className="mt-3 max-w-md text-[1.0625rem] leading-7 text-muted">{t('Дарханд нэг өдөр цуглаж, багаараа санаагаа бодит бүтээл болгох хакатон.', 'One day in Darkhan to turn an idea into something real, as a team.')}</p>
             </Reveal>
-            <Reveal eager delay={160} className="mt-7 flex flex-wrap gap-3">
+            <Reveal eager delay={320} y={14} className="mt-7 flex flex-wrap gap-2.5">
               <EntryAction />
-              <Link href="/about" className="btn btn-lg btn-outline">{t('Хакатоны тухай', 'About the event')} <ArrowUpRight className="size-4" aria-hidden /></Link>
+              <Link href="/about" className="btn btn-lg btn-outline">
+                {t('Хакатоны тухай', 'About the event')}
+              </Link>
             </Reveal>
-            <div className="mt-7"><LiveEventFacts /></div>
           </div>
-          <div className="relative mx-auto w-full max-w-[400px] min-w-0 lg:max-w-none">
-            <div aria-hidden className="pointer-events-none absolute inset-[9%] rounded-full border border-line" />
-            <div aria-hidden className="pointer-events-none absolute inset-[19%] rounded-full border border-line" />
-            <SignalStage pose="mark" fallback={<MarkFallback />} className="relative mx-auto aspect-square w-[min(72vw,360px)] lg:w-full lg:max-w-[520px]" />
+          <div className="relative order-1 mx-auto w-[min(58vw,15rem)] min-w-0 lg:order-2 lg:w-full lg:max-w-[30rem]">
+            <div aria-hidden className="hero-ring pointer-events-none absolute inset-[-4%] rounded-full border border-line" style={{ '--i': 1 } as CSSProperties} />
+            <div aria-hidden className="hero-ring pointer-events-none absolute inset-[12%] rounded-full border border-line" style={{ '--i': 0 } as CSSProperties} />
+            <SignalStage pose="mark" fallback={<MarkFallback />} className="relative aspect-square w-full" />
           </div>
         </div>
       </section>
-      <section aria-labelledby="journey" className="z-over border-y border-line bg-paper">
-        <div className={wrap + ' py-12 lg:py-16'}>
-          <Reveal><h2 id="journey" className="text-2xl font-bold tracking-tight sm:text-3xl">{t('Хэрхэн оролцох вэ?', 'How to participate')}</h2></Reveal>
-          <div className="mt-6 grid gap-3 md:grid-cols-3">
-            {steps.map(({icon: Icon, title, text}, i) => (
-              <Reveal key={i} delay={i*60} className="rounded-lg border border-line bg-paper p-5 sm:p-6">
-                <div className="mb-4 flex items-center justify-between"><span className="grid size-11 place-items-center rounded-md bg-orange-soft text-orange-ink"><Icon className="size-5" aria-hidden /></span><span aria-hidden className="font-mono text-sm text-muted">0{i+1}</span></div>
-                <h3 className="text-lg font-bold">{title}</h3><p className="mt-1 text-sm leading-6 text-muted">{text}</p>
-              </Reveal>
+
+      {/* 2 — Essential information (server data) */}
+      <section aria-label={t('Гол мэдээлэл', 'Essential information')} className="z-over relative">
+        <div className="wrap pb-14 lg:pb-20">
+          <Reveal eager delay={420} y={14}>
+            <LiveEventFacts />
+          </Reveal>
+        </div>
+      </section>
+
+      {/* 3 — How to participate */}
+      <section aria-labelledby="journey" className="z-over relative border-t border-line bg-paper">
+        <div className="wrap py-14 lg:py-20">
+          <SectionHead id="journey" title={t('Хэрхэн оролцох вэ?', 'How to participate')} />
+          <Reveal as="ol" stagger className="grid gap-8 md:grid-cols-3 md:gap-6">
+            {steps.map((step, i) => (
+              <li key={step.title} className="relative">
+                {i < steps.length - 1 && <span aria-hidden className="step-line grow-x hidden md:block" style={{ '--i': i * 2 } as CSSProperties} />}
+                <span aria-hidden className="relative grid size-11 place-items-center rounded-full border border-line-strong bg-paper font-semibold tabular-nums">
+                  {i + 1}
+                </span>
+                <h3 className="mt-4 text-lg font-bold tracking-[-0.015em]">{step.title}</h3>
+                <p className="mt-1 max-w-xs text-[0.9375rem] leading-6 text-muted">{step.text}</p>
+              </li>
             ))}
-          </div>
+          </Reveal>
         </div>
       </section>
-      <section aria-labelledby="tracks" className="z-over bg-cream">
-        <div className={wrap + ' py-12 lg:py-16'}>
-          <Reveal className="mb-6 flex flex-wrap items-center justify-between gap-3"><h2 id="tracks" className="text-2xl font-bold tracking-tight sm:text-3xl">{t('Бүтээх чиглэлүүд', 'Build tracks')}</h2><Link href="/tracks" className="btn btn-ghost">{t('Бүх чиглэл', 'All tracks')} <ArrowUpRight className="size-4" aria-hidden /></Link></Reveal>
+
+      {/* 4 — Tracks */}
+      <section aria-labelledby="tracks" className="z-over relative border-t border-line bg-cream">
+        <div className="wrap py-14 lg:py-20">
+          <SectionHead id="tracks" title={t('Чиглэлүүд', 'Tracks')} href="/tracks" more={t('Дэлгэрэнгүй', 'Details')} />
           <LiveTrackList />
         </div>
       </section>
-      <section aria-labelledby="programme" className="z-over border-y border-line bg-paper">
-        <div className={wrap + ' grid gap-6 py-12 lg:grid-cols-[.75fr_1.25fr] lg:gap-12 lg:py-16'}>
-          <Reveal><CalendarDays className="mb-4 size-7 text-orange-ink" aria-hidden /><h2 id="programme" className="text-2xl font-bold tracking-tight sm:text-3xl">{t('Хөтөлбөр', 'Programme')}</h2><Link href="/schedule" className="btn btn-outline mt-5">{t('Дэлгэрэнгүй хуваарь', 'Full schedule')} <ArrowUpRight className="size-4" aria-hidden /></Link></Reveal>
-          <LiveProgrammePreview />
-        </div>
-      </section>
-      <section aria-labelledby="founders" className="z-over bg-cream">
-        <div className={wrap + ' py-12 lg:py-16'}>
-          <Reveal className="mb-6"><p className="mb-2 text-sm font-semibold text-muted">ZEVQORA</p><h2 id="founders" className="text-2xl font-bold tracking-tight sm:text-3xl">{t('Үүсгэн байгуулагчид', 'Founders')}</h2></Reveal>
-          <div className="grid gap-3 sm:grid-cols-3">
-            {[
-              ['N', 'Nero', t('Үүсгэн байгуулагч, ерөнхий удирдагч', 'Founder, executive lead')],
-              ['Х', 'Хүслэн', t('Технологийн ахлагч', 'Technology lead')],
-              ['Б', 'Бат-Очир', t('Маркетингийн ахлагч', 'Marketing lead')],
-            ].map(([initial, name, role]) => (
-              <div key={name} className="flex min-w-0 items-center gap-3 rounded-lg border border-line bg-paper p-4"><span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-md bg-orange-soft text-lg font-bold text-orange-ink">{initial}</span><div className="min-w-0"><h3 className="font-bold">{name}</h3><p className="text-sm leading-5 text-muted">{role}</p></div></div>
-            ))}
+
+      {/* 5 — Programme preview */}
+      <section aria-labelledby="programme" className="z-over relative border-t border-line bg-paper">
+        <div className="wrap py-14 lg:py-20">
+          <SectionHead id="programme" title={t('Хөтөлбөр', 'Programme')} href="/schedule" more={t('Бүтэн хуваарь', 'Full schedule')} />
+          <div className="max-w-3xl">
+            <LiveProgramme limit={5} />
           </div>
         </div>
       </section>
-      <section id="partners" aria-labelledby="partners-title" className="on-dark z-over bg-charcoal text-on-dark">
-        <div className={wrap + ' grid items-center gap-8 py-12 lg:grid-cols-2 lg:py-16'}>
-          <Reveal><h2 id="partners-title" className="text-3xl font-bold tracking-tight">{t('Хамтран ажиллах', 'Partner with us')}</h2><p className="mt-3 max-w-lg text-on-dark-muted">{t('Танхим, тоног төхөөрөмж, менторын дэмжлэгээр анхны дугаарыг хамт бүтээе.', 'Help build the first edition with a venue, equipment or mentoring.')}</p><ApprovedSponsors /></Reveal>
-          <div className="flex flex-wrap gap-3 lg:justify-end"><EntryAction /><Link href="/faq" className="btn border border-on-dark-muted text-on-dark hover:bg-charcoal-3">{t('Түгээмэл асуулт', 'FAQ')}</Link></div>
+
+      {/* 6 — Organizers and confirmed partners */}
+      <section id="partners" aria-labelledby="org-title" className="z-over relative border-t border-line bg-cream">
+        <div className="wrap py-14 lg:py-20">
+          <SectionHead id="org-title" title={t('Зохион байгуулагчид', 'Organizers')} />
+          <div className="grid gap-10 lg:grid-cols-[1.15fr_.85fr]">
+            <div>
+              <p className="max-w-lg text-[1.0625rem] leading-7 text-muted">
+                <strong className="font-semibold text-charcoal">ZEVQORA</strong> — {t('хакатоныг санаачлан зохион байгуулж буй бие даасан сурагчдын баг.', 'the independent student team initiating and organizing the hackathon.')}
+              </p>
+              <Reveal as="ul" stagger className="mt-6 divide-y divide-line border-y border-line">
+                {team.map(([name, role]) => (
+                  <li key={name} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-0.5 py-3.5">
+                    <span className="font-semibold">{name}</span>
+                    <span className="text-sm text-muted">{role}</span>
+                  </li>
+                ))}
+              </Reveal>
+            </div>
+            <div className="space-y-6">
+              <ApprovedSponsors />
+              <div className="surface p-6">
+                <h3 className="h-card">{t('Хамтран ажиллах', 'Partner with us')}</h3>
+                <p className="mt-1.5 text-[0.9375rem] leading-6 text-muted">{t('Танхим, тоног төхөөрөмж, менторын дэмжлэгээр анхны дугаарыг хамт бүтээе.', 'Help build the first edition with a venue, equipment or mentoring.')}</p>
+                <Link href="/about#partner" className="btn btn-sm btn-outline mt-4">
+                  {t('Дэлгэрэнгүй', 'Learn more')} <ArrowUpRight className="size-4" aria-hidden />
+                </Link>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
+
+      {/* 7 — Final call to action */}
+      <section aria-labelledby="cta-title" className="on-dark z-over relative overflow-clip bg-charcoal text-on-dark">
+        <div className="wrap grid items-center gap-8 py-14 sm:grid-cols-[1fr_auto] lg:py-20">
+          <div>
+            <h2 id="cta-title" className="h-section max-w-xl">
+              {t('Санаагаа бодит бүтээл болго.', 'Turn your idea into something real.')}
+            </h2>
+            <div className="mt-7 flex flex-wrap gap-2.5">
+              <Link href={entry.href} className="btn btn-lg btn-primary">
+                {entry.label} <ArrowRight className="size-5" aria-hidden />
+              </Link>
+              <Link href="/faq" className="btn btn-lg btn-outline">
+                {t('Түгээмэл асуулт', 'FAQ')}
+              </Link>
+            </div>
+          </div>
+          <AssembleMark className="hidden size-40 sm:block lg:size-52" />
+        </div>
+      </section>
+
       <TarvagaGuide />
     </div>
   );

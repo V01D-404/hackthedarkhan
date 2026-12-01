@@ -6,7 +6,6 @@ import Link from 'next/link';
 import { PageHeader, WORKSPACES } from '@/components/layout/platform-shell';
 import { Reveal } from '@/components/motion/reveal';
 import { Panel, StatusTag } from '@/components/ui/primitives';
-import { lifecycleLabel } from '@/features/auth/auth-forms';
 import { TicketCard } from '@/features/ticket/ticket-card';
 import { currentApplicant } from '@/lib/demo/selectors';
 import { useDemo } from '@/lib/demo/store';
@@ -31,9 +30,9 @@ export function LiveHome() {
 
   return (
     <>
-      <PageHeader eyebrow="Эвентийн хэсэг" status={<StatusTag tone="pending">{t(lifecycleLabel(extra?.lifecycle))}</StatusTag>} title={t(`Сайн уу, ${user.displayName}`, `Hi, ${user.displayName}`)} />
+      <PageHeader title={t(`Сайн уу, ${user.displayName}`, `Hi, ${user.displayName}`)} />
       {!user.emailVerified && (
-        <Link href="/account" className="anim-rise mb-6 flex items-center gap-3 rounded-md border border-dashed border-warning bg-warning-soft p-4 font-semibold text-warning">
+        <Link href="/account" className="anim-rise mb-6 flex items-center gap-3 rounded-lg bg-warning-soft p-4 font-semibold text-warning">
           <MailWarning className="size-5 shrink-0" aria-hidden />
           {t('Имэйлээ баталгаажуулна уу — өргөдөл илгээхэд шаардлагатай.', 'Verify your email — it is required before you can apply.')}
           <ArrowRight className="ml-auto size-4" aria-hidden />
@@ -60,11 +59,11 @@ export function LiveHome() {
               const Icon = w.links[0].icon;
               return (
                 <li key={w.id}>
-                  <Link href={w.home} className="group flex h-full items-center gap-4 rounded-lg border border-line bg-paper p-5 transition-colors duration-200 hover:border-charcoal">
-                    <span className="grid size-11 shrink-0 place-items-center rounded-sm bg-charcoal text-paper transition-colors duration-200 group-hover:bg-orange group-hover:text-charcoal">
+                  <Link href={w.home} className="card-lift surface group flex h-full items-center gap-4 p-5">
+                    <span className="grid size-10 shrink-0 place-items-center rounded-md bg-orange-soft text-orange-ink">
                       <Icon className="size-5" aria-hidden />
                     </span>
-                    <span className="flex-1 font-bold">{t(w.label)}</span>
+                    <span className="flex-1 font-semibold">{t(w.label)}</span>
                     <ArrowRight className="size-4 text-muted transition-transform duration-200 group-hover:translate-x-1 group-hover:text-charcoal" aria-hidden />
                   </Link>
                 </li>
@@ -81,7 +80,7 @@ export function LiveHome() {
               <ul className="divide-y divide-line">
                 {extra!.announcements.slice(0, 6).map((a) => (
                   <li key={a.id} className="flex gap-3 py-3 first:pt-0 last:pb-0">
-                    <Bell className="mt-0.5 size-4 shrink-0 text-cobalt" aria-hidden />
+                    <Bell className="mt-0.5 size-4 shrink-0 text-orange-ink" aria-hidden />
                     <div>
                       <p className="text-sm font-semibold">{a.title}</p>
                       <p className="text-sm text-muted">{a.body}</p>

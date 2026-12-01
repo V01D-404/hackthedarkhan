@@ -86,7 +86,7 @@ export function FinanceTab({ d, run }: { d: any; run: Run }) {
   return (
     <div className="space-y-5">
       <p className="rounded-sm border border-dashed border-warning bg-warning-soft p-3 text-sm text-warning">{t('Санал болгож буй төсөв (50/80/120 оролцогч: 7.16/10.3/15.03 сая ₮) нь батлагдаагүй. Энд зөвхөн батлагдсан мөр, бодит зардлыг бүртгэнэ. Нягтлан бодох бүртгэлийн систем биш.', 'Proposed budgets (50/80/120 participants: 7.16/10.3/15.03m ₮) are not approved. Track approved lines and actual spending only. Not an accounting system.')}</p>
-      <div className="grid gap-4 rounded-lg border-2 border-charcoal bg-paper p-5 sm:grid-cols-4">
+      <div className="grid gap-4 rounded-lg border border-line-strong bg-paper p-5 sm:grid-cols-4">
         <Metric label={t('Батлагдсан төсөв', 'Approved budget')} value={mnt(planned)} />
         <Metric label={t('Бодит зардал', 'Actual spend')} value={mnt(actual)} tone="accent" />
         <Metric label={t('Хүлээн авсан', 'Received')} value={mnt(received)} />

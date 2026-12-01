@@ -38,7 +38,7 @@ export function TicketCard({ applicant, compact = false }: { applicant: Applican
   const { t } = useLang();
   const ci = checkInLabel(applicant);
   return (
-    <article aria-label={t(`${applicant.displayName}-ийн DEMO тасалбар`, `DEMO ticket for ${applicant.displayName}`)} className="relative overflow-hidden rounded-lg border-2 border-charcoal bg-paper">
+    <article aria-label={t(`${applicant.displayName}-ийн DEMO тасалбар`, `DEMO ticket for ${applicant.displayName}`)} className="relative overflow-hidden rounded-lg border border-line-strong bg-paper">
       <div className="flex items-center justify-between gap-2 border-b-2 border-dashed border-line-strong px-4 py-3">
         <div className="flex items-center gap-2">
           <BrandMark size={26} />

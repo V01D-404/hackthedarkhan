@@ -104,7 +104,7 @@ function Workspace({ me }: { me: Applicant }) {
               {recs.map((r) => {
                 const reason = blockReason(r.applicant);
                 return (
-                  <li key={r.applicant.id} className="anim-rise flex flex-col rounded-md border border-charcoal bg-white p-4">
+                  <li key={r.applicant.id} className="anim-rise flex flex-col rounded-md border border-line-strong bg-white p-4">
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <p className="font-bold">{r.applicant.displayName}</p>
@@ -113,7 +113,7 @@ function Workspace({ me }: { me: Applicant }) {
                           <StatusTag tone="neutral">{r.applicant.ageBand}</StatusTag>
                         </div>
                       </div>
-                      <span className="font-display text-3xl leading-none font-extrabold text-cobalt tabular-nums" aria-label={t(`Тохирлын оноо ${r.score}`, `Match score ${r.score}`)}>
+                      <span className="text-3xl leading-none font-bold text-cobalt tabular-nums tracking-[-0.02em]" aria-label={t(`Тохирлын оноо ${r.score}`, `Match score ${r.score}`)}>
                         +{r.score}
                       </span>
                     </div>
@@ -317,7 +317,7 @@ function Roster() {
       </div>
       <ol className="mt-4 space-y-2" aria-label={t('Багийн суудлууд', 'Team seats')}>
         {members.map((m) => (
-          <li key={m.id} className="anim-rise flex items-center gap-3 rounded-sm border border-charcoal bg-white p-3">
+          <li key={m.id} className="anim-rise flex items-center gap-3 rounded-sm border border-line-strong bg-white p-3">
             <span aria-hidden className={cx('size-2.5 rounded-[1px]', m.id === me.id ? 'bg-orange' : 'bg-charcoal')} />
             <div className="min-w-0 flex-1">
               <p className="font-semibold">

@@ -3,8 +3,7 @@
 // Live participant extras: Tarvaga greeting with one obvious next action, team code and table, event-day
 // matching (opt-in after check-in, review suggestion, accept/decline), certificates, community links and
 // withdrawable optional consents. Reads GET /api/ops/me; writes through named server actions.
-import { Award, Check, Copy, ExternalLink, MapPin, Sparkles, X } from 'lucide-react';
-import Image from 'next/image';
+import { ArrowRight, Award, Check, Copy, ExternalLink, MapPin, Sparkles, X } from 'lucide-react';
 import Link from 'next/link';
 import { cx, Panel, SkillTag, StatusTag } from '@/components/ui/primitives';
 import type { Skill } from '@/lib/demo/types';
@@ -35,24 +34,23 @@ export function EventDayPanel({ hasProject, submitted }: { hasProject: boolean; 
 
   return (
     <div className="space-y-6">
-      <section aria-label={t('Тарвагын мэндчилгээ', 'Tarvaga greeting')} className="relative overflow-hidden rounded-lg border-2 border-charcoal bg-orange">
-        <div className="grid grid-cols-[76px_1fr] items-end gap-x-3 sm:grid-cols-[120px_1fr_auto] sm:items-center">
-          <Image src="/brand/mascot_transparent_derived.webp" alt="" width={120} height={120} className="-mb-1 ml-2 h-auto w-[72px] self-end sm:mx-auto sm:w-28" priority={false} />
-          <div className="py-3 pr-4 sm:py-4 sm:pr-0">
-            <p className="eyebrow text-charcoal/70">{t('Тарвага хэлж байна', 'Tarvaga says')}</p>
-            <p className="font-display text-xl leading-tight font-black text-charcoal uppercase sm:text-2xl">{next.label}</p>
-          </div>
-          <Link href={next.href} className="btn btn-dark col-span-2 mx-4 mb-4 sm:col-span-1 sm:mx-5 sm:mb-0">{t('Явах', 'Go')} →</Link>
+      <section aria-label={t('Дараагийн алхам', 'Next step')} className="surface anim-rise flex flex-col gap-4 border-l-[3px] border-l-orange p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+        <div className="min-w-0">
+          <p className="text-[0.8125rem] font-medium text-muted">{t('Дараагийн алхам', 'Next step')}</p>
+          <p className="mt-0.5 text-lg leading-snug font-bold tracking-[-0.015em]">{next.label}</p>
         </div>
+        <Link href={next.href} className="btn btn-primary shrink-0">
+          {t('Үргэлжлүүлэх', 'Continue')} <ArrowRight className="size-4" aria-hidden />
+        </Link>
       </section>
 
       {data.team && (
-        <div className="flex flex-wrap items-center gap-3 rounded-md border border-charcoal bg-white px-4 py-3 text-sm">
+        <div className="flex flex-wrap items-center gap-3 surface px-5 py-3 text-sm">
           <span className="font-bold">{data.team.name}</span>
           {data.team.formedBy === 'matching' && <StatusTag tone="info"><Sparkles className="size-3" aria-hidden /> {t('Эвентийн өдөр бүрдсэн', 'Formed on the day')}</StatusTag>}
           {data.team.table && <span className="inline-flex items-center gap-1 font-mono"><MapPin className="size-4" aria-hidden /> {t('Ширээ', 'Table')} {data.team.table}</span>}
           {data.team.joinCode && (
-            <button type="button" className="ml-auto inline-flex min-h-9 items-center gap-1.5 rounded-sm border border-dashed border-charcoal px-2 font-mono text-sm font-bold" onClick={() => void navigator.clipboard?.writeText(data.team.joinCode)} aria-label={t(`Багийн код ${data.team.joinCode} хуулах`, `Copy team code ${data.team.joinCode}`)}>
+            <button type="button" className="ml-auto inline-flex min-h-9 items-center gap-1.5 rounded-sm border border-dashed border-line-strong px-2 font-mono text-sm font-bold" onClick={() => void navigator.clipboard?.writeText(data.team.joinCode)} aria-label={t(`Багийн код ${data.team.joinCode} хуулах`, `Copy team code ${data.team.joinCode}`)}>
               {data.team.joinCode} <Copy className="size-3.5" aria-hidden />
             </button>
           )}
@@ -66,7 +64,7 @@ export function EventDayPanel({ hasProject, submitted }: { hasProject: boolean; 
               <p className="text-sm text-muted">{t('Таны ур чадварт нийцэх баг. Бүгд зөвшөөрвөл баг бүрдэж, ширээ, төслийн ажлын талбар нээгдэнэ.', 'A team that complements your skills. If everyone accepts, the team forms and gets a table and project workspace.')}</p>
               <ul className="mt-3 grid gap-2 sm:grid-cols-2">
                 {s.members.map((m: any, i: number) => (
-                  <li key={i} className={cx('rounded-md border p-3', m.me ? 'border-orange bg-orange/10' : 'border-charcoal bg-white')}>
+                  <li key={i} className={cx('rounded-md border p-3', m.me ? 'border-orange bg-orange/10' : 'border-line-strong bg-white')}>
                     <p className="flex items-center justify-between font-bold">{m.name}{m.me && t(' (та)', ' (you)')}
                       <span className={cx('font-mono text-[11px]', m.answer === 'accept' ? 'text-success' : 'text-muted')}>{m.answer === 'accept' ? t('Зөвшөөрсөн', 'Accepted') : t('Хүлээгдэж буй', 'Pending')}</span>
                     </p>

@@ -4,6 +4,7 @@
 // between, and the SVG/CSS versions of the same three rays (static fallbacks, menu, transitions).
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { BrandMark } from '@/components/brand/brand';
+import { Reveal } from '@/components/motion/reveal';
 import { cx } from '@/components/ui/primitives';
 import { signalBus } from './bus';
 import { petalPath } from './petal';
@@ -113,5 +114,21 @@ export function RayBurst({ phase, origin = 'bl', className }: { phase: 'idle' | 
         </svg>
       ))}
     </div>
+  );
+}
+
+/** The assembled mark as a mini pose (same angles as the supplied mark). */
+export const MARK_POSE: MiniPose = [
+  { x: -27, y: 27, r: -73, s: 0.62 },
+  { x: -27, y: 27, r: -43, s: 0.62 },
+  { x: -27, y: 27, r: -15, s: 0.62 },
+];
+
+/** The mark assembling itself from three rays when it scrolls into view (CSS only: `.assemble`). */
+export function AssembleMark({ className }: { className?: string }) {
+  return (
+    <Reveal y={0} className={cx('assemble', className)}>
+      <MiniSculpture pose={MARK_POSE} className="size-full text-orange" />
+    </Reveal>
   );
 }

@@ -70,7 +70,7 @@ export function AccountSecurity() {
           }}><KeyRound className="size-4" aria-hidden /> {t('Тохируулах', 'Set up')}</button>
         )}
         {setup && (
-          <div className="anim-rise grid gap-4 rounded-md border-2 border-charcoal bg-white p-4 sm:grid-cols-[auto_1fr]">
+          <div className="anim-rise grid gap-4 rounded-md border border-line-strong bg-white p-4 sm:grid-cols-[auto_1fr]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={setup.qr} alt={t('Баталгаажуулах аппад уншуулах QR', 'QR code for your authenticator app')} width={192} height={192} className="rounded-sm border border-line" />
             <div className="space-y-3">

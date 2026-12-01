@@ -97,17 +97,17 @@ function Dashboard() {
       </ConfirmDialog>
 
       {/* Figure–ground: the honest "0 real registrations" stands next to the demo count */}
-      <div className="mb-6 grid gap-px overflow-hidden rounded-lg border border-charcoal bg-charcoal md:grid-cols-[1.2fr_1fr]">
+      <div className="mb-6 grid gap-px overflow-hidden rounded-lg border border-line-strong bg-charcoal md:grid-cols-[1.2fr_1fr]">
         <div className="bg-paper p-5">
           <p className="eyebrow text-muted">{LIVE ? t('Өргөдөл', 'Applications') : t('DEMO бүртгэл · зохиомол', 'DEMO registrations · fictional')}</p>
-          <p className="font-display mt-1 text-6xl leading-none font-extrabold tabular-nums">{c.demoApplications}</p>
+          <p className="mt-1 text-6xl leading-none font-bold tabular-nums tracking-[-0.02em]">{c.demoApplications}</p>
           <p className="mt-2 text-sm text-muted">
             {t(`${c.accepted} хүлээн авсан · ${c.waitlist} хүлээлгэд · ${c.review} хянагдаж буй`, `${c.accepted} accepted · ${c.waitlist} waitlisted · ${c.review} in review`)}
           </p>
         </div>
         <div className="on-dark bg-charcoal p-5 text-on-dark">
           <p className="eyebrow text-on-dark-muted">{LIVE ? t('Багтаамж · түр', 'Capacity · provisional') : t('Бодит бүртгэл', 'Real registrations')}</p>
-          <p className="font-display mt-1 text-6xl leading-none font-extrabold text-orange tabular-nums">{LIVE ? (extra?.capacity ?? '—') : EVENT.liveRegistrations}</p>
+          <p className="mt-1 text-6xl leading-none font-bold text-orange tabular-nums tracking-[-0.02em]">{LIVE ? (extra?.capacity ?? '—') : EVENT.liveRegistrations}</p>
           <p className="mt-2 text-sm text-on-dark-muted">
             {LIVE
               ? (extra?.fixtureCount ?? 0) > 0
@@ -319,7 +319,7 @@ function JudgingTable() {
                   </td>
                   <td className="px-4 py-3 align-top">
                     {r.average !== null ? (
-                      <span className="font-display text-2xl font-extrabold tabular-nums">{r.average}</span>
+                      <span className="text-2xl font-bold tabular-nums tracking-[-0.02em]">{r.average}</span>
                     ) : (
                       <span className="text-muted">—</span>
                     )}

@@ -1,51 +1,56 @@
 @import 'tailwindcss';
 
 /*
- * HACK THE DARKHAN — design tokens (provisional digital palette from 04_BRAND/tokens.css).
- * Every color in the UI comes from these variables; components never hard-code hex values.
- * Contrast notes (WCAG): charcoal on orange 4.7:1, white on orange 3.8:1 (large text only),
- * orange-ink on cream 5.0:1, cobalt on cream 6.9:1, muted on cream 5.4:1.
+ * HACK THE DARKHAN — design tokens.
+ * Four brand colours carry the interface: orange #F04416, off-white #FAF9F7, white, charcoal #171717.
+ * Everything else is a neutral derived from charcoal, plus the three status colours.
+ * Components never hard-code hex values. Token names are kept from the first palette so existing
+ * screens pick the new values up: cream = page, paper = raised surface, cobalt = the former blue
+ * accent, now a neutral (there is no blue in the interface).
+ * Contrast (WCAG): charcoal on off-white 16.6:1, muted on off-white 5.6:1, orange-ink on white 5.9:1,
+ * charcoal on orange 4.7:1; white on orange is 3.8:1 and is used for large text only.
  */
 @theme {
   --color-orange: #f04416;
-  --color-orange-ink: #b3300c;
-  --color-orange-soft: #fbdccf;
-  --color-cream: #f3e9d7;
-  --color-cream-deep: #eadcc4;
-  --color-paper: #fff9ed;
+  --color-orange-ink: #b8320d;
+  --color-orange-soft: #fde9e2;
+  --color-cream: #faf9f7;
+  --color-cream-deep: #f1efeb;
+  --color-paper: #ffffff;
   --color-charcoal: #171717;
-  --color-charcoal-2: #24211e;
-  --color-charcoal-3: #34302b;
-  --color-on-dark: #f3e9d7;
-  --color-on-dark-muted: #b5a99a;
-  --color-cobalt: #0648ae;
-  --color-cobalt-ink: #053a8c;
-  --color-cobalt-soft: #dde6f6;
-  --color-muted: #665c50;
-  --color-line: #d3c6b4;
-  --color-line-strong: #b5a48c;
+  --color-charcoal-2: #222120;
+  --color-charcoal-3: #33312f;
+  --color-on-dark: #faf9f7;
+  --color-on-dark-muted: #a8a49e;
+  --color-cobalt: #171717;
+  --color-cobalt-ink: #33312f;
+  --color-cobalt-soft: #f1efeb;
+  --color-muted: #66625c;
+  --color-line: #e7e4df;
+  --color-line-strong: #cfcbc4;
   --color-success: #166534;
-  --color-success-soft: #dcefe1;
-  --color-warning: #92400e;
-  --color-warning-soft: #f7e6c8;
+  --color-success-soft: #e3f1e7;
+  --color-warning: #8a4b0f;
+  --color-warning-soft: #fbefd9;
   --color-danger: #b91c1c;
-  --color-danger-soft: #f8dcd9;
+  --color-danger-soft: #fbe6e4;
 
   --font-sans: 'Inter Variable', 'Noto Sans', 'Segoe UI', system-ui, sans-serif;
   --font-display: 'Fira Sans Extra Condensed', 'Arial Narrow', 'Roboto Condensed', 'Noto Sans', sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
 
-  --radius-xs: 2px;
-  --radius-sm: 4px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
 
   --ease-out-soft: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
 :root {
   --htd-container: 1280px;
-  --htd-strip-h: 36px;
+  --htd-strip-h: 0px;
   color-scheme: light;
 }
 
@@ -60,6 +65,8 @@ body {
   font-family: var(--font-sans);
   font-size: 1rem;
   line-height: 1.55;
+  font-feature-settings: 'cv11' 1, 'ss03' 1;
+  letter-spacing: -0.006em;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   overflow-x: clip;
@@ -67,8 +74,7 @@ body {
 
 /* Tactile paper grain: very low opacity so it never competes with text. */
 .paper-grain {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.35 0 0 0 0 0.28 0 0 0 0 0.2 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  background-size: 180px 180px;
+  background-image: none;
 }
 
 /* Display type — bold condensed, Cyrillic-complete (Fira Sans Extra Condensed, bundled locally). */
@@ -83,21 +89,58 @@ body {
   line-height: 0.86;
   letter-spacing: -0.012em;
 }
+/* Small label above a group. Plain sans, sentence case: quiet enough to repeat. */
 .eyebrow {
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  line-height: 1rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+  letter-spacing: 0;
   font-weight: 600;
+}
+/* Page and section titles in the interface (Inter, tight). The condensed display face is kept for
+   the brand moments only: hero, numerals, times. */
+.h-page {
+  font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2rem);
+  line-height: 1.15;
+  font-weight: 700;
+  letter-spacing: -0.022em;
+}
+.h-section {
+  font-size: clamp(1.5rem, 1.1rem + 1.6vw, 2.25rem);
+  line-height: 1.12;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+.h-card {
+  font-size: 1rem;
+  line-height: 1.4;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+/* Raised surface: white, hairline, soft radius. One look for every card. */
+.surface {
+  background: var(--color-paper);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+}
+.wrap {
+  margin-inline: auto;
+  width: 100%;
+  max-width: 1200px;
+  padding-inline: 1.25rem;
+}
+@media (min-width: 640px) {
+  .wrap {
+    padding-inline: 2rem;
+  }
 }
 
 /* Visible focus everywhere (cobalt ring with cream halo works on light and dark surfaces). */
 :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
-  outline: 3px solid var(--color-cobalt);
+  outline: 2px solid var(--color-charcoal);
   outline-offset: 2px;
-  box-shadow: 0 0 0 5px var(--color-paper);
-  border-radius: 4px;
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--color-orange) 28%, transparent);
+  border-radius: 6px;
 }
 .on-dark :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
   outline-color: var(--color-orange);
@@ -113,7 +156,7 @@ body {
   background: var(--color-charcoal);
   color: var(--color-paper);
   padding: 10px 16px;
-  border-radius: 4px;
+  border-radius: 8px;
   font-weight: 600;
 }
 .skip-link:focus {
@@ -217,9 +260,10 @@ input[type='number']::-webkit-outer-spin-button {
     padding: 0.625rem 1.125rem;
     border-radius: var(--radius-sm);
     border: 1px solid transparent;
-    font-weight: 650;
+    font-weight: 600;
     font-size: 0.9375rem;
     line-height: 1.2;
+    letter-spacing: -0.005em;
     text-align: center;
     transition:
       background-color 160ms ease,
@@ -256,11 +300,9 @@ input[type='number']::-webkit-outer-spin-button {
   .btn-primary {
     background: var(--color-orange);
     color: var(--color-charcoal);
-    border-color: color-mix(in srgb, var(--color-orange) 70%, black);
-    box-shadow: inset 0 -2px 0 rgb(0 0 0 / 0.16);
   }
   .btn-primary:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--color-orange) 84%, white);
+    background: color-mix(in srgb, var(--color-orange) 88%, white);
   }
   .btn-dark {
     background: var(--color-charcoal);
@@ -270,13 +312,16 @@ input[type='number']::-webkit-outer-spin-button {
     background: var(--color-charcoal-3);
   }
   .btn-outline {
-    background: transparent;
+    background: var(--color-paper);
     color: var(--color-charcoal);
-    border-color: var(--color-charcoal);
+    border-color: var(--color-line-strong);
   }
   .btn-outline:hover:not(:disabled) {
-    background: var(--color-charcoal);
-    color: var(--color-paper);
+    border-color: var(--color-charcoal);
+    background: var(--color-paper);
+  }
+  .on-dark .btn-outline {
+    background: transparent;
   }
   .on-dark .btn-outline {
     color: var(--color-on-dark);
@@ -313,8 +358,8 @@ input[type='number']::-webkit-outer-spin-button {
   /* Form controls */
   .field-label {
     display: block;
-    font-weight: 650;
-    font-size: 0.9375rem;
+    font-weight: 600;
+    font-size: 0.875rem;
     color: var(--color-charcoal);
   }
   .field-hint {
@@ -337,6 +382,9 @@ input[type='number']::-webkit-outer-spin-button {
     color: var(--color-charcoal);
   }
   .input:hover {
+    border-color: var(--color-muted);
+  }
+  .input:focus-visible {
     border-color: var(--color-charcoal);
   }
   .input[aria-invalid='true'] {
@@ -375,11 +423,11 @@ input[type='number']::-webkit-outer-spin-button {
   }
   .choice:has(input:checked) {
     border-color: var(--color-charcoal);
-    background: var(--color-paper);
-    box-shadow: inset 3px 0 0 var(--color-orange);
+    background: var(--color-orange-soft);
+    border-color: var(--color-orange);
   }
   .choice:has(input:focus-visible) {
-    outline: 3px solid var(--color-cobalt);
+    outline: 2px solid var(--color-charcoal);
     outline-offset: 2px;
   }
   .choice:has(input:disabled) {
@@ -429,4 +477,10 @@ body:has(.guided-tour-bar) .tarvaga-dock { --tarvaga-tour-space: 8rem; }
 @media (max-width: 639px) {
   .tarvaga-dock:has(.tarvaga-panel) { left: max(0.5rem, env(safe-area-inset-left)); right: max(0.5rem, env(safe-area-inset-right)); }
   .tarvaga-panel { width: 100%; height: min(26rem, calc(var(--tarvaga-viewport, 100dvh) - 3rem - var(--tarvaga-tour-space, 0px))); }
+}
+
+/* Containers focused by script (main after a navigation, step headings) take focus without a ring. */
+[tabindex='-1']:focus-visible {
+  outline: none;
+  box-shadow: none;
 }

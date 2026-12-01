@@ -50,15 +50,40 @@ export function TracksContent() {
 
 function LiveTracksPage() {
   const { t } = useLang();
+  const rules = [
+    [t('Баг', 'Team'), t('Нэг баг 4 хүртэл гишүүнтэй. Нэг баг нэг чиглэлд оролцоно.', 'Up to four people per team. One team enters one track.')],
+    [t('Бүтээл', 'Build'), t('Код, төхөөрөмж, биет загвар, үйлчилгээний санаа — аль нь ч болно.', 'Code, hardware, a physical model or a service idea all count.')],
+    [t('Шүүлт', 'Judging'), t('Бүх чиглэлийг нэг шалгуураар, хүн шүүнэ.', 'Every track is judged by people against one rubric.')],
+  ];
   return (
     <div className="relative">
-      <SignalCanvas />
-      <PageHero index="B" eyebrow={t('Бүтээх чиглэл', 'Build tracks')}
-        title={t('Кодоор ч, гараар ч бүтээ.', 'Build with code or with your hands.')}
-        lede={t('Өөрийн сонирхол, ур чадварт тохирох чиглэлээ сонго.', 'Choose the track that matches your interests and skills.')}
-        stage={<SignalStage pose="row" fallback={<RowFallback active={0} colors={RAYS} />} className="absolute top-10 right-0 h-[50vw] w-[62vw] md:top-[7%] md:right-[2%] md:h-[66%] md:w-[34%]" />} />
-      <section className={cx(WIDE, 'z-over relative py-16 lg:py-24')}><LiveTrackList /></section>
-      <NextPage href="/schedule" label={t('Хуваарь', 'Schedule')} kicker="C" />
+      <SignalCanvas anchored />
+      <PageHero
+        title={t('Чиглэлүүд', 'Tracks')}
+        lede={t('Сонирхол, ур чадвартаа тохирох чиглэлээ сонго. Кодоор ч, гараар ч бүтээж болно.', 'Choose the track that fits your interests and skills. Build with code or with your hands.')}
+        stage={<SignalStage pose="row" fallback={<RowFallback active={0} colors={RAYS} />} className="absolute top-[8%] right-[3%] h-[84%] w-[30%]" />}
+      />
+      <section aria-label={t('Чиглэлүүд', 'Tracks')} className="z-over relative bg-cream">
+        <div className="wrap py-12 lg:py-16">
+          <LiveTrackList detail />
+        </div>
+      </section>
+      <section aria-labelledby="rules-h" className="z-over relative border-t border-line bg-paper">
+        <div className="wrap py-12 lg:py-16">
+          <h2 id="rules-h" className="h-section mb-6">
+            {t('Бүх чиглэлд адил', 'The same for every track')}
+          </h2>
+          <Reveal as="dl" stagger className="grid gap-x-10 divide-y divide-line border-y border-line md:grid-cols-3 md:divide-x md:divide-y-0 md:border-y-0">
+            {rules.map(([k, v]) => (
+              <div key={k} className="py-4 md:px-6 md:py-1 md:first:pl-0">
+                <dt className="font-semibold">{k}</dt>
+                <dd className="mt-1 text-[0.9375rem] leading-6 text-muted">{v}</dd>
+              </div>
+            ))}
+          </Reveal>
+        </div>
+      </section>
+      <NextPage href="/schedule" label={t('Хуваарь', 'Schedule')} />
     </div>
   );
 }

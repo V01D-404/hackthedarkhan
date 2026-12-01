@@ -9,8 +9,8 @@ export const metadata: Metadata = { title: LIVE ? 'Төслүүд' : 'DEMO тө�
 export default function ProjectsPage() {
   return (
     <>
-      <section className="border-b border-charcoal">
-        <Container className="py-14 lg:py-20">
+      <section className="border-b border-line">
+        <Container className="pt-12 pb-10 lg:pt-16 lg:pb-14">
           <ProjectsIntro />
         </Container>
       </section>

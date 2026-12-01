@@ -81,13 +81,13 @@ export function Toggle({ label, checked, onChange, sub }: { label: string; check
 export function Table({ head, rows, empty }: { head: string[]; rows: ReactNode[][]; empty: string }) {
   if (!rows.length) return <p className="rounded-md border border-dashed border-line-strong p-4 text-sm text-muted">{empty}</p>;
   return (
-    <div className="scroll-region overflow-x-auto rounded-md border border-line">
+    <div className="scroll-region overflow-x-auto rounded-lg border border-line">
       <table className="w-full min-w-[560px] text-left text-sm">
-        <thead className="bg-cream-deep text-xs tracking-wide text-muted uppercase">
-          <tr>{head.map((h) => <th key={h} scope="col" className="px-3 py-2 font-bold">{h}</th>)}</tr>
+        <thead className="bg-cream text-xs text-muted">
+          <tr>{head.map((h) => <th key={h} scope="col" className="px-3 py-2.5 font-medium whitespace-nowrap">{h}</th>)}</tr>
         </thead>
-        <tbody className="divide-y divide-line bg-white">
-          {rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j} className="px-3 py-2 align-top">{c}</td>)}</tr>)}
+        <tbody className="divide-y divide-line border-t border-line bg-paper">
+          {rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j} className="px-3 py-2.5 align-top">{c}</td>)}</tr>)}
         </tbody>
       </table>
     </div>
@@ -111,12 +111,13 @@ export function formValues(form: HTMLFormElement) {
 
 export function Tabs<T extends string>({ tabs, current, onChange, label }: { tabs: { id: T; label: string; badge?: number }[]; current: T; onChange: (t: T) => void; label: string }) {
   return (
-    <div role="tablist" aria-label={label} className="scroll-region -mx-1 flex gap-1 overflow-x-auto border-b-2 border-charcoal px-1">
+    <div role="tablist" aria-label={label} className="scroll-region -mx-1 flex gap-1 overflow-x-auto border-b border-line px-1">
       {tabs.map((tab) => (
         <button key={tab.id} role="tab" type="button" aria-selected={current === tab.id} onClick={() => onChange(tab.id)}
-          className={cx('relative min-h-11 shrink-0 rounded-t-sm px-3 text-sm font-bold whitespace-nowrap transition-colors', current === tab.id ? 'bg-charcoal text-paper' : 'text-charcoal/75 hover:bg-cream-deep')}>
+          className={cx('relative min-h-11 shrink-0 px-3 text-sm font-medium whitespace-nowrap transition-colors', current === tab.id ? 'text-charcoal' : 'text-muted hover:text-charcoal')}>
           {tab.label}
-          {!!tab.badge && <span className="ml-1.5 rounded-full bg-orange px-1.5 py-0.5 font-mono text-[10px] text-charcoal">{tab.badge}</span>}
+          {!!tab.badge && <span className="ml-1.5 rounded-full bg-orange px-1.5 py-0.5 text-[11px] font-semibold text-charcoal tabular-nums">{tab.badge}</span>}
+          <span aria-hidden className={cx('absolute inset-x-3 bottom-0 h-0.5 origin-left rounded-full bg-orange transition-transform duration-300', current === tab.id ? 'scale-x-100' : 'scale-x-0')} />
         </button>
       ))}
     </div>

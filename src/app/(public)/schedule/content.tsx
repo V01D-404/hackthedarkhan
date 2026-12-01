@@ -9,43 +9,44 @@ import { ScheduleLegend } from '@/components/public/sections';
 import { SignalCanvas, SignalStage } from '@/components/signal/signal';
 import { cx, StatusTag } from '@/components/ui/primitives';
 import { EVENT, SCHEDULE } from '@/lib/demo/config';
-import { OpsState, useOps } from '@/features/ops/kit';
+import { LiveEventFacts, LiveProgramme, type PublicEvent } from '@/features/landing/published-event';
 import { LIVE } from '@/lib/app-mode';
 import { useLang } from '@/lib/i18n/lang';
 
 const LONGEST = Math.max(...SCHEDULE.map((_, i) => duration(i)));
 
-type PublishedSchedule = {
-  schedulePublished: boolean;
-  schedule: { id: string; startsAt: string; titleMn: string; titleEn: string }[];
-  facts: { dateConfirmed: boolean; eventDate: string; venueConfirmed: boolean; venueName: string };
-};
+type PublishedSchedule = PublicEvent;
 
 export function ScheduleContent() {
   return LIVE ? <LiveSchedule /> : <ScheduleLayout />;
 }
 
 function LiveSchedule() {
-  const { data, error } = useOps<PublishedSchedule>('public', 30_000);
   const { t } = useLang();
-  if (data?.schedulePublished && data.schedule.length && !error) return <ScheduleLayout approved={data} />;
   return (
     <div className="relative">
       <SignalCanvas anchored />
-      <PageHero index="C" eyebrow={t('Хөтөлбөр', 'Programme')} title={t('Хакатоны өдөр.', 'Hackathon day.')}
-        lede={t('Албан ёсны хөтөлбөрийг энд нийтэлнэ.', 'The official programme will be published here.')}
-        stage={<SignalStage pose="path" className="absolute top-20 right-4 h-[26vw] w-[86vw] md:top-[3%] md:right-[3%] md:h-[24%] md:w-[52%]" />}>
-        <div className="flex flex-wrap gap-2">
-          <StatusTag tone={data?.facts.dateConfirmed ? 'success' : 'pending'}>{data?.facts.dateConfirmed ? data.facts.eventDate : t('Огноо хүлээгдэж байна', 'Date pending')}</StatusTag>
-          <StatusTag tone={data?.facts.venueConfirmed ? 'success' : 'pending'}>{data?.facts.venueConfirmed ? data.facts.venueName : t('Танхим баталгаажаагүй', 'Venue pending')}</StatusTag>
+      <PageHero
+        title={t('Хуваарь', 'Schedule')}
+        lede={t('Хакатоны өдрийн албан ёсны хөтөлбөр. Нийтлэгдсэн мэдээлэл л энд харагдана.', 'The official programme of the day. Only published information appears here.')}
+        stage={<SignalStage pose="path" className="absolute top-[30%] right-[3%] h-[40%] w-[34%]" />}
+      />
+      <section aria-label={t('Гол мэдээлэл', 'Essential information')} className="z-over relative bg-cream">
+        <div className="wrap pt-10 lg:pt-14">
+          <LiveEventFacts />
         </div>
-      </PageHero>
-      <section className={cx(COVER, 'bg-paper')}><div className={cx(WIDE, 'py-16 lg:py-24')}>
-        <OpsState error={error} loading={!data}>
-          <p className="font-display text-3xl font-bold">{t('Хөтөлбөр хараахан нийтлэгдээгүй байна.', 'The programme has not been published yet.')}</p>
-        </OpsState>
-      </div></section>
-      <NextPage href="/faq" label="FAQ" kicker="D" />
+      </section>
+      <section aria-labelledby="programme-h" className="z-over relative bg-cream">
+        <div className="wrap py-10 lg:py-14">
+          <h2 id="programme-h" className="h-section mb-6">
+            {t('Өдрийн хөтөлбөр', 'Programme of the day')}
+          </h2>
+          <div className="max-w-3xl">
+            <LiveProgramme />
+          </div>
+        </div>
+      </section>
+      <NextPage href="/faq" label={t('Түгээмэл асуулт', 'FAQ')} />
     </div>
   );
 }

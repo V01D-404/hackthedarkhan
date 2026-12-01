@@ -43,7 +43,7 @@ export function ConfirmDialog({
       aria-labelledby={titleId}
       onClose={onClose}
       onCancel={onClose}
-      className="m-auto w-[min(92vw,32rem)] rounded-lg border border-charcoal bg-paper p-0 text-charcoal shadow-2xl"
+      className="m-auto w-[min(92vw,32rem)] rounded-lg border border-line-strong bg-paper p-0 text-charcoal shadow-2xl"
     >
       <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
         <h2 id={titleId} className="text-lg leading-6 font-bold">

@@ -111,7 +111,7 @@ function Workspace() {
                   type="button"
                   onClick={() => setSelected(q.assignment.id)}
                   aria-current={isSel ? 'true' : undefined}
-                  className={cx('w-full rounded-md border p-3 text-left transition-colors', isSel ? 'border-charcoal bg-white shadow-[inset_3px_0_0_var(--color-orange)]' : 'border-line bg-paper hover:border-charcoal')}
+                  className={cx('w-full rounded-md border p-3 text-left transition-colors', isSel ? 'border-line-strong bg-white shadow-[inset_3px_0_0_var(--color-orange)]' : 'border-line bg-paper hover:border-line-strong')}
                 >
                   <span className="flex items-start justify-between gap-2">
                     <span className="text-sm leading-5 font-semibold">{t(q.project.title)}</span>
@@ -246,7 +246,7 @@ function Evidence({ project }: { project: Project }) {
         </ul>
         <p className="mt-3 flex items-center justify-between rounded-sm bg-paper px-3 py-2 text-sm font-semibold">
           {t('Онооны нөлөө', 'Effect on score')}
-          <span className="font-display text-2xl font-extrabold tabular-nums">{sim.pointsContributed}</span>
+          <span className="text-2xl font-bold tabular-nums tracking-[-0.02em]">{sim.pointsContributed}</span>
         </p>
       </section>
       )}
@@ -405,7 +405,7 @@ function Rubric({ project, score }: { project: Project; score: Score | null }) {
         {/* Total is always visible and computed, never typed */}
         <div className="mt-4 flex items-center justify-between rounded-md bg-charcoal px-4 py-3 text-paper" aria-live="polite">
           <span className="text-sm font-semibold">{t('Нийт оноо', 'Total score')}</span>
-          <span className="font-display text-4xl leading-none font-extrabold tabular-nums">
+          <span className="text-4xl leading-none font-bold tabular-nums tracking-[-0.02em]">
             {total}
             <span className="text-lg text-on-dark-muted">/{RUBRIC_TOTAL}</span>
           </span>

@@ -82,7 +82,7 @@ export function LiveApply() {
   }
   if (!extra?.applicationsOpen)
     return (
-      <div className="anim-rise max-w-xl rounded-lg border-2 border-charcoal bg-paper p-6">
+      <div className="anim-rise max-w-xl rounded-lg border border-line-strong bg-paper p-6">
         <StatusTag tone="pending">{t('Нээгдээгүй', 'Not open')}</StatusTag>
         <p className="mt-3 text-lg font-bold">{t('Хакатоны бүртгэл хаалттай байна.', 'Registration is not open yet.')}</p>
         <p className="mt-1 text-sm text-muted">{t('Огноо, байршил, дүрэм, зөвшөөрөл баталгаажсаны дараа нээгдэнэ.', 'It opens once the date, venue, rules and approvals are confirmed.')}</p>
@@ -102,7 +102,7 @@ export function LiveApply() {
 function Milestone({ done, label }: { done: boolean; label: string }) {
   return (
     <li className="flex items-start gap-3">
-      <span aria-hidden className={cx('mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border-2 text-[10px] font-black', done ? 'border-success bg-success text-paper' : 'border-line-strong')}>{done ? '✓' : ''}</span>
+      <span aria-hidden className={cx('mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border-2 text-[10px] font-bold', done ? 'border-success bg-success text-paper' : 'border-line-strong')}>{done ? '✓' : ''}</span>
       <span className={cx(done ? 'text-charcoal' : 'text-muted')}>{label}<span className="sr-only">{done ? ' ✓' : ''}</span></span>
     </li>
   );
@@ -135,10 +135,10 @@ const STEP_FIELDS: string[][] = [
 
 function Group({ n, title, children }: { n: string; title: ReactNode; children: ReactNode }) {
   return (
-    <section className="grid gap-4 border-t border-charcoal py-6 md:grid-cols-[200px_1fr] md:gap-8">
+    <section className="grid gap-4 border-t border-line-strong py-6 md:grid-cols-[200px_1fr] md:gap-8">
       <h2 className="flex items-baseline gap-3 md:block">
         <span className="font-mono text-sm font-semibold text-muted">{n}</span>
-        <span className="font-display block text-2xl leading-none font-extrabold uppercase md:mt-1">{title}</span>
+        <span className="block text-2xl leading-none font-bold md:mt-1 tracking-[-0.02em]">{title}</span>
       </h2>
       <div className="space-y-6">{children}</div>
     </section>
@@ -311,9 +311,9 @@ function Form({ existing }: { existing?: Applicant }) {
   return (
     <Reveal>
       <form noValidate className="max-w-4xl" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
-        <div className="mb-5 rounded-lg border border-charcoal bg-paper p-4">
+        <div className="mb-5 rounded-lg border border-line-strong bg-paper p-4">
           <Stepper steps={steps} current={step} orientation="horizontal" onSelect={(i) => (i < step ? move(i) : undefined)} />
-          <h2 ref={heading} tabIndex={-1} className="mt-3 font-display text-3xl font-black">{steps[step]}</h2>
+          <h2 ref={heading} tabIndex={-1} className="mt-3 text-3xl font-bold tracking-[-0.02em]">{steps[step]}</h2>
           <p role="status" className="text-xs text-muted">
             {draftStatus === 'loading' ? t('Ноорог ачаалж байна…', 'Loading draft…') : draftStatus === 'saving' ? t('Хадгалж байна…', 'Saving…') : draftStatus === 'saved' ? t('Ноорог хадгалагдсан', 'Draft saved') : draftStatus === 'error' ? t('Ноорог хадгалалтыг шалгана уу.', 'Check draft saving.') : t('Энгийн сонголтууд автоматаар хадгалагдана; эмзэг мэдээлэл хадгалагдахгүй.', 'Basic answers autosave; sensitive details do not.')}
           </p>
@@ -393,7 +393,7 @@ function Form({ existing }: { existing?: Applicant }) {
                   const on = d.skills.includes(s.id);
                   const disabled = !on && d.skills.length >= 4;
                   return (
-                    <label key={s.id} className={cx('inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-sm border px-3 text-sm font-semibold transition-colors duration-200 has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-cobalt', on ? 'border-charcoal bg-charcoal text-paper' : 'border-line-strong bg-white hover:border-charcoal', disabled && 'cursor-not-allowed opacity-45')}>
+                    <label key={s.id} className={cx('inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-sm border px-3 text-sm font-semibold transition-colors duration-200 has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-cobalt', on ? 'border-line-strong bg-charcoal text-paper' : 'border-line-strong bg-white hover:border-line-strong', disabled && 'cursor-not-allowed opacity-45')}>
                       <input type="checkbox" className="sr-only" checked={on} disabled={disabled} onChange={() => toggle(s.id)} />
                       <span aria-hidden className={cx('size-2 rounded-[1px] transition-colors', on ? 'bg-orange' : 'bg-line-strong')} />
                       {t(s.label)}
@@ -409,7 +409,7 @@ function Form({ existing }: { existing?: Applicant }) {
                 {INTERESTS.map((x) => {
                   const on = d.interests.includes(x.id);
                   return (
-                    <label key={x.id} className={cx('inline-flex min-h-11 cursor-pointer items-center rounded-full border px-3 text-sm font-semibold has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-cobalt', on ? 'border-cobalt bg-cobalt text-paper' : 'border-line-strong bg-white hover:border-charcoal')}>
+                    <label key={x.id} className={cx('inline-flex min-h-11 cursor-pointer items-center rounded-full border px-3 text-sm font-semibold has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-cobalt', on ? 'border-cobalt bg-cobalt text-paper' : 'border-line-strong bg-white hover:border-line-strong')}>
                       <input type="checkbox" className="sr-only" checked={on} onChange={() => toggleInterest(x.id)} />
                       {t(x.label)}
                     </label>
@@ -454,7 +454,7 @@ function Form({ existing }: { existing?: Applicant }) {
               <legend className="field-label">{t('Футболкийн хэмжээ', 'T-shirt size')}</legend>
               <div className="mt-2 flex flex-wrap gap-2">
                 {SHIRT.map((z) => (
-                  <label key={z} className={cx('inline-flex min-h-11 min-w-14 cursor-pointer items-center justify-center rounded-sm border px-3 font-mono text-sm font-bold has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-cobalt', d.tshirtSize === z ? 'border-charcoal bg-orange text-charcoal' : 'border-line-strong bg-white')}>
+                  <label key={z} className={cx('inline-flex min-h-11 min-w-14 cursor-pointer items-center justify-center rounded-sm border px-3 font-mono text-sm font-bold has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-cobalt', d.tshirtSize === z ? 'border-line-strong bg-orange text-charcoal' : 'border-line-strong bg-white')}>
                     <input type="radio" name="tshirtSize" className="sr-only" checked={d.tshirtSize === z} onChange={() => set('tshirtSize', z)} />{z}
                   </label>
                 ))}
@@ -480,7 +480,7 @@ function Form({ existing }: { existing?: Applicant }) {
               {input('emergencyRelation', t('Таны хэн болох', 'Relationship'), { max: 40 })}
             </div>
             {minor && (
-              <div className="anim-rise space-y-4 rounded-md border-2 border-charcoal p-4">
+              <div className="anim-rise space-y-4 rounded-md border border-line-strong p-4">
                 <p className="flex items-center gap-2 font-bold"><ShieldCheck className="size-5 text-cobalt" aria-hidden /> {t('18-аас доош — асран хамгаалагч', 'Under 18 — guardian')}</p>
                 <div className="grid gap-4 sm:grid-cols-2">
                   {input('guardianName', t('Асран хамгаалагчийн нэр', 'Guardian name'), { max: 80 })}
@@ -539,7 +539,7 @@ function Form({ existing }: { existing?: Applicant }) {
           </Panel>
         )}
 
-        <div className="mt-5 flex items-center justify-between gap-3 border-t border-charcoal pt-5">
+        <div className="mt-5 flex items-center justify-between gap-3 border-t border-line-strong pt-5">
           {step > 0 ? <button type="button" className="btn btn-outline" onClick={() => move(step - 1)}>{t('Буцах', 'Back')}</button> : <span />}
           <span className="font-mono text-xs text-muted">{step + 1}/{steps.length}</span>
           <button type="submit" className="btn btn-primary btn-lg" disabled={busy || !draftLoaded} data-busy={busy || undefined}>
