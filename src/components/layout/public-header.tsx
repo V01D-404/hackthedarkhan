@@ -1,7 +1,7 @@
 'use client';
 
 import { ArrowUpRight, X } from 'lucide-react';
-import Link from 'next/link';
+import { PortalLink as Link } from '@/components/layout/portal-link';
 import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { Wordmark } from '@/components/brand/brand';

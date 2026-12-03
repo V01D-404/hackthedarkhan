@@ -6,7 +6,8 @@
 import { ArrowRight, CircleAlert, KeyRound, LoaderCircle, LogOut, MailCheck, MailWarning, RotateCw, ShieldCheck } from 'lucide-react';
 import Image from 'next/image';
 import { safeReturnPath } from '@/lib/safe-return';
-import Link from 'next/link';
+import { PortalLink as Link, navigatePortal } from '@/components/layout/portal-link';
+import { PORTALS_ENABLED, PORTALS, roleHome } from '@/lib/portals';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Container } from '@/components/public/sections';
@@ -148,8 +149,11 @@ function ErrorNote({ error }: { error: L | null }) {
   );
 }
 
-const nextPath = () => {
+const portalLoginDefault = () => typeof window !== 'undefined' && PORTALS_ENABLED &&
+  window.location.hostname === PORTALS.auth.host && !new URLSearchParams(window.location.search).has('next');
+const nextPath = (roles: readonly string[] = []) => {
   if (typeof window === 'undefined') return '/demo';
+  if (portalLoginDefault()) return roleHome(roles);
   return safeReturnPath(new URLSearchParams(window.location.search).get('next'));
 };
 
@@ -181,7 +185,7 @@ function GoogleButton() {
   const { extra } = useDemo();
   const [href, setHref] = useState('/api/auth/google');
   useEffect(() => {
-    const next = nextPath();
+    const next = portalLoginDefault() ? '/login' : nextPath();
     const id = window.setTimeout(() => setHref(`/api/auth/google?next=${encodeURIComponent(next)}`), 0);
     return () => window.clearTimeout(id);
   }, []);
@@ -275,7 +279,7 @@ export function LoginForm() {
   const [unverified, setUnverified] = useState<string | null>(null);
   const [mfaStep, setMfaStep] = useState(false);
   useEffect(() => {
-    if (hydrated && user && !mfaStep) router.replace(nextPath());
+    if (hydrated && user && !mfaStep) navigatePortal(router, nextPath(user.roles));
   }, [hydrated, user, router, mfaStep]);
   useEffect(() => {
     const e = googleError(new URLSearchParams(window.location.search).get('error'));
@@ -296,7 +300,7 @@ export function LoginForm() {
           return;
         }
         await refresh();
-        router.replace(nextPath());
+        if (!portalLoginDefault()) navigatePortal(router, nextPath());
       },
       (r) => {
         if (r.code !== 'unverified') return false;
@@ -310,8 +314,8 @@ export function LoginForm() {
       {mfaStep ? (
         <div className="space-y-4">
           <p className="text-sm">{t('Хоёр алхамт баталгаажуулалт идэвхтэй. Апп дээрх 6 оронтой кодоо оруулна уу.', 'Two-step verification is on. Enter the 6-digit code from your app.')}</p>
-          <TotpCodeForm op="mfa-verify" label={t('Баталгаажуулах код', 'Verification code')} onDone={async () => { await refresh(); router.replace(nextPath()); }} />
-          <button type="button" className="link-underline text-sm" onClick={() => router.replace(nextPath())}>{t('Ажилтны эрхгүйгээр үргэлжлүүлэх', 'Continue without staff access')}</button>
+          <TotpCodeForm op="mfa-verify" label={t('Баталгаажуулах код', 'Verification code')} onDone={async () => { await refresh(); setMfaStep(false); if (!portalLoginDefault()) navigatePortal(router, nextPath()); }} />
+          <button type="button" className="link-underline text-sm" onClick={() => navigatePortal(router, nextPath())}>{t('Ажилтны эрхгүйгээр үргэлжлүүлэх', 'Continue without staff access')}</button>
         </div>
       ) : unverified ? (
         <CheckInbox email={unverified} delivery="email" initialCooldown={0} onBack={() => setUnverified(null)} />
@@ -348,7 +352,7 @@ export function RegisterForm() {
   const [sent, setSent] = useState<{ email: string; delivery: 'email' | 'none'; cooldown: number } | null>(null);
   const inviteOnly = !extra?.signupOpen;
   useEffect(() => {
-    if (hydrated && user) router.replace(nextPath());
+    if (hydrated && user) navigatePortal(router, nextPath(user.roles));
   }, [hydrated, user, router]);
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -410,7 +414,7 @@ export function VerifyView() {
     if (r.ok) {
       setState({ kind: 'done', message: r.message, to: r.redirect ?? '/demo' });
       await refresh();
-      window.setTimeout(() => router.replace(r.redirect ?? '/demo'), 1400);
+      window.setTimeout(() => navigatePortal(router, r.redirect ?? '/demo'), 1400);
     } else setState({ kind: r.code === 'expired_token' ? 'expired' : r.code === 'used_token' ? 'used' : r.code === 'bad_token' || r.code === 'validation' ? 'invalid' : 'failed', message: r.message });
   }, [refresh, router]);
 
@@ -590,7 +594,7 @@ export function AccountPanel() {
   const profile = useSubmit();
   const pw = useSubmit();
   useEffect(() => {
-    if (hydrated && !user) router.replace('/login?next=/account');
+    if (hydrated && !user) navigatePortal(router, '/login?next=/account');
   }, [hydrated, user, router]);
   if (!user) return <Shell eyebrow={t('Бүртгэл', 'Account')} title="…">{null}</Shell>;
   return (
@@ -673,7 +677,7 @@ export function AccountPanel() {
           onClick={async () => {
             await signOut();
             await refresh();
-            router.replace('/');
+            navigatePortal(router, '/');
           }}
         >
           <LogOut className="size-4" aria-hidden /> {t('Гарах', 'Sign out')}

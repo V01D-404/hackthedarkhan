@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import { PortalLink as Link } from '@/components/layout/portal-link';
 import { BrandMark } from '@/components/brand/brand';
 import { LIVE } from '@/lib/app-mode';
 import { useRegistrationEntry } from '@/features/landing/entry-action';

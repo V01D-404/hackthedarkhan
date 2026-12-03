@@ -1,7 +1,8 @@
 'use client';
 
 import { ChevronRight, ClipboardCheck, Gavel, Home, KeyRound, LifeBuoy, LayoutDashboard, LayoutGrid, LogOut, MessagesSquare, Monitor, Package, QrCode, RotateCcw, Send, ShieldAlert, Sparkles, UserPlus, UserRound, Users, WifiOff } from 'lucide-react';
-import Link from 'next/link';
+import { PortalLink as Link, navigatePortal, usePortalHost } from '@/components/layout/portal-link';
+import { portalForHost, portalForPath, PORTALS_ENABLED } from '@/lib/portals';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { BrandMark } from '@/components/brand/brand';
@@ -17,7 +18,7 @@ import { useLang } from '@/lib/i18n/lang';
 import { TourBar, TourSpacer } from './tour-bar';
 
 export interface Workspace {
-  id: 'hub' | 'applicant' | 'builder' | 'crew' | 'judge' | 'organizer';
+  id: 'hub' | 'applicant' | 'builder' | 'crew' | 'judge' | 'organizer' | 'admin';
   label: L;
   home: string;
   /** Live mode: roles that may open this workspace ('any' = every signed-in user). */
@@ -62,6 +63,7 @@ export const WORKSPACES: Workspace[] = [
       ...(LIVE ? [{ href: '/organizer/control', label: l('Удирдлагын төв', 'Control center'), icon: Sparkles }, { href: '/stage', label: l('Тайзны дэлгэц', 'Stage display'), icon: Monitor }] : []),
     ],
   },
+  ...(LIVE ? [{ id: 'admin' as const, label: l('Администратор', 'Administration'), home: '/admin', roles: ['admin'], links: [{ href: '/admin', label: l('Эрх ба тохиргоо', 'Access & settings'), icon: ShieldAlert }] }] : []),
 ];
 
 export const workspaceFor = (path: string) =>
@@ -109,7 +111,7 @@ function UserMenu() {
         onClick={async () => {
           await signOut();
           await refresh();
-          router.replace('/');
+          navigatePortal(router, '/login');
         }}
       >
         <LogOut className="size-4" aria-hidden />
@@ -158,7 +160,7 @@ function LiveGate({ ws, children }: { ws: Workspace; children: ReactNode }) {
   const pathname = usePathname();
   const needLogin = hydrated && !user && !offline;
   useEffect(() => {
-    if (needLogin) router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+    if (needLogin) navigatePortal(router, `/login?next=${encodeURIComponent(pathname)}`);
   }, [needLogin, router, pathname]);
 
   if (!hydrated || needLogin)
@@ -208,10 +210,14 @@ export function PlatformShell({ children }: { children: ReactNode }) {
   const ws = workspaceFor(pathname);
   const { recoveredFromCorruption, user, extra, offline } = useDemo();
   const { t } = useLang();
-  const visible = WORKSPACES.filter((w) => allowed(w, user?.roles));
+  const host = usePortalHost();
+  const portal = LIVE && PORTALS_ENABLED ? portalForHost(host) : undefined;
+  const permitted = WORKSPACES.filter((w) => allowed(w, user?.roles));
+  const visible = portal ? permitted.filter((w) => portalForPath(w.home) === portal) : permitted;
+  const other = portal && user ? permitted.filter((w) => portalForPath(w.home) !== portal && w.id !== 'applicant' && w.id !== 'builder') : [];
 
   return (
-    <div className="min-h-dvh">
+    <div className="min-h-dvh portal-shell" data-portal={portal}>
       {/* Persistent status strip: DEMO in presentation mode, lifecycle in live mode */}
       <div className="sticky top-0 z-40">
         <div className="on-dark bg-charcoal text-on-dark">
@@ -273,7 +279,15 @@ export function PlatformShell({ children }: { children: ReactNode }) {
             </div>
             <div className="flex items-center gap-2">
               {LIVE ? (
-                <UserMenu />
+                <>
+                  {other.length > 0 && <details className="relative">
+                    <summary className="btn btn-sm btn-outline cursor-pointer">{t('Системүүд', 'Portals')}</summary>
+                    <div className="absolute right-0 top-full z-50 mt-2 grid min-w-48 gap-1 rounded-md border border-line bg-paper p-2 shadow-lg">
+                      {other.map((w) => <Link key={w.id} href={w.home} className="btn btn-sm btn-ghost justify-start">{t(w.label)}</Link>)}
+                    </div>
+                  </details>}
+                  <UserMenu />
+                </>
               ) : (
                 <>
                   <RoleSwitcher current={ws} />

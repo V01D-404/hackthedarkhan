@@ -6,6 +6,7 @@ import { NextResponse } from 'next/server';
 import { GoogleError, googleEnabled, googleFinish, googleStart } from '@/server/auth/google';
 import { currentUser, destroySession, requireUser } from '@/server/auth/session';
 import { env } from '@/server/env';
+import { PORTALS_ENABLED, PORTALS, portalForHost, LEGACY_HOST } from '@/lib/portals';
 import { l } from '@/lib/i18n/core';
 import { clientIp, handle, json, notFound, readJson } from '@/server/http';
 import { rateLimit } from '@/server/rate-limit';
@@ -103,6 +104,14 @@ export async function GET(req: Request, ctx: { params: Promise<{ op: string }> }
     return new NextResponse(JSON.stringify(await accounts.exportAccount(user), null, 2), {
       headers: { 'content-type': 'application/json; charset=utf-8', 'content-disposition': 'attachment; filename="hack-the-darkhan-my-data.json"', 'cache-control': 'no-store' },
     });
+  }
+  if (op === 'google' && PORTALS_ENABLED && env().APP_URL === `https://${PORTALS.auth.host}`) {
+    const host = req.headers.get('host') ?? '';
+    if ((portalForHost(host) || host === LEGACY_HOST) && host !== PORTALS.auth.host) {
+      const destination = new URL('/api/auth/google', env().APP_URL);
+      destination.search = url.search;
+      return NextResponse.redirect(destination, { status: 303, headers: { 'cache-control': 'no-store' } });
+    }
   }
   if (op !== 'google' && op !== 'google-callback') return json({ ok: false, code: 'not_found', message: l('Олдсонгүй.', 'Not found.') }, 404);
   if (!googleEnabled()) return to('/login?error=google_unavailable');

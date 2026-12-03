@@ -1,7 +1,7 @@
 'use client';
 
 import { ArrowRight } from 'lucide-react';
-import Link from 'next/link';
+import { PortalLink as Link } from '@/components/layout/portal-link';
 import { LIVE } from '@/lib/app-mode';
 import { useDemo } from '@/lib/demo/store';
 
