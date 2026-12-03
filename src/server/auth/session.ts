@@ -1,6 +1,7 @@
 // Server-side sessions: random token in an HTTP-only cookie, only its SHA-256 hash in the database.
 import { and, eq, gt } from 'drizzle-orm';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
+import { portalForHost, PORTALS_ENABLED, PORTAL_DOMAIN } from '@/lib/portals';
 import { getDb, schema } from '../db/client';
 import type { Role } from '../db/schema';
 import { isOwnerEmail, mfaRequired, staffAllowed } from '../access-policy';
@@ -25,10 +26,17 @@ export interface SessionUser {
 
 const STAFF: Role[] = ['crew', 'judge', 'organizer', 'admin'];
 
-const cookieOptions = (expires: Date) => ({
+// Opt-in SSO for the finite, first-party production domain set. No cookie sharing on previews or vercel.app.
+const PORTAL_SESSION_COOKIE = '__Secure-htd_portal_session';
+async function portalSession() {
+  const host = (await headers()).get('host') ?? '';
+  return PORTALS_ENABLED && !!portalForHost(host) && env().APP_URL === 'https://login.hackthedarkhan.xyz';
+}
+const cookieOptions = (expires: Date, shared = false) => ({
   httpOnly: true,
   sameSite: 'lax' as const,
-  secure: env().APP_URL.startsWith('https://'),
+  secure: shared || env().APP_URL.startsWith('https://'),
+  ...(shared ? { domain: PORTAL_DOMAIN } : {}),
   path: '/',
   expires,
 });
@@ -38,16 +46,20 @@ export async function createSession(userId: string, userAgent: string | null) {
   const token = newToken();
   const expiresAt = new Date(Date.now() + env().SESSION_DAYS * 86_400_000);
   await db.insert(schema.sessions).values({ tokenHash: hashToken(token), userId, expiresAt, userAgent: userAgent?.slice(0, 200) ?? null });
-  (await cookies()).set(SESSION_COOKIE, token, cookieOptions(expiresAt));
+  const shared = await portalSession();
+  (await cookies()).set(shared ? PORTAL_SESSION_COOKIE : SESSION_COOKIE, token, cookieOptions(expiresAt, shared));
 }
 
 export async function destroySession() {
   const jar = await cookies();
-  const token = jar.get(SESSION_COOKIE)?.value;
+  const shared = await portalSession();
+  const name = shared ? PORTAL_SESSION_COOKIE : SESSION_COOKIE;
+  const token = jar.get(name)?.value;
   if (token) {
     const db = await getDb();
     await db.delete(schema.sessions).where(eq(schema.sessions.tokenHash, hashToken(token)));
   }
+  if (shared) jar.set(PORTAL_SESSION_COOKIE, '', cookieOptions(new Date(0), true));
   jar.delete(SESSION_COOKIE);
 }
 
@@ -95,7 +107,8 @@ export async function loadUser(userId: string, session: { id: string; mfaAt: Dat
 
 /** The signed-in user, or null. Roles are read from the database on every request — never from the client. */
 export async function currentUser(): Promise<SessionUser | null> {
-  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  const shared = await portalSession();
+  const token = (await cookies()).get(shared ? PORTAL_SESSION_COOKIE : SESSION_COOKIE)?.value;
   if (!token) return null;
   const db = await getDb();
   const [s] = await db

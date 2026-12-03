@@ -430,3 +430,12 @@ body:has(.guided-tour-bar) .tarvaga-dock { --tarvaga-tour-space: 8rem; }
   .tarvaga-dock:has(.tarvaga-panel) { left: max(0.5rem, env(safe-area-inset-left)); right: max(0.5rem, env(safe-area-inset-right)); }
   .tarvaga-panel { width: 100%; height: min(26rem, calc(var(--tarvaga-viewport, 100dvh) - 3rem - var(--tarvaga-tour-space, 0px))); }
 }
+
+/* Portal-specific chrome: preserve the public site's original motion and design. */
+.portal-shell[data-portal="judge"] header { border-bottom: 2px solid var(--color-charcoal); }
+.portal-shell[data-portal="judge"] aside .nav-item[aria-current="page"] { border-left: 3px solid var(--color-orange); }
+.portal-shell[data-portal="organization"] header { border-bottom: 2px solid var(--color-orange); }
+.portal-shell[data-portal="organization"] aside { border-right: 1px solid var(--color-line); padding-right: .75rem; }
+.portal-shell[data-portal="admin"] header { border-bottom: 3px solid var(--color-charcoal); }
+.portal-shell[data-portal="admin"] aside .eyebrow { letter-spacing: .09em; }
+.portal-shell[data-portal="participant"] main { padding-bottom: 3rem; }

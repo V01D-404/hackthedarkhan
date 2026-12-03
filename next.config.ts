@@ -1,4 +1,5 @@
 import type { NextConfig } from 'next';
+import { hostRedirects, PORTALS } from './src/lib/portals';
 
 // Two build targets from one codebase:
 //   live (default)  full-stack app: API routes, database, accounts. `npm run build` → .next
@@ -12,6 +13,10 @@ if ((process.env.VERCEL === '1' || process.env.HTD_HOSTED === '1') && (isStatic 
 }
 const mode = isStatic ? 'demo' : process.env.NEXT_PUBLIC_APP_MODE === 'demo' ? 'demo' : 'live';
 const live = mode === 'live';
+const portals = live && process.env.NEXT_PUBLIC_HTD_PORTALS === '1';
+if (portals && process.env.VERCEL_ENV === 'production' && process.env.APP_URL !== `https://${PORTALS.auth.host}`) {
+  throw new Error('Portal rollout requires APP_URL to be the canonical login origin.');
+}
 
 const securityHeaders = [
   { key: 'X-Content-Type-Options', value: 'nosniff' },
@@ -41,7 +46,7 @@ const nextConfig: NextConfig = {
     : {
         ...(live ? {
           async redirects() {
-            return [{ source: '/demo', destination: '/workspace', permanent: false }];
+            return [{ source: '/demo', destination: '/workspace', permanent: false }, ...(portals ? hostRedirects() : [])];
           },
         } : {}),
         async headers() {

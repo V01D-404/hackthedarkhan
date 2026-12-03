@@ -2,7 +2,7 @@
 
 // Live-mode landing inside the platform: who you are, where your application stands, where you can go.
 import { ArrowRight, Bell, MailWarning } from 'lucide-react';
-import Link from 'next/link';
+import { PortalLink as Link } from '@/components/layout/portal-link';
 import { PageHeader, WORKSPACES } from '@/components/layout/platform-shell';
 import { Reveal } from '@/components/motion/reveal';
 import { Panel, StatusTag } from '@/components/ui/primitives';
