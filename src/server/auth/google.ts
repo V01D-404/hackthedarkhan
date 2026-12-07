@@ -11,24 +11,31 @@ import { assertAccountCreation } from '../access-policy';
 import { audit } from '../audit';
 import { getDb, schema } from '../db/client';
 import { env } from '../env';
+import { LOGIN_HOST, portalRoutingEnabled } from '../portal-hosts';
 import { hashPassword, newToken } from './password';
 import { createSession, destroyAllSessions } from './session';
 
-const FLOW_COOKIE = 'htd_oauth';
+const flowCookie = (host?: string | null) => portalRoutingEnabled() && host?.toLowerCase() === LOGIN_HOST
+  ? { name: '__Host-htd_oauth', path: '/', secure: true }
+  : { name: 'htd_oauth', path: '/api/auth', secure: env().APP_URL.startsWith('https://') };
 const AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 
 export const googleEnabled = () => !!(env().GOOGLE_CLIENT_ID && env().GOOGLE_CLIENT_SECRET);
-export const googleRedirectUri = () => `${env().APP_URL}/api/auth/google-callback`;
+export const googleOrigin = (host?: string | null) => portalRoutingEnabled() && host?.toLowerCase() === LOGIN_HOST
+  ? 'https://' + LOGIN_HOST
+  : env().APP_URL;
+const googleRedirectUri = (host?: string | null) => googleOrigin(host) + '/api/auth/google-callback';
 
 /** Starts the flow: remembers state / nonce / PKCE verifier in a short-lived HTTP-only cookie and returns Google's URL. */
-export async function googleStart(next: string | null): Promise<string> {
+export async function googleStart(next: string | null, host?: string | null): Promise<string> {
   const e = env();
   const flow = { state: newToken(24), nonce: newToken(24), verifier: newToken(48), next: safeReturnPath(next) };
-  (await cookies()).set(FLOW_COOKIE, JSON.stringify(flow), { httpOnly: true, sameSite: 'lax', secure: e.APP_URL.startsWith('https://'), path: '/api/auth', maxAge: 600 });
+  const { name, ...scope } = flowCookie(host);
+  (await cookies()).set(name, JSON.stringify(flow), { ...scope, httpOnly: true, sameSite: 'lax', maxAge: 600 });
   const q = new URLSearchParams({
     client_id: e.GOOGLE_CLIENT_ID!,
-    redirect_uri: googleRedirectUri(),
+    redirect_uri: googleRedirectUri(host),
     response_type: 'code',
     scope: 'openid email profile',
     state: flow.state,
@@ -59,11 +66,12 @@ interface IdClaims {
 }
 
 /** Finishes the flow, creates or links the account, starts a session and returns where to go next. */
-export async function googleFinish(params: URLSearchParams, userAgent: string | null): Promise<string> {
+export async function googleFinish(params: URLSearchParams, userAgent: string | null, host?: string | null): Promise<string> {
   const e = env();
   const jar = await cookies();
-  const raw = jar.get(FLOW_COOKIE)?.value;
-  jar.delete({ name: FLOW_COOKIE, path: '/api/auth' });
+  const { name, ...scope } = flowCookie(host);
+  const raw = jar.get(name)?.value;
+  jar.set(name, '', { ...scope, httpOnly: true, sameSite: 'lax', maxAge: 0 });
   if (params.get('error')) throw new GoogleError('cancelled');
   let flow: { state: string; nonce: string; verifier: string; next: string };
   try {
@@ -77,7 +85,7 @@ export async function googleFinish(params: URLSearchParams, userAgent: string | 
   const res = await fetch(TOKEN_URL, {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ code, client_id: e.GOOGLE_CLIENT_ID!, client_secret: e.GOOGLE_CLIENT_SECRET!, redirect_uri: googleRedirectUri(), grant_type: 'authorization_code', code_verifier: flow.verifier }),
+    body: new URLSearchParams({ code, client_id: e.GOOGLE_CLIENT_ID!, client_secret: e.GOOGLE_CLIENT_SECRET!, redirect_uri: googleRedirectUri(host), grant_type: 'authorization_code', code_verifier: flow.verifier }),
   }).catch(() => null);
   if (!res?.ok) throw new GoogleError('exchange');
   const body = (await res.json().catch(() => null)) as { id_token?: string } | null;

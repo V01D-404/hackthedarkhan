@@ -1,0 +1,65 @@
+import { expect, test } from '@playwright/test';
+import { eq, sql } from 'drizzle-orm';
+import { NextRequest } from 'next/server';
+import { hashToken, newToken } from '../../src/server/auth/password';
+import { exchangeHandoff, issueHandoff } from '../../src/server/auth/workspace-session';
+import { getDb, schema } from '../../src/server/db/client';
+import { proxy } from '../../src/proxy.live';
+
+const app = 'app.hackthedarkhan.xyz';
+const judge = 'judge.hackthedarkhan.xyz';
+
+test('workspace handoffs bind the verifier and hostname, expire, and redeem only once', async () => {
+  process.env.PGLITE_DIR = 'memory://';
+  const db = await getDb();
+  const [user] = await db.insert(schema.users).values({
+    email: 'handoff@synthetic.test', passwordHash: 'unused',
+  }).returning();
+  const [source] = await db.insert(schema.sessions).values({
+    userId: user.id, tokenHash: hashToken(newToken()), expiresAt: new Date(Date.now() + 120_000),
+  }).returning();
+  const verifier = newToken();
+  const code = (await issueHandoff(source.id, app, hashToken(verifier)))!;
+  const expired = (await issueHandoff(source.id, app, hashToken(verifier)))!;
+  await db.update(schema.workspaceSessions).set({ expiresAt: new Date(0) })
+    .where(eq(schema.workspaceSessions.codeHash, hashToken(expired)));
+
+  expect(await exchangeHandoff(app, expired, verifier)).toBeNull();
+  expect(await exchangeHandoff(judge, code, verifier)).toBeNull();
+  expect(await exchangeHandoff(app, code, newToken())).toBeNull();
+  const results = await Promise.all([exchangeHandoff(app, code, verifier), exchangeHandoff(app, code, verifier)]);
+  const successful = results.filter((result) => result !== null);
+  expect(successful).toHaveLength(1);
+  expect(successful[0].expiresAt).toEqual(source.expiresAt);
+  const rows = await db.select().from(schema.workspaceSessions)
+    .where(eq(schema.workspaceSessions.tokenHash, hashToken(successful[0].token)));
+  expect(rows[0].host).toBe(app);
+
+  const protectedTables = await db.execute(sql`select relrowsecurity from pg_class where oid = 'public.workspace_sessions'::regclass`);
+  expect(protectedTables).toMatchObject({ rows: [{ relrowsecurity: true }] });
+  await db.delete(schema.sessions).where(eq(schema.sessions.id, source.id));
+  expect(await db.select().from(schema.workspaceSessions)).toHaveLength(0);
+  expect(await exchangeHandoff(app, code, verifier)).toBeNull();
+});
+
+test('exact host routing retains legacy paths and exposes only health on the public service hosts', () => {
+  const before = process.env.HTD_PORTAL_ROUTING;
+  process.env.HTD_PORTAL_ROUTING = '1';
+  const request = (host: string, path: string, method = 'GET') => new NextRequest('https://' + host + path, {
+    method, headers: { host, 'x-forwarded-host': app },
+  });
+  try {
+    expect(proxy(request('unassigned.hackthedarkhan.xyz', '/')).status).toBe(421);
+    expect(proxy(request('www.hackthedarkhan.xyz', '/about?ref=x')).headers.get('location'))
+      .toBe('https://hackthedarkhan.xyz/about?ref=x');
+    expect(proxy(request(app, '/login')).headers.get('location')).toBe('https://' + app + '/api/sso/start');
+    expect(proxy(request(app, '/api/auth/login', 'POST')).status).toBe(404);
+    expect(proxy(request('api.hackthedarkhan.xyz', '/v1/health')).headers.get('x-middleware-rewrite'))
+      .toBe('https://api.hackthedarkhan.xyz/api/v1/health');
+    expect(proxy(request('status.hackthedarkhan.xyz', '/api/state')).status).toBe(404);
+    expect(proxy(request('hackthedarkhan.vercel.app', '/builder')).headers.get('x-middleware-next')).toBe('1');
+  } finally {
+    if (before === undefined) delete process.env.HTD_PORTAL_ROUTING;
+    else process.env.HTD_PORTAL_ROUTING = before;
+  }
+});

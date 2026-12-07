@@ -3,9 +3,8 @@
 import { z } from 'zod';
 import * as accounts from '@/server/accounts';
 import { NextResponse } from 'next/server';
-import { GoogleError, googleEnabled, googleFinish, googleStart } from '@/server/auth/google';
+import { GoogleError, googleEnabled, googleFinish, googleOrigin, googleStart } from '@/server/auth/google';
 import { currentUser, destroySession, requireUser } from '@/server/auth/session';
-import { env } from '@/server/env';
 import { l } from '@/lib/i18n/core';
 import { clientIp, handle, json, notFound, readJson } from '@/server/http';
 import { rateLimit } from '@/server/rate-limit';
@@ -94,7 +93,8 @@ export const POST = handle(async (req, ctx: { params: Promise<{ op: string }> })
 export async function GET(req: Request, ctx: { params: Promise<{ op: string }> }) {
   const { op } = await ctx.params;
   const url = new URL(req.url);
-  const to = (path: string) => NextResponse.redirect(new URL(path, env().APP_URL), { status: 303, headers: { 'cache-control': 'no-store' } });
+  const host = req.headers.get('host');
+  const to = (path: string) => NextResponse.redirect(new URL(path, googleOrigin(host)), { status: 303, headers: { 'cache-control': 'no-store' } });
   if (op === 'export') {
     // Same-origin JSON download of everything stored about the caller.
     const user = await currentUser();
@@ -109,9 +109,9 @@ export async function GET(req: Request, ctx: { params: Promise<{ op: string }> }
   try {
     if (op === 'google') {
       await rateLimit(`google:${clientIp(req)}`, 30, 600);
-      return NextResponse.redirect(await googleStart(url.searchParams.get('next')), { status: 303, headers: { 'cache-control': 'no-store' } });
+      return NextResponse.redirect(await googleStart(url.searchParams.get('next'), host), { status: 303, headers: { 'cache-control': 'no-store' } });
     }
-    return to(await googleFinish(url.searchParams, req.headers.get('user-agent')));
+    return to(await googleFinish(url.searchParams, req.headers.get('user-agent'), host));
   } catch (err) {
     if (err instanceof GoogleError) return to(`/login?error=google_${err.code}`);
     console.error('[api] google', err instanceof Error ? err.message : 'unknown error');
