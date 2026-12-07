@@ -36,14 +36,14 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: `npx next start -p ${DEMO}`,
+      command: `npx next start --hostname localhost -p ${DEMO}`,
       url: `http://localhost:${DEMO}`,
       env: { NEXT_PUBLIC_APP_MODE: 'demo' },
       reuseExistingServer: true,
       timeout: 120_000,
     },
     {
-      command: `npx next start -p ${LIVE}`,
+      command: `npx next start --hostname localhost -p ${LIVE}`,
       url: `${LIVE_URL}/api/health`,
       env: {
         ...TEST_ENV,

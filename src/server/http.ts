@@ -1,6 +1,7 @@
 // Route-handler plumbing: bilingual errors, same-origin check, JSON parsing, safe 500s.
 import { NextResponse } from 'next/server';
 import type { ZodType } from 'zod';
+import { portalRoutingEnabled } from './portal-hosts';
 import { l, type L } from '@/lib/i18n/core';
 
 export class HttpError extends Error {
@@ -27,11 +28,13 @@ const badOrigin = () => new HttpError(403, l('Хүсэлтийн эх сурва
 export function assertSameOrigin(req: Request) {
   if (req.method === 'GET' || req.method === 'HEAD') return;
   const origin = req.headers.get('origin');
-  const host = req.headers.get('x-forwarded-host') ?? req.headers.get('host');
+  const portals = portalRoutingEnabled();
+  const host = portals ? req.headers.get('host') : req.headers.get('x-forwarded-host') ?? req.headers.get('host');
   if (origin) {
     let originHost = '';
     try {
-      originHost = new URL(origin).host;
+      const parsed = new URL(origin);
+      if (!portals || parsed.origin === origin && parsed.protocol === 'https:') originHost = parsed.host;
     } catch {
       /* malformed */
     }
@@ -60,13 +63,31 @@ export const clientIp = (req: Request) => (req.headers.get('x-forwarded-for') ??
 /** Wraps a handler: same-origin check, typed errors → JSON, unknown errors → generic 500 (details only in the server log). */
 export function handle<A extends unknown[]>(fn: (req: Request, ...args: A) => Promise<Response>) {
   return async (req: Request, ...args: A): Promise<Response> => {
+    const requestId = crypto.randomUUID();
+    let response: Response;
     try {
       assertSameOrigin(req);
-      return await fn(req, ...args);
+      response = await fn(req, ...args);
     } catch (err) {
-      if (err instanceof HttpError) return json({ ok: false, code: err.code, message: err.msg }, err.status);
-      console.error('[api]', req.method, new URL(req.url).pathname, err instanceof Error ? err.message : 'unknown error');
-      return json({ ok: false, code: 'server_error', message: l('Серверийн алдаа гарлаа. Дахин оролдоно уу.', 'Server error. Please try again.') }, 500);
+      if (err instanceof HttpError) {
+        response = json({ ok: false, code: err.code, message: err.msg }, err.status);
+      } else {
+        // Driver messages may include bound parameters. Keep the server log free of user data.
+        const cause = err instanceof Error ? err.cause : null;
+        const status = (cause as { code?: string } | null)?.code ?? (err as { code?: string } | null)?.code;
+        const sqlState = typeof status === 'string' && /^[A-Z0-9]{5}$/.test(status) ? status : undefined;
+        console.error('[api] request failed', { requestId, method: req.method, sqlState });
+        response = json({ ok: false, code: 'server_error', message: l('Серверийн алдаа гарлаа. Дахин оролдоно уу.', 'Server error. Please try again.') }, 500);
+      }
     }
+    // Some handlers return fetch responses with immutable headers.
+    try {
+      response.headers.set('x-request-id', requestId);
+    } catch {
+      const headers = new Headers(response.headers);
+      headers.set('x-request-id', requestId);
+      return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+    }
+    return response;
   };
 }

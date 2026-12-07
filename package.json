@@ -18,7 +18,7 @@
     "build:demo": "node scripts/build-mode.mjs demo",
     "build:all": "npm run build && npm run build:demo",
     "start:demo": "node scripts/start-demo.mjs",
-    "db:generate": "drizzle-kit generate",
+    "db:generate": "node --import tsx scripts/db-generate.mjs",
     "db:migrate": "tsx scripts/db.ts migrate",
     "db:permissions": "tsx scripts/db.ts permissions",
     "db:seed": "tsx scripts/db.ts seed",
@@ -45,6 +45,7 @@
     "qrcode": "1.5.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "sharp": "0.35.5",
     "three": "0.187.0",
     "zod": "4.6.7"
   },

@@ -34,7 +34,7 @@ const nextConfig: NextConfig = {
   // Vercel always reads .next; locally the targets keep separate folders so both builds can coexist.
   distDir: process.env.VERCEL ? '.next' : live ? '.next' : isStatic ? '.next-static' : '.next-demo',
   pageExtensions: live ? ['live.tsx', 'live.ts', 'tsx', 'ts'] : ['tsx', 'ts'],
-  serverExternalPackages: ['@electric-sql/pglite', 'pg'],
+  serverExternalPackages: ['@electric-sql/pglite', 'pg', 'sharp'],
   ...(isStatic ? { output: 'export' as const, trailingSlash: true } : {}),
   ...(isStatic
     ? {}

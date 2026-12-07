@@ -30,17 +30,27 @@ export interface Mail {
   html?: string;
 }
 
-export async function sendEmail(mail: Mail): Promise<{ sent: boolean; transport: Transport }> {
+export type DeliveryOutcome = 'sent' | 'rejected' | 'retry' | 'uncertain';
+interface DeliveryOptions {
+  idempotencyKey: string;
+  transport: 'smtp' | 'resend';
+}
+
+export async function sendEmail(mail: Mail, options?: DeliveryOptions): Promise<{ sent: boolean; transport: Transport; outcome?: DeliveryOutcome }> {
   const db = await getDb();
   const transport = emailTransport();
+  if (options && options.transport !== transport) return { sent: false, transport, outcome: 'retry' };
   const [row] = await db.insert(schema.emailOutbox).values({ toEmail: mail.to, subject: mail.subject, body: hosted() ? '[body omitted in hosted mode]' : mail.text, transport }).returning({ id: schema.emailOutbox.id });
   if (transport === 'none') return { sent: false, transport };
   const e = env();
+  let status: number | undefined;
   try {
     const png = mail.html ? await loadLogo() : null;
     if (transport === 'smtp') {
       const { createTransport } = await import('nodemailer');
-      const smtp = createTransport({ host: e.SMTP_HOST, port: e.SMTP_PORT, secure: e.SMTP_PORT === 465, auth: { user: e.SMTP_USER, pass: e.SMTP_PASS } });
+      const smtp = createTransport({ host: e.SMTP_HOST, port: e.SMTP_PORT, secure: e.SMTP_PORT === 465, auth: { user: e.SMTP_USER, pass: e.SMTP_PASS },
+        ...(options ? { requireTLS: true, connectionTimeout: 6500, greetingTimeout: 9000, socketTimeout: 9000 } : {}),
+      });
       await smtp.sendMail({
         from: e.EMAIL_FROM,
         to: mail.to,
@@ -52,7 +62,9 @@ export async function sendEmail(mail: Mail): Promise<{ sent: boolean; transport:
     } else {
       const res = await fetch('https://api.resend.com/emails', {
         method: 'POST',
-        headers: { authorization: `Bearer ${e.RESEND_API_KEY}`, 'content-type': 'application/json' },
+        headers: { authorization: `Bearer ${e.RESEND_API_KEY}`, 'content-type': 'application/json',
+          ...(options ? { 'Idempotency-Key': options.idempotencyKey } : {}) },
+        ...(options ? { signal: AbortSignal.timeout(9000) } : {}),
         body: JSON.stringify({
           from: e.EMAIL_FROM,
           to: [mail.to],
@@ -62,15 +74,18 @@ export async function sendEmail(mail: Mail): Promise<{ sent: boolean; transport:
           attachments: png ? [{ filename: 'hack-the-darkhan.png', content: png.toString('base64'), content_id: LOGO_CID, content_type: 'image/png' }] : undefined,
         }),
       });
-      if (!res.ok) throw new Error(`provider status ${res.status}`);
+      if (!res.ok) { status = res.status; throw new Error('provider rejected message'); }
     }
     await db.update(schema.emailOutbox).set({ sentAt: new Date() }).where(eq(schema.emailOutbox.id, row.id));
-    return { sent: true, transport };
+    return { sent: true, transport, outcome: 'sent' };
   } catch (err) {
-    // The message only (never credentials); the caller decides what to tell the user.
-    const reason = err instanceof Error ? err.message.slice(0, 300) : 'send failed';
-    console.error('[email]', transport, reason);
-    await db.update(schema.emailOutbox).set({ error: reason }).where(eq(schema.emailOutbox.id, row.id));
-    return { sent: false, transport };
+    const responseCode = (err as { responseCode?: unknown } | null)?.responseCode;
+    status ??= typeof responseCode === 'number' ? responseCode : undefined;
+    const outcome: DeliveryOutcome = transport === 'smtp'
+      ? status === undefined ? 'uncertain' : status >= 400 && status < 500 ? 'retry' : status >= 500 ? 'rejected' : 'uncertain'
+      : status === undefined || status === 429 || status >= 500 ? 'retry' : 'rejected';
+    console.error('[email]', transport, outcome, status);
+    await db.update(schema.emailOutbox).set({ error: status ? `${outcome}:${status}` : outcome }).where(eq(schema.emailOutbox.id, row.id));
+    return { sent: false, transport, outcome };
   }
 }

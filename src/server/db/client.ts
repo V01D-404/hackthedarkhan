@@ -6,14 +6,15 @@ import { sql } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import { hosted } from '../access-policy';
 import { env } from '../env';
-import { verifiedPostgres } from './connection';
-import * as schema from './schema';
+import { assertPreviewDatabase, verifiedPostgres } from './connection';
+import * as schema from './schema-model';
 
 export type Db = PgDatabase<PgQueryResultHKT, typeof schema>;
 export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
 const MIGRATIONS = path.join(process.cwd(), 'drizzle');
 export const EVENT_ID = 'htd-2027';
+export const DEFAULT_ORGANIZATION_ID = 'hack-the-darkhan';
 
 const g = globalThis as unknown as { __htdDb?: Promise<Db> };
 
@@ -22,6 +23,7 @@ async function open(): Promise<Db> {
   if (hosted() && (!e.DATABASE_URL || !e.APP_URL.startsWith('https://'))) throw new Error('Hosted mode requires PostgreSQL and an HTTPS APP_URL.');
   let db: Db;
   if (e.DATABASE_URL) {
+    if (process.env.VERCEL_ENV === 'preview') assertPreviewDatabase(e.DATABASE_URL, process.env.HTD_PREVIEW_DATABASE_REF);
     const { drizzle } = await import('drizzle-orm/node-postgres');
     const { Pool } = await import('pg');
     // Serverless: few connections per instance (the Supabase transaction pooler multiplexes them), short idle,
@@ -56,7 +58,8 @@ async function open(): Promise<Db> {
 
 /** Idempotent reference rows every environment needs (the event, its settings and tracks). No people. */
 export async function ensureBase(db: Db) {
-  await db.insert(schema.events).values({ id: EVENT_ID, slug: 'hack-the-darkhan-2027', name: 'HACK THE DARKHAN 2027' }).onConflictDoNothing();
+  await db.insert(schema.organizations).values({ id: DEFAULT_ORGANIZATION_ID, slug: DEFAULT_ORGANIZATION_ID, name: 'HACK THE DARKHAN' }).onConflictDoNothing();
+  await db.insert(schema.events).values({ id: EVENT_ID, organizationId: DEFAULT_ORGANIZATION_ID, slug: 'hack-the-darkhan-2027', name: 'HACK THE DARKHAN 2027' }).onConflictDoNothing();
   await db.insert(schema.eventSettings).values({ eventId: EVENT_ID }).onConflictDoNothing();
   await db
     .insert(schema.tracks)

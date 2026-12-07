@@ -1,0 +1,56 @@
+name: Backend operations
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '8,23,38,53 * * * *'
+
+permissions: {}
+
+concurrency:
+  group: htd-backend-operations
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    env:
+      OPERATIONS_ORIGIN: ${{ vars.HTD_OPERATIONS_ORIGIN }}
+      MONITOR_SECRET: ${{ secrets.HTD_COMPONENT_MONITOR_SECRET }}
+      DELIVERY_SECRET: ${{ secrets.HTD_DELIVERY_WORKER_SECRET }}
+    steps:
+      - name: Monitor components and schedule queued notifications
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "$OPERATIONS_ORIGIN" ]]; then
+            printf '%s\n' 'Backend operations are not activated.'
+            exit 0
+          fi
+          if [[ ! "$OPERATIONS_ORIGIN" =~ ^https://([a-z0-9-]+\.)*hackthedarkhan\.xyz$ && ! "$OPERATIONS_ORIGIN" =~ ^https://hackthedarkhan-[a-z0-9-]+\.vercel\.app$ ]]; then
+            printf '%s\n' 'Invalid operations origin.' >&2
+            exit 1
+          fi
+          [[ ${#MONITOR_SECRET} -ge 32 ]]
+          send() {
+            local method="$1" path="$2" secret="$3"
+            local destination
+            destination=$(mktemp)
+            local status
+            status=$(curl --silent --show-error --proto '=https' --max-time 35 --output "$destination" --write-out '%{http_code}' \
+              --request "$method" --header "Authorization: Bearer $secret" "$OPERATIONS_ORIGIN$path")
+            if [[ "$status" != 200 ]]; then
+              rm -f "$destination"
+              printf '%s HTTP %s\n' "$path" "$status" >&2
+              return 1
+            fi
+            jq -e '.ok == true' "$destination" >/dev/null
+            rm -f "$destination"
+          }
+          if [[ -n "$DELIVERY_SECRET" ]]; then
+            [[ ${#DELIVERY_SECRET} -ge 32 ]]
+            send POST /api/internal/notification-delivery "$DELIVERY_SECRET"
+          fi
+          send GET /api/internal/component-health "$MONITOR_SECRET"
