@@ -69,3 +69,15 @@ All paths use `/api/v2/chat/` and repository-managed authentication. Stream subs
 | `track-access` | PUT | Scope moderator grants or removes track membership for an enrolled adult |
 | `presence` | GET, PUT | Authorized roster and periodic presence/typing updates |
 | `stream` | GET | SSE revisions and stream-close signals. Message payloads remain on authenticated HTTP reads |
+
+## Live operations and notification delivery
+
+| Path | Method | Access |
+| --- | --- | --- |
+| `/api/v2/events/{eventId}/stage` | GET | Public event clock, announcements and presentation queue, limited to live or completed events |
+| `/api/v2/events/{eventId}/stage-items` | GET, PUT | Event live-operations permission. Selecting a new live presentation completes the current one atomically |
+| `/api/v2/status` | GET, PUT | Public database status and published incident history. Founder or Super Admin writes |
+| `/api/v2/notification-preferences` | GET, PUT | Own operational email preference. Default is off |
+| `/api/internal/notification-delivery` | POST | Operator-owned worker protected by a deployment secret. Sends bounded opt-in batches. Absent configuration returns 404 |
+
+The worker keeps SMTP as the preferred configured transport. It retries explicit transient failures and stops on ambiguous SMTP outcomes. Resend retries reuse a stable provider idempotency key. Scope-controlled team invitations and mentorship generate notifications. Chat mentions remain inbox-only. No provider or delivery schedule is enabled through these routes by default.

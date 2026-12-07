@@ -37,3 +37,9 @@ See [routes and authorization](api-contracts.md), the [OpenAPI schema](openapi.j
 Use `/api/v2/chat/channels?eventId=...`, omitting `eventId` for the global lobby. Chat participation is limited to approved adults in the new enrollment flow. Moderators use their scoped controls. Team history requires current team membership, and track history requires an explicit track grant. The existing minor-safe Q&A path remains separate.
 
 Fetch `messages?channelId=...` for the latest 50 messages in chronological order and `after=<lastMessageId>` for forward catch-up. Render message and notification strings as plain text. Threads follow `replyTo`, and reactions arrive with count and the active account's selection. Send a read receipt with `through` equal to the highest seen message ID. Use the [Realtime contract](realtime-contracts.md) for presence and stream invalidation. Chat attachments are pending.
+
+## Live operations and email preferences
+
+Render the public stage from `GET /api/v2/events/{eventId}/stage`. It includes the event clock and the visible presentation queue and announcements. Privileged stage editors use `/stage-items`. Only one presentation is live at a time.
+
+Use `GET /api/v2/status` for published incident history and the database availability signal. Monitor HTTP 503 separately from a published incident. Send `{email:true}` or `{email:false}` to `PUT /api/v2/notification-preferences`. Operational mail is opt-in, and the existing in-app notification inbox remains available. Sender verification, controlled mailbox testing and production worker scheduling are release checks.

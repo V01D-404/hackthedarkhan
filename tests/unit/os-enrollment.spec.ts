@@ -6,6 +6,8 @@ import { issueCertificate, liveEvent, myTicket, scanTicket, setEventPhase, verif
 import { addSlot, availability, mentorQueue, requestBooking, saveMentorProfile, updateBooking } from '../../src/server/os-mentors';
 import { assignJudge, correct, createRound, judgeWork, publicResults, score, transitionRound } from '../../src/server/os-judging';
 import { chatAccess, chatPresence, createChannel, listMessages, markChatRead, moderate, publishPresence, react, report, reports, sendMessage, setTrackAccess } from '../../src/server/os-chat';
+import { readStage, updateStage } from '../../src/server/os-stage';
+import { setIncident, statusOverview } from '../../src/server/os-status';
 import { getDb, schema as s } from '../../src/server/db/client';
 import { applicationForReview, publicForm, reviewApplication, submitApplication, updateForm } from '../../src/server/os-enrollment';
 import { changeGrant, createEvent, createOrganization, listEvents, listGrants, withActor } from '../../src/server/os-management';
@@ -226,10 +228,28 @@ test('scoped authority, form approval, capacity and revocation use current datab
     await phase(eventB.id, 'REGISTRATION_CLOSED');
     await phase(eventB.id, 'EVENT_LIVE');
     expect((await liveEvent(eventB.id)).serverNow).toEqual(expect.any(String));
+    const presentation = { kind: 'presentation', title: 'First demo', detail: 'Public', startsAt: null, state: 'live' } as const;
+    await expect(withActor(admin, (tx, a) => updateStage(tx, a, eventB.id, presentation))).rejects.toMatchObject({ status: 403 });
+    await withActor(founder, (tx, a) => updateStage(tx, a, eventB.id, presentation));
+    await withActor(founder, (tx, a) => updateStage(tx, a, eventB.id, { ...presentation, title: 'Second demo' }));
+    const live = await readStage(eventB.id);
+    expect(live.items.filter(i => i.state === 'live')).toEqual([expect.objectContaining({ title: 'Second demo' })]);
+    expect(live.items.find(i => i.title === 'First demo')?.state).toBe('complete');
+
+    const incident = { component: 'chat', title: 'Synthetic delay', state: 'investigating', publish: false, update: 'Internal draft' } as const;
+    await expect(withActor(admin, (tx, a) => setIncident(tx, a, incident))).rejects.toMatchObject({ status: 403 });
+    const draftIncident = await withActor(founder, (tx, a) => setIncident(tx, a, incident));
+    expect((await statusOverview()).incidents.some(i => i.id === draftIncident.id)).toBe(false);
+    await withActor(founder, (tx, a) => setIncident(tx, a, { ...incident, id: draftIncident.id, publish: true, update: 'Public update' }));
+    expect((await statusOverview()).incidents.find(i => i.id === draftIncident.id)?.updates).toEqual([
+      expect.objectContaining({ update: 'Public update' }),
+    ]);
+
     await expect(withActor(scopedJudge, (tx, a) => scanTicket(tx, a, eventB.id, ticket!.token))).rejects.toMatchObject({ status: 403 });
     const scans = await Promise.all([1, 2].map(() => withActor(founder, (tx, a) => scanTicket(tx, a, eventB.id, ticket!.token))));
     expect(scans.filter(scan => scan.changed)).toHaveLength(1);
     await phase(eventB.id, 'EVENT_COMPLETED');
+    expect((await readStage(eventB.id)).items.some(i => i.state === 'live')).toBe(false);
     const certificate = await withActor(founder, (tx, a) => issueCertificate(tx, a, eventB.id, first.id, false));
     expect(await verifyCertificate(eventB.id, certificate.code)).toMatchObject({ valid: true, event: 'Test event B' });
     await withActor(founder, (tx, a) => issueCertificate(tx, a, eventB.id, first.id, true));

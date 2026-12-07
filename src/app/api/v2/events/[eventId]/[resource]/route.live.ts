@@ -1,10 +1,11 @@
 import { l } from '@/lib/i18n/core';
-import { applicationInput, formInput, itemId, reviewInput, teamInput, invitationInput, invitationResponse, projectUpdate, submissionInput, submissionSettingsInput, taskInput, assignmentInput, conflictInput, correctionInput, evaluationInput, roundInput, roundStateInput, mentorProfileInput, mentorSlotInput, mentorBookingInput, mentorActionInput, eventPhaseInput, scanInput, certificateInput } from '@/lib/os-contract';
+import { applicationInput, formInput, itemId, reviewInput, teamInput, invitationInput, invitationResponse, projectUpdate, submissionInput, submissionSettingsInput, taskInput, assignmentInput, conflictInput, correctionInput, evaluationInput, roundInput, roundStateInput, mentorProfileInput, mentorSlotInput, mentorBookingInput, mentorActionInput, eventPhaseInput, scanInput, certificateInput, stageInput } from '@/lib/os-contract';
 import { requireUser } from '@/server/auth/session';
 import { bad, clientIp, handle, json, notFound, readJson } from '@/server/http';
 import { applicationForReview, listApplications, ownApplication, publicForm, readForm, reviewApplication, submitApplication, updateForm } from '@/server/os-enrollment';
 import { assignJudge, assignments, correct, createRound, judgeWork, publicResults, recuse, rounds, score, transitionRound } from '@/server/os-judging';
 import { issueCertificate, liveEvent, liveOperationCounts, myCertificate, myTicket, scanTicket, setEventPhase, verifyCertificate } from '@/server/os-live';
+import { managedStage, readStage, updateStage } from '@/server/os-stage';
 import { addSlot, availability, mentorProfiles, mentorQueue, requestBooking, saveMentorProfile, updateBooking } from '@/server/os-mentors';
 import { answerInvite, createTeam, incomingInvites, invite, readProject, saveProject, saveTask, submissionSettings, submissions, submitProject, tasks, teams } from '@/server/os-projects';
 import { withActor } from '@/server/os-management';
@@ -35,6 +36,10 @@ export const GET = handle(async (req: Request, { params }: Context) => {
   if (resource === 'live') {
     await rateLimit('public-live:' + clientIp(req), 120, 60);
     return json({ ok: true, item: await liveEvent(eventId) });
+  }
+  if (resource === 'stage') {
+    await rateLimit('public-stage:' + clientIp(req), 120, 60);
+    return json({ ok: true, item: await readStage(eventId) });
   }
   if (resource === 'certificate-validation') {
     await rateLimit('certificate-validation:' + clientIp(req), 60, 60);
@@ -77,6 +82,7 @@ export const GET = handle(async (req: Request, { params }: Context) => {
   if (resource === 'mentors') return json({ ok: true, items: await withActor(user, (tx, actor) => mentorProfiles(tx, actor, eventId)) });
   if (resource === 'mentor-slots') return json({ ok: true, items: await withActor(user, (tx, actor) => availability(tx, actor, eventId)) });
   if (resource === 'mentor-bookings') return json({ ok: true, items: await withActor(user, (tx, actor) => mentorQueue(tx, actor, eventId)) });
+  if (resource === 'stage-items') return json({ ok: true, items: await withActor(user, (tx, actor) => managedStage(tx, actor, eventId)) });
   if (resource === 'live-operations') return json({ ok: true, item: await withActor(user, (tx, actor) => liveOperationCounts(tx, actor, eventId)) });
   if (resource === 'ticket') return json({ ok: true, item: await withActor(user, (tx, actor) => myTicket(tx, actor, eventId, false)) });
   if (resource === 'certificate') return json({ ok: true, item: await withActor(user, (tx, actor) => myCertificate(tx, actor, eventId)) });
@@ -134,6 +140,10 @@ export const PUT = handle(async (req: Request, { params }: Context) => {
   if (resource === 'live') {
     const data = await readJson(req, eventPhaseInput);
     return json({ ok: true, item: await withActor(user, (tx, actor) => setEventPhase(tx, actor, eventId, data)) });
+  }
+  if (resource === 'stage-items') {
+    const data = await readJson(req, stageInput);
+    return json({ ok: true, item: await withActor(user, (tx, actor) => updateStage(tx, actor, eventId, data)) });
   }
   if (resource === 'certificate') {
     const data = await readJson(req, certificateInput);

@@ -93,3 +93,17 @@ export const eventPhaseInput = z.object({
 }).strict();
 export const scanInput = z.object({ token: z.string().regex(/^HTD-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/) }).strict();
 export const certificateInput = z.object({ userId: itemId, revoke: z.boolean().default(false) }).strict();
+
+export const stageInput = z.object({
+  id: itemId.optional(),
+  kind: z.enum(['presentation', 'announcement']),
+  title: z.string().trim().min(1).max(120),
+  detail: z.string().trim().max(1200),
+  startsAt: z.iso.datetime({ offset: true }).nullable(),
+  state: z.enum(['draft', 'scheduled', 'live', 'complete', 'hidden']),
+}).strict().refine(v => v.kind === 'presentation' || v.state !== 'live');
+export const statusInput = z.object({
+  id: itemId.optional(), component: z.enum(['workspace', 'enrollment', 'chat', 'notifications']),
+  title: z.string().trim().min(1).max(120), update: z.string().trim().min(1).max(1200),
+  state: z.enum(['investigating', 'identified', 'monitoring', 'resolved']), publish: z.boolean(),
+}).strict();

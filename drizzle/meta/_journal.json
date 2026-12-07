@@ -113,6 +113,20 @@
       "when": 1796628804116,
       "tag": "0015_scoped_chat",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796629554840,
+      "tag": "0016_notification_delivery",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796629657635,
+      "tag": "0017_event_stage_status",
+      "breakpoints": true
     }
   ]
 }

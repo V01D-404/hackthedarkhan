@@ -2,6 +2,7 @@ import { and, asc, eq, gt, inArray, isNotNull, isNull, lt, ne } from 'drizzle-or
 import type { z } from 'zod';
 import { l } from '@/lib/i18n/core';
 import type { mentorActionInput, mentorBookingInput, mentorProfileInput, mentorSlotInput } from '@/lib/os-contract';
+import { enqueueNotice } from './os-notifications';
 import { EVENT_ID, schema as s, type Tx } from './db/client';
 import { bad, forbidden, HttpError, notFound } from './http';
 import { can, resolveScope, type Actor } from './os-access';
@@ -111,9 +112,7 @@ export async function requestBooking(tx: Tx, actor: Actor, eventId: string, inpu
   const [row] = await tx.update(slots).set({ state: 'requested', teamId, requestedBy: actor.id, topic: input.topic, updatedAt: new Date() })
     .where(and(eq(slots.id, input.slotId), eq(slots.state, 'available'))).returning(summary);
   if (!row) throw stateError();
-  await tx.insert(s.notifications).values({
-    userId: input.mentorId, kind: 'mentorship', messageMn: 'Менторын уулзалтын хүсэлт ирсэн.', messageEn: 'A team requested a mentorship session.',
-  });
+  await enqueueNotice(tx, input.mentorId, 'mentorship', l('Менторын уулзалтын хүсэлт ирсэн.', 'A team requested a mentorship session.'));
   await tx.insert(s.osAudit).values({ ...context, actorId: actor.id, action: 'mentor_requested', subject: row.id });
   return row;
 }
@@ -163,9 +162,8 @@ export async function updateBooking(tx: Tx, actor: Actor, eventId: string, data:
   }
   const [row] = await tx.update(slots).set({ ...patch, updatedAt: new Date() }).where(key).returning(summary);
   const recipient = mentor ? slot.requestedBy : slot.mentorId;
-  if (recipient && recipient !== actor.id) await tx.insert(s.notifications).values({
-    userId: recipient, kind: 'mentorship', messageMn: 'Менторын уулзалт шинэчлэгдсэн.', messageEn: 'A mentorship booking was updated.',
-  });
+  if (recipient && recipient !== actor.id) await enqueueNotice(tx, recipient, 'mentorship',
+    l('Менторын уулзалт шинэчлэгдсэн.', 'A mentorship booking was updated.'));
   await tx.insert(s.osAudit).values({ ...context, actorId: actor.id, action: 'mentor_' + data.action, subject: row.id });
   return row;
 }

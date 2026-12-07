@@ -23,11 +23,12 @@ export function proxy(request: NextRequest) {
   }
   if (host === API_HOST || host === STATUS_HOST) {
     const path = host === API_HOST ? '/v1/health' : '/';
-    if (!safeMethod || pathname !== path) {
+    const incidentHistory = host === STATUS_HOST && pathname === '/incidents';
+    if (!safeMethod || (pathname !== path && !incidentHistory)) {
       return new NextResponse(null, { status: 404, headers: { 'cache-control': 'no-store' } });
     }
     const target = request.nextUrl.clone();
-    target.pathname = '/api/v1/health';
+    target.pathname = incidentHistory ? '/api/v2/status' : '/api/v1/health';
     target.search = '';
     return NextResponse.rewrite(target);
   }

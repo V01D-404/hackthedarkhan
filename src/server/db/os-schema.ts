@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { boolean, check, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
-import { users } from './schema';
+import { notifications, users } from './schema';
 
 const id = () => text('id').primaryKey().$defaultFn(() => crypto.randomUUID());
 const ts = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
@@ -278,3 +278,56 @@ export const osChatPresence = pgTable('os_chat_presence', {
   userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   expiresAt: ts('expires_at').notNull(), typingUntil: ts('typing_until'),
 }, (t) => [primaryKey({ columns: [t.channelId, t.userId] }), index('os_chat_presence_expiry_idx').on(t.channelId, t.expiresAt)]);
+
+export const osNotificationPreferences = pgTable('os_notification_preferences', {
+  userId: text('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
+  email: boolean('email').notNull().default(false), updatedAt: updatedAt(),
+});
+
+export const osNoticeDeliveries = pgTable('os_notice_deliveries', {
+  notificationId: text('notification_id').primaryKey().references(() => notifications.id, { onDelete: 'cascade' }),
+  state: text('state').$type<'queued' | 'sending' | 'sent' | 'failed' | 'uncertain' | 'skipped'>().notNull().default('queued'),
+  transport: text('transport').$type<'smtp' | 'resend'>(),
+  attempts: integer('attempts').notNull().default(0),
+  nextAttemptAt: ts('next_attempt_at').notNull().defaultNow(),
+  expiresAt: ts('expires_at').notNull().default(sql`now() + interval '22 hours'`),
+  leaseToken: text('lease_token'), lockedUntil: ts('locked_until'), lastOutcome: text('last_outcome'),
+  sentAt: ts('sent_at'), createdAt: createdAt(),
+}, (t) => [
+  index('os_notice_delivery_queue_idx').on(t.state, t.nextAttemptAt), index('os_notice_delivery_lease_idx').on(t.state, t.lockedUntil),
+  check('os_notice_delivery_state_ck', inList('state', ['queued', 'sending', 'sent', 'failed', 'uncertain', 'skipped'])),
+]);
+
+export const osStageItems = pgTable('os_stage_items', {
+  id: id(), eventId: text('event_id').notNull().references(() => events.id),
+  kind: text('kind').$type<'presentation' | 'announcement'>().notNull(),
+  title: text('title').notNull(), detail: text('detail').notNull(),
+  startsAt: ts('starts_at'), updatedAt: updatedAt(),
+  state: text('state').$type<'draft' | 'scheduled' | 'live' | 'complete' | 'hidden'>().notNull(),
+}, (t) => [
+  index('os_stage_event_idx').on(t.eventId, t.state, t.startsAt),
+  uniqueIndex('os_stage_live_one_uq').on(t.eventId).where(sql`${t.state} = 'live' and ${t.kind} = 'presentation'`),
+  check('os_stage_kind_ck', inList('kind', ['presentation', 'announcement'])),
+  check('os_stage_state_ck', inList('state', ['draft', 'scheduled', 'live', 'complete', 'hidden'])),
+]);
+
+export const osStatusIncidents = pgTable('os_status_incidents', {
+  id: id(),
+  component: text('component').$type<'workspace' | 'enrollment' | 'chat' | 'notifications'>().notNull(),
+  title: text('title').notNull(),
+  state: text('state').$type<'investigating' | 'identified' | 'monitoring' | 'resolved'>().notNull(),
+  publishedAt: ts('published_at'), updatedAt: updatedAt(),
+}, (t) => [
+  index('os_public_incident_idx').on(t.publishedAt, t.updatedAt),
+  check('os_status_component_ck', inList('component', ['workspace', 'enrollment', 'chat', 'notifications'])),
+  check('os_status_state_ck', inList('state', ['investigating', 'identified', 'monitoring', 'resolved'])),
+]);
+
+export const osStatusHistory = pgTable('os_status_history', {
+  id: id(), incidentId: text('incident_id').notNull().references(() => osStatusIncidents.id),
+  state: text('state').$type<'investigating' | 'identified' | 'monitoring' | 'resolved'>().notNull(),
+  update: text('update').notNull(), published: boolean('published').notNull(), createdAt: createdAt(),
+}, (t) => [
+  index('os_status_history_incident_idx').on(t.incidentId, t.createdAt),
+  check('os_status_history_state_ck', inList('state', ['investigating', 'identified', 'monitoring', 'resolved'])),
+]);

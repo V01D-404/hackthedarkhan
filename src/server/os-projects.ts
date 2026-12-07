@@ -2,6 +2,7 @@ import { and, asc, count, desc, eq, gt, isNotNull } from 'drizzle-orm';
 import type { z } from 'zod';
 import { l } from '@/lib/i18n/core';
 import type { invitationInput, invitationResponse, projectUpdate, submissionSettingsInput, taskInput, teamInput } from '@/lib/os-contract';
+import { enqueueNotice } from './os-notifications';
 import { EVENT_ID, schema as s, type Tx } from './db/client';
 import { forbidden, HttpError, notFound } from './http';
 import { requirePermission, resolveScope, type Actor } from './os-access';
@@ -82,9 +83,7 @@ export async function invite(tx: Tx, actor: Actor, eventId: string, data: z.infe
     target: [s.osTeamInvites.eventId, s.osTeamInvites.teamId, s.osTeamInvites.userId], set: { expiresAt, state: 'pending' },
   }).returning();
   await tx.insert(s.osAudit).values({ ...scope, actorId: actor.id, action: 'team_invited', subject: row.id });
-  await tx.insert(s.notifications).values({
-    userId: data.userId, kind: 'team_invitation', messageMn: 'Эвентийн багаас урилга ирсэн.', messageEn: 'You received an event team invitation.',
-  });
+  await enqueueNotice(tx, data.userId, 'team_invitation', l('Эвентийн багаас урилга ирсэн.', 'You received an event team invitation.'));
   return row;
 }
 

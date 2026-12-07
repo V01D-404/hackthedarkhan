@@ -34,6 +34,10 @@ export async function setEventPhase(tx: Tx, actor: Actor, id: string, input: z.i
   await tx.update(s.eventSettings).set({ lifecycle: input.phase, countdownTo,
     ...(row.lifecycle === 'EVENT_LIVE' && input.phase === 'EVENT_COMPLETED' ? { eventEndsAt: new Date() } : {}),
   }).where(eq(s.eventSettings.eventId, id));
+  if (row.lifecycle === 'EVENT_LIVE' && input.phase === 'EVENT_COMPLETED') {
+    await tx.update(s.osStageItems).set({ state: 'complete', updatedAt: new Date() })
+      .where(and(eq(s.osStageItems.eventId, id), eq(s.osStageItems.state, 'live')));
+  }
   await tx.insert(s.osAudit).values({ ...context, actorId: actor.id, action: 'event_phase_updated', subject: input.phase });
   return { phase: input.phase, countdownTo };
 }

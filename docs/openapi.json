@@ -1041,6 +1041,21 @@
     },
     "/api/v2/chat/stream": {
       "get": {"operationId":"watchChatRevisions","tags":["OS V2 Chat"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[{"name":"channelId","in":"query","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"Server-sent revision and close events","content":{"text/event-stream":{"schema":{"type":"string"}}}},"default":{"description":"Request unsuccessful","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSV2Error"}}}}}}
+    },
+    "/api/v2/events/{eventId}/stage": {
+      "get": {"operationId":"readPublicStage","tags":["OS V2"],"security":[],"parameters":[{"name":"eventId","in":"path","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"item":{"type":"object","properties":{"title":{"type":"string"},"phase":{"type":"string"},"countdownTo":{"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]},"items":{"type":"array","items":{"$ref":"#/components/schemas/StageItem"}},"serverNow":{"type":"string","format":"date-time"}},"required":["title","phase","countdownTo","items","serverNow"]}},"required":["ok","item"]}}}},"default":{"description":"Request unsuccessful","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSV2Error"}}}}}}
+    },
+    "/api/v2/events/{eventId}/stage-items": {
+      "get": {"operationId":"listManagedStageItems","tags":["OS V2"],"security":[{"legacySession":[]},{"identitySession":[]},{"workspaceSession":[]}],"parameters":[{"name":"eventId","in":"path","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"items":{"type":"array","items":{"$ref":"#/components/schemas/ManagedStageItem"}}},"required":["ok","items"]}}}},"default":{"description":"Request unsuccessful","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSV2Error"}}}}}},
+      "put": {"operationId":"updateStageItem","tags":["OS V2"],"security":[{"legacySession":[]},{"identitySession":[]},{"workspaceSession":[]}],"parameters":[{"name":"eventId","in":"path","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"item":{"$ref":"#/components/schemas/ManagedStageItem"}},"required":["ok","item"]}}}},"default":{"description":"Request unsuccessful","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSV2Error"}}}}},"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/updateStageItemRequest"}}}}}
+    },
+    "/api/v2/status": {
+      "get": {"operationId":"readPublicStatus","tags":["OS V2"],"security":[],"parameters":[],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"database":{"type":"string"},"checkedAt":{"type":"string","format":"date-time"},"incidents":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"component":{"type":"string"},"title":{"type":"string"},"state":{"type":"string"},"publishedAt":{"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]},"updatedAt":{"type":"string","format":"date-time"},"updates":{"type":"array","items":{"type":"object","properties":{"state":{"type":"string"},"update":{"type":"string"},"createdAt":{"type":"string","format":"date-time"}},"required":["state","update","createdAt"]}}},"required":["id","component","title","state","publishedAt","updatedAt","updates"]}}},"required":["ok","database","checkedAt","incidents"]}}}},"503":{"description":"Database unavailable","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":false},"database":{"const":"unavailable"},"checkedAt":{"type":"string","format":"date-time"},"incidents":{"type":"array","items":{"$ref":"#/components/schemas/StatusIncident"}}},"required":["ok","database","checkedAt","incidents"]}}}},"default":{"description":"Request unsuccessful","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSV2Error"}}}}}},
+      "put": {"operationId":"updateStatusIncident","tags":["OS V2"],"security":[{"legacySession":[]},{"identitySession":[]},{"workspaceSession":[]}],"parameters":[],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"item":{"$ref":"#/components/schemas/StatusIncident"}},"required":["ok","item"]}}}},"default":{"description":"Request unsuccessful","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSV2Error"}}}}},"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/updateStatusIncidentRequest"}}}}}
+    },
+    "/api/v2/notification-preferences": {
+      "get": {"operationId":"readNotificationPreferences","tags":["OS V2"],"security":[{"legacySession":[]},{"identitySession":[]},{"workspaceSession":[]}],"parameters":[],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"email":{"type":"boolean"}},"required":["ok","email"]}}}},"default":{"description":"Request unsuccessful","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSV2Error"}}}}}},
+      "put": {"operationId":"saveNotificationPreferences","tags":["OS V2"],"security":[{"legacySession":[]},{"identitySession":[]},{"workspaceSession":[]}],"parameters":[],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"email":{"type":"boolean"}},"required":["ok","email"]}}}},"default":{"description":"Request unsuccessful","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSV2Error"}}}}},"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/saveNotificationPreferencesRequest"}}}}}
     }
   },
   "components": {
@@ -3531,6 +3546,250 @@
         "required": [
           "channelId",
           "typing"
+        ],
+        "additionalProperties": false
+      },
+      "StageItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "startsAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "detail",
+          "kind",
+          "state",
+          "startsAt"
+        ]
+      },
+      "ManagedStageItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "startsAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "eventId": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "detail",
+          "kind",
+          "state",
+          "startsAt",
+          "eventId",
+          "updatedAt"
+        ]
+      },
+      "StatusIncident": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "component": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "publishedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "component",
+          "title",
+          "state",
+          "publishedAt",
+          "updatedAt"
+        ]
+      },
+      "updateStageItemRequest": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "presentation",
+              "announcement"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "detail": {
+            "type": "string",
+            "maxLength": 1200
+          },
+          "startsAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "scheduled",
+              "live",
+              "complete",
+              "hidden"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "title",
+          "detail",
+          "startsAt",
+          "state"
+        ],
+        "additionalProperties": false
+      },
+      "updateStatusIncidentRequest": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "component": {
+            "type": "string",
+            "enum": [
+              "workspace",
+              "enrollment",
+              "chat",
+              "notifications"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "update": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1200
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "investigating",
+              "identified",
+              "monitoring",
+              "resolved"
+            ]
+          },
+          "publish": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "component",
+          "title",
+          "update",
+          "state",
+          "publish"
+        ],
+        "additionalProperties": false
+      },
+      "saveNotificationPreferencesRequest": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "email"
         ],
         "additionalProperties": false
       }
