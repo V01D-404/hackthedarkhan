@@ -1057,14 +1057,42 @@
         "operationId": "streamEventFeed",
         "tags": ["OS V2"],
         "security": [{},{"legacySession":[]},{"identitySession":[]},{"workspaceSession":[]}],
-        "description": "Only the stage feed is public when the event is visible. The live-operations feed requires event live.manage. Mentor booking access matches the mentor-bookings resource.",
+        "description": "The stage feed is public for visible events. The results feed is public and emits only after publication. The live-operations feed requires event live.manage. Mentor booking access matches the mentor-bookings resource.",
         "parameters": [
           {"name": "eventId", "in": "path", "required": true, "schema": {"type": "string"}},
-          {"name": "feed", "in": "path", "required": true, "schema": {"enum": ["stage", "live-operations", "mentor-bookings"]}}
+          {"name": "feed", "in": "path", "required": true, "schema": {"enum": ["stage", "live-operations", "mentor-bookings", "results"]}},
+          {"name": "roundId", "in": "query", "required": false, "description": "Required for the results feed", "schema": {"type": "string"}}
         ],
         "responses": {
-          "200": {"description": "SSE changed or closed events with empty JSON objects", "content": {"text/event-stream": {"schema": {"type": "string"}, "example": "event: changed\ndata: {}\n\n"}}},
+          "200": {"description": "SSE changed and closed carry empty objects. The results feed emits results-published with eventId, roundId and ISO publishedAt.", "content": {"text/event-stream": {"schema": {"type": "string"}, "example": "event: changed\ndata: {}\n\n"}}},
           "default": {"description": "Validation, permission, publication or rate limit error", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OSError"}}}}
+        }
+      }
+    },
+    "/api/v2/chat/attachments/{messageId}": {
+      "parameters": [
+        {"name": "messageId", "in": "path", "required": true, "schema": {"type": "integer", "minimum": 1}},
+        {"name": "channelId", "in": "query", "required": true, "schema": {"type": "string"}}
+      ],
+      "get": {
+        "operationId": "downloadChatAttachment",
+        "tags": ["OS V2 Chat"],
+        "security": [{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],
+        "description": "Current channel readers only. Hidden messages and inaccessible channels return 404.",
+        "responses": {
+          "200": {"description": "Private, uncached PNG", "content": {"image/png": {"schema": {"type": "string", "format": "binary"}}}},
+          "default": {"description": "Authorization, missing attachment or rate limit error", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OSError"}}}}
+        }
+      },
+      "post": {
+        "operationId": "uploadChatAttachment",
+        "tags": ["OS V2 Chat"],
+        "security": [{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],
+        "description": "Attach one non-animated PNG to the caller’s own visible message. Same-origin required. Input and normalized image are limited to 524288 bytes and 1024 pixels per side.",
+        "requestBody": {"required": true, "content": {"image/png": {"schema": {"type": "string", "format": "binary"}}}},
+        "responses": {
+          "201": {"description": "Attachment created", "content": {"application/json": {"schema": {"type":"object","properties":{"ok":{"const":true},"item":{"type":"object","properties":{"messageId":{"type":"integer"}},"required":["messageId"]}},"required":["ok","item"]}}}},
+          "default": {"description": "Permission, lookup, conflict, size, format or rate limit error", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OSError"}}}}
         }
       }
     },
@@ -3091,6 +3119,7 @@
       "ChatMessage": {
         "type": "object",
         "properties": {
+          "hasAttachment": {"type": "boolean"},
           "id": {
             "type": "integer"
           },
@@ -3161,6 +3190,7 @@
           }
         },
         "required": [
+          "hasAttachment",
           "id",
           "authorId",
           "displayName",

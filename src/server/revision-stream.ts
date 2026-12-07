@@ -7,7 +7,11 @@ export function requireSameOriginStream(req: Request) {
 }
 
 /** Poll durable state for a short authenticated stream that can reconnect on serverless hosts. */
-export async function revisionStream(req: Request, revision: () => Promise<number | string>) {
+export async function revisionStream(
+  req: Request,
+  revision: () => Promise<number | string>,
+  encodeEvent?: (revision: number | string) => string | null,
+) {
   let current = await revision();
   const encoder = new TextEncoder();
   const stop = new AbortController();
@@ -27,7 +31,7 @@ export async function revisionStream(req: Request, revision: () => Promise<numbe
         const next = initial ? current : await revision();
         if (initial || next !== current) {
           current = next;
-          payload = typeof current === 'number'
+          payload = encodeEvent ? encodeEvent(current) ?? payload : typeof current === 'number'
             ? `id: ${current}\nevent: revision\ndata: ${JSON.stringify({ revision: current })}\n\n`
             : 'event: changed\ndata: {}\n\n';
         }

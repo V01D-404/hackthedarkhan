@@ -31,3 +31,9 @@ export const chatPresenceInput = z.object({ channelId: itemId, typing: z.boolean
 export interface ChatRevision {
   revision: number;
 }
+
+export const CHAT_ATTACHMENT_MAX_BYTES = 512 * 1024;
+export interface ChatAttachmentResult {
+  ok: true;
+  item: { messageId: number };
+}

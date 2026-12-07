@@ -127,6 +127,20 @@
       "when": 1796629657635,
       "tag": "0017_event_stage_status",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796632559347,
+      "tag": "0018_private_chat_attachments",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796632823576,
+      "tag": "0019_attachment_account_retention",
+      "breakpoints": true
     }
   ]
 }

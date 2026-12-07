@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { boolean, check, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
+import { boolean, check, customType, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
 import { notifications, users } from './schema';
 
 const id = () => text('id').primaryKey().$defaultFn(() => crypto.randomUUID());
@@ -240,6 +240,17 @@ export const osChatMessages = pgTable('os_chat_messages', {
 }, (t) => [
   index('os_chat_message_cursor_idx').on(t.channelId, t.id),
   check('os_chat_message_text_ck', sql`char_length(${t.text}) between 1 and 2000`),
+]);
+
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => 'bytea' });
+
+export const osChatAttachments = pgTable('os_chat_attachments', {
+  messageId: integer('message_id').primaryKey().references(() => osChatMessages.id, { onDelete: 'cascade' }),
+  authorId: text('author_id').references(() => users.id, { onDelete: 'cascade' }),
+  image: bytea('image').notNull(),
+}, (t) => [
+  index('os_chat_attachment_author_idx').on(t.authorId),
+  check('os_chat_attachment_size_ck', sql`octet_length(${t.image}) between 1 and 524288`),
 ]);
 
 export const osChatReactions = pgTable('os_chat_reactions', {

@@ -143,13 +143,40 @@ export async function sendMessage(tx: Tx, actor: Actor, input: z.infer<typeof ch
   return row;
 }
 
+export async function addChatAttachment(tx: Tx, actor: Actor, channelId: string, messageId: number, image: Buffer) {
+  const { channel, scope } = await chatAccess(tx, actor, channelId, 'write');
+  await mayInteract(tx, channel, actor);
+  if (channel.kind === 'announcement' && !can(actor, 'community.moderate', scope)) throw forbidden();
+  const [message] = await tx.select({ id: messages.id }).from(messages).where(and(
+    eq(messages.channelId, channelId), eq(messages.id, messageId), eq(messages.authorId, actor.id), isNull(messages.hiddenAt),
+  ));
+  if (!message) throw notFound();
+  const [saved] = await tx.insert(s.osChatAttachments).values({ messageId, authorId: actor.id, image }).onConflictDoNothing()
+    .returning({ messageId: s.osChatAttachments.messageId });
+  if (!saved) throw new HttpError(409, l('Энэ зурваст зураг хавсаргасан байна.', 'This message already has an attachment.'), 'attachment_exists');
+  await touch(tx, channelId);
+  return saved;
+}
+
+export async function readChatAttachment(tx: Tx, actor: Actor, channelId: string, messageId: number) {
+  await chatAccess(tx, actor, channelId);
+  const attachments = s.osChatAttachments;
+  const [row] = await tx.select({ image: attachments.image }).from(attachments)
+    .innerJoin(messages, eq(messages.id, attachments.messageId))
+    .where(and(eq(attachments.messageId, messageId), eq(messages.channelId, channelId), eq(attachments.authorId, messages.authorId), isNull(messages.hiddenAt)));
+  if (!row) throw notFound();
+  return row.image;
+}
+
 export async function listMessages(tx: Tx, actor: Actor, channelId: string, after?: number) {
   const { channel } = await chatAccess(tx, actor, channelId);
   const visible = and(eq(messages.channelId, channelId), isNull(messages.hiddenAt));
   const rows = await tx.select({
     id: messages.id, authorId: messages.authorId, displayName: s.userProfiles.displayName,
     text: messages.text, replyTo: messages.replyTo, mentions: messages.mentions, createdAt: messages.createdAt,
+    hasAttachment: sql<boolean>`${s.osChatAttachments.messageId} is not null`,
   }).from(messages).leftJoin(s.userProfiles, eq(messages.authorId, s.userProfiles.userId))
+    .leftJoin(s.osChatAttachments, and(eq(messages.id, s.osChatAttachments.messageId), eq(messages.authorId, s.osChatAttachments.authorId)))
     .where(and(visible, after === undefined ? undefined : gt(messages.id, after)))
     .orderBy(after === undefined ? desc(messages.id) : asc(messages.id)).limit(51);
   const items = rows.slice(0, 50);

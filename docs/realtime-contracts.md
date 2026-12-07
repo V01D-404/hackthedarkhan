@@ -26,4 +26,4 @@ Open `EventSource('/api/v2/events/' + encodeURIComponent(eventId) + '/stream/' +
 | `live-operations` | `GET /api/v2/events/{eventId}/live-operations` | Host session and `live.manage` for the event. |
 | `mentor-bookings` | `GET /api/v2/events/{eventId}/mentor-bookings` | Host session. The feed mirrors the same scope as the mentor queue endpoint. |
 
-Result publication becomes visible at `GET /api/v2/events/{eventId}/results?roundId=…`. Poll that resource for updates.
+For results, open `/api/v2/events/{eventId}/stream/results?roundId=…`. The public `results-published` event contains `{eventId,roundId,publishedAt}` after the round is published, including on reconnect. `publishedAt` is an ISO 8601 timestamp. An unpublished or unknown round emits the same heartbeat with no publication details. Refetch `GET /api/v2/events/{eventId}/results?roundId=…` to obtain the published snapshot.

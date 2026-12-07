@@ -213,3 +213,10 @@ export async function publicResults(eventId: string, roundId: string) {
   if (!row) throw notFound();
   return row;
 }
+
+export async function publishedResultStamp(eventId: string, roundId: string) {
+  const db = await getDb();
+  const [row] = await db.select({ publishedAt: s.osRounds.publishedAt }).from(s.osRounds)
+    .where(and(roundKey(eventId, roundId), eq(s.osRounds.state, 'published')));
+  return row?.publishedAt?.toISOString() ?? '';
+}

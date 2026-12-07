@@ -48,6 +48,8 @@ export function nextDelivery(state: { attempts: number; expiresAt: Date }, outco
 async function claim(transport: 'smtp' | 'resend', now: Date) {
   const db = await getDb();
   return db.transaction(async tx => {
+    await tx.update(deliveries).set({ state: 'failed', lastOutcome: 'expired' })
+      .where(and(eq(deliveries.state, 'queued'), lte(deliveries.expiresAt, now)));
     // Never reclaim a possibly sent SMTP message. Resend retries reuse the provider idempotency key.
     await tx.update(deliveries).set({ state: 'uncertain', leaseToken: null, lockedUntil: null, lastOutcome: 'lease_expired' })
       .where(and(eq(deliveries.state, 'sending'), lte(deliveries.lockedUntil, now),

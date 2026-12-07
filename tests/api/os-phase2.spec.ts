@@ -34,3 +34,15 @@ test('event realtime feeds apply publication and scoped permissions before strea
   expect((await legacyAdmin.ctx.get(base + 'live-operations')).status()).toBe(404);
   expect((await legacyAdmin.ctx.get(base + 'mentor-bookings')).status()).toBe(404);
 });
+
+test('private binary and automation routes deny anonymous or incorrect credentials', async () => {
+  const { ctx } = await anon();
+  const path = '/api/v2/chat/attachments/1?channelId=synthetic';
+  expect((await ctx.get(path)).status()).toBe(401);
+  expect((await ctx.post(path, { headers: { 'content-type': 'image/png' }, data: Buffer.alloc(1) })).status()).toBe(401);
+  const health = '/api/internal/component-health';
+  const worker = '/api/internal/notification-delivery';
+  expect((await ctx.get(health)).status()).toBe(404);
+  expect((await ctx.post(worker)).status()).toBe(404);
+  expect((await ctx.get('/api/v2/events/synthetic/stream/results')).status()).toBe(400);
+});

@@ -107,3 +107,9 @@ export const statusInput = z.object({
   title: z.string().trim().min(1).max(120), update: z.string().trim().min(1).max(1200),
   state: z.enum(['investigating', 'identified', 'monitoring', 'resolved']), publish: z.boolean(),
 }).strict();
+
+export interface ResultsPublishedEvent {
+  eventId: string;
+  roundId: string;
+  publishedAt: string;
+}
