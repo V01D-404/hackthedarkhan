@@ -53,7 +53,7 @@ export async function createSession(userId: string, userAgent: string | null) {
 
 export async function destroySession() {
   const jar = await cookies();
-  const workspace = await workspaceSession();
+  const workspace = await workspaceSession((await headers()).get('host')?.toLowerCase() ?? '', jar.get(WORKSPACE_SESSION_COOKIE)?.value);
   if (workspace) {
     const db = await getDb();
     await db.delete(schema.sessions).where(eq(schema.sessions.id, workspace.id));
@@ -114,11 +114,8 @@ export async function loadUser(userId: string, session: { id: string; mfaAt: Dat
   };
 }
 
-async function workspaceSession() {
-  if (!portalRoutingEnabled()) return null;
-  const host = (await headers()).get('host')?.toLowerCase() ?? '';
-  if (!workspaceHost(host)) return null;
-  const token = (await cookies()).get(WORKSPACE_SESSION_COOKIE)?.value;
+async function workspaceSession(host: string, token?: string) {
+  if (!portalRoutingEnabled() || !workspaceHost(host)) return null;
   if (!token) return null;
   const db = await getDb();
   const now = new Date();
@@ -135,23 +132,35 @@ async function workspaceSession() {
   return session ? { ...session, host } : null;
 }
 
-/** The signed-in user, or null. Roles are read from the database on every request — never from the client. */
-export async function currentUser(): Promise<SessionUser | null> {
-  const workspace = await workspaceSession();
-  if (workspace) {
-    const user = await loadUser(workspace.userId, workspace);
-    return user?.emailVerified && !user.mfa.staffPending && hasRole(user, ...WORKSPACE_ROLES[workspace.host]) ? user : null;
+/** Capture only the host and credentials so a stream can revalidate beyond the request callback. */
+export async function captureUserReader(): Promise<() => Promise<SessionUser | null>> {
+  const host = (await headers()).get('host')?.toLowerCase() ?? '';
+  const jar = await cookies();
+  if (portalRoutingEnabled() && workspaceHost(host)) {
+    const token = jar.get(WORKSPACE_SESSION_COOKIE)?.value;
+    return async () => {
+      const workspace = await workspaceSession(host, token);
+      if (!workspace) return null;
+      const user = await loadUser(workspace.userId, workspace);
+      return user?.emailVerified && !user.mfa.staffPending && hasRole(user, ...WORKSPACE_ROLES[workspace.host]) ? user : null;
+    };
   }
-  if (portalRoutingEnabled() && workspaceHost((await headers()).get('host')?.toLowerCase() ?? '')) return null;
-  const token = (await cookies()).get(await sessionCookieName())?.value;
-  if (!token) return null;
-  const db = await getDb();
-  const [s] = await db
-    .select({ id: schema.sessions.id, userId: schema.sessions.userId, mfaAt: schema.sessions.mfaAt })
-    .from(schema.sessions)
-    .where(and(eq(schema.sessions.tokenHash, hashToken(token)), gt(schema.sessions.expiresAt, new Date())));
-  if (!s) return null;
-  return loadUser(s.userId, s);
+  const token = jar.get(await sessionCookieName())?.value;
+  if (!token) return async () => null;
+  const hash = hashToken(token);
+  return async () => {
+    const db = await getDb();
+    const [s] = await db
+      .select({ id: schema.sessions.id, userId: schema.sessions.userId, mfaAt: schema.sessions.mfaAt })
+      .from(schema.sessions)
+      .where(and(eq(schema.sessions.tokenHash, hash), gt(schema.sessions.expiresAt, new Date())));
+    return s ? loadUser(s.userId, s) : null;
+  };
+}
+
+/** The signed-in user, or null. Roles are read from the database on every request. */
+export async function currentUser() {
+  return (await captureUserReader())();
 }
 
 export async function requireUser(): Promise<SessionUser> {

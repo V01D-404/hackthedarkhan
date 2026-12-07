@@ -9,6 +9,7 @@ The existing action/read APIs are documented in [BACKEND_API.md](../BACKEND_API.
 | `GET /api/v1/me` on the active workspace | Current host session | Verified account state, admitted roles and MFA state, HTTP 200 or 401 |
 | `GET /api/v1/notifications` | Current host session | Caller-owned notices. Default page size 20, max 50. Pass the returned `nextCursor` unchanged with the same session. |
 | `PATCH /api/v1/notifications` | Current host session and same-origin mutation | JSON `{notificationId}`. Sets the first read timestamp once; unavailable IDs leave inbox state unchanged. HTTP 200, 400, 401, 403 or 429. |
+| `GET /api/v1/notifications/stream` | Current host session, same-origin connection | SSE `changed` and `closed` events carry `{}`. Refetch the inbox on `changed`. HTTP 200, 401, 403 or 429. |
 | `GET /api/sso/{start,authorize,exchange}` | Valid host and verifier. Authorize also requires an eligible, verified identity session. | 303 redirect; 403 invalid or forbidden; 404 disabled or unsupported; 429 throttled |
 
 Cookie-authenticated requests use the current workspace origin. Do not send a workspace cookie to the API hostname. Business modules continue to use their existing endpoints until their respective versioned contracts land.
@@ -81,3 +82,5 @@ All paths use `/api/v2/chat/` and repository-managed authentication. Stream subs
 | `/api/internal/notification-delivery` | POST | Operator-owned worker protected by a deployment secret. Sends bounded opt-in batches. Absent configuration returns 404 |
 
 The worker keeps SMTP as the preferred configured transport. It retries explicit transient failures and stops on ambiguous SMTP outcomes. Resend retries reuse a stable provider idempotency key. Scope-controlled team invitations and mentorship generate notifications. Chat mentions remain inbox-only. No provider or delivery schedule is enabled through these routes by default.
+
+Event SSE endpoints at `GET /api/v2/events/{eventId}/stream/{feed}` mirror the stage, live operations, or mentor booking read authorization. The [realtime contract](realtime-contracts.md#event-feeds) specifies feed values, authorization and refetch endpoints.

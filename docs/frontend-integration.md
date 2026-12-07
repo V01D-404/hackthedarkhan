@@ -4,12 +4,12 @@
 | --- | --- | --- |
 | Public | `hackthedarkhan.xyz` | Existing pages and `GET /api/ops/public` |
 | Identity | `login.hackthedarkhan.xyz` | Existing login and account pages, legacy `/api/auth/{op}`, and portal handoff |
-| Participant | `app.hackthedarkhan.xyz` | `/workspace`, existing state, actions, enrollment and uploads. Use the versioned personal notifications inbox |
+| Participant | `app.hackthedarkhan.xyz` | `/workspace`, existing state, actions, enrollment and uploads. Use the versioned personal notifications inbox and its authenticated EventSource |
 | Admin | `admin.hackthedarkhan.xyz` | Existing `/organizer/control` reserved for admitted admins on this host |
 | Organizer | `org.hackthedarkhan.xyz` | `/organizer`, existing organizer reads and authorized actions |
 | Judge | `judge.hackthedarkhan.xyz` | `/judge`, existing assigned-project reads and actions |
 | Mentor | `mentor.hackthedarkhan.xyz` | Booking and assignment contracts pending |
-| Community | `community.hackthedarkhan.xyz` | Realtime chat and moderation contracts pending. Existing moderated Q&A remains available on the participant site. |
+| Community | `community.hackthedarkhan.xyz` | Scoped chat and moderation APIs are available on the infrastructure branch. Existing moderated Q&A remains available on the participant site. |
 | Live | `live.hackthedarkhan.xyz` | Existing public `/stage` and public event reads |
 | Status | `status.hackthedarkhan.xyz` | Health JSON at `/`. Incident UI and backend pending. |
 
@@ -43,3 +43,5 @@ Fetch `messages?channelId=...` for the latest 50 messages in chronological order
 Render the public stage from `GET /api/v2/events/{eventId}/stage`. It includes the event clock and the visible presentation queue and announcements. Privileged stage editors use `/stage-items`. Only one presentation is live at a time.
 
 Use `GET /api/v2/status` for published incident history and the database availability signal. Monitor HTTP 503 separately from a published incident. Send `{email:true}` or `{email:false}` to `PUT /api/v2/notification-preferences`. Operational mail is opt-in, and the existing in-app notification inbox remains available. Sender verification, controlled mailbox testing and production worker scheduling are release checks.
+
+Use [event SSE feeds](realtime-contracts.md#event-feeds) to refresh the public stage, scoped live operations counters and mentorship queue. Feed events carry no resource data.

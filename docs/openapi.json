@@ -1039,6 +1039,35 @@
       "get": {"operationId":"readChatPresence","tags":["OS V2 Chat"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[{"name":"channelId","in":"query","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"items":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"name":{"anyOf":[{"type":"string"},{"type":"null"}]},"typing":{"type":"boolean"}},"required":["id","name","typing"]}}},"required":["ok","items"]}}}},"default":{"description":"Request unsuccessful","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSV2Error"}}}}}},
       "put": {"operationId":"updateChatPresence","tags":["OS V2 Chat"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true}},"required":["ok"]}}}},"default":{"description":"Request unsuccessful","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSV2Error"}}}}},"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/updateChatPresenceRequest"}}}}}
     },
+    "/api/v1/notifications/stream": {
+      "get": {
+        "operationId": "streamPersonalNotifications",
+        "tags": ["Notifications"],
+        "security": [{"legacySession":[]},{"identitySession":[]},{"workspaceSession":[]}],
+        "responses": {
+          "200": {"description": "Same-origin SSE. Refetch the authenticated inbox on changed. Close the source on closed. Each event carries an empty JSON object.", "content": {"text/event-stream": {"schema": {"type": "string"}, "example": "event: changed\ndata: {}\n\n"}}},
+          "401": {"description": "Session required", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OSError"}}}},
+          "403": {"description": "Cross-origin request denied", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OSError"}}}},
+          "429": {"description": "Connection limit reached", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OSError"}}}}
+        }
+      }
+    },
+    "/api/v2/events/{eventId}/stream/{feed}": {
+      "get": {
+        "operationId": "streamEventFeed",
+        "tags": ["OS V2"],
+        "security": [{},{"legacySession":[]},{"identitySession":[]},{"workspaceSession":[]}],
+        "description": "Only the stage feed is public when the event is visible. The live-operations feed requires event live.manage. Mentor booking access matches the mentor-bookings resource.",
+        "parameters": [
+          {"name": "eventId", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "feed", "in": "path", "required": true, "schema": {"enum": ["stage", "live-operations", "mentor-bookings"]}}
+        ],
+        "responses": {
+          "200": {"description": "SSE changed or closed events with empty JSON objects", "content": {"text/event-stream": {"schema": {"type": "string"}, "example": "event: changed\ndata: {}\n\n"}}},
+          "default": {"description": "Validation, permission, publication or rate limit error", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OSError"}}}}
+        }
+      }
+    },
     "/api/v2/chat/stream": {
       "get": {"operationId":"watchChatRevisions","tags":["OS V2 Chat"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[{"name":"channelId","in":"query","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"Server-sent revision and close events","content":{"text/event-stream":{"schema":{"type":"string"}}}},"default":{"description":"Request unsuccessful","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSV2Error"}}}}}}
     },

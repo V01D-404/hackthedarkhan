@@ -1,7 +1,7 @@
 // Backend integration tests against the real API + a real (in-memory) PostgreSQL engine.
 // Focus: authorization, role escalation, IDOR, races (team cap, duplicate check-in), deadlines, lifecycle.
 import { expect, test } from '@playwright/test';
-import { TEST_ENV } from '../../playwright.config';
+import { LIVE_URL, TEST_ENV } from '../../playwright.config';
 import { ADMIN, anon, appByName, DETAIL, FIX, lastMailLink, signIn } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
@@ -493,4 +493,57 @@ test('staff can privately respond to a support request and notify its owner', as
   expect(readAt).toEqual(expect.any(String));
   expect((await builder.ctx.patch('/api/v1/notifications', { data: { notificationId: cursor } })).status()).toBe(200);
   expect((await notice()).readAt).toBe(readAt);
+});
+
+test('notification stream is personal, observes concurrent inbox writes and closes after logout', async () => {
+  const path = '/api/v1/notifications/stream';
+  const guest = await anon();
+  expect((await guest.ctx.get(path)).status()).toBe(401);
+  const owner = await signIn(FIX('builder-k'));
+  const other = await signIn(FIX('builder-n'));
+  const crew = await signIn(FIX('crew'));
+  expect((await owner.ctx.get(path, { headers: { 'sec-fetch-site': 'same-site' } })).status()).toBe(403);
+
+  async function connect(account: typeof owner) {
+    const cookie = (await account.ctx.storageState()).cookies.map(({ name, value }) => name + '=' + value).join('; ');
+    const response = await fetch(LIVE_URL + path, { headers: { cookie }, signal: AbortSignal.timeout(13_000) });
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toContain('text/event-stream');
+    expect(response.headers.get('cache-control')).toContain('no-store');
+    const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
+    let pending = '';
+    return {
+      async frame() {
+        while (!pending.includes('\n\n')) {
+          const result = await reader.read();
+          expect(result.done).toBe(false);
+          pending += result.value;
+        }
+        const at = pending.indexOf('\n\n');
+        const frame = pending.slice(0, at);
+        pending = pending.slice(at + 2);
+        return frame;
+      },
+      cancel: () => reader.cancel(),
+    };
+  }
+
+  expect((await owner.act('requestSupport', { kind: 'mentor', message: 'Realtime synthetic support.' })).status).toBe(200);
+  const [support] = (await owner.state()).extra.support;
+  const [mine, unrelated] = await Promise.all([connect(owner), connect(other)]);
+  try {
+    expect(await mine.frame()).toContain('event: changed\ndata: {}');
+    expect(await unrelated.frame()).toContain('event: changed\ndata: {}');
+    expect((await crew.act('resolveSupport', { requestId: support.id, answer: 'Realtime synthetic response.' })).status).toBe(200);
+    expect(await mine.frame()).toBe('event: changed\ndata: {}');
+    expect(await unrelated.frame()).toBe(': heartbeat');
+    const [notice] = (await (await owner.ctx.get('/api/v1/notifications')).json()).items;
+    const writes = await Promise.all([1, 2].map(() => owner.ctx.patch('/api/v1/notifications', { data: { notificationId: notice.id } })));
+    expect(writes.map(res => res.status())).toEqual([200, 200]);
+    expect(await mine.frame()).toBe('event: changed\ndata: {}');
+    expect((await owner.ctx.post('/api/auth/logout')).status()).toBe(200);
+    expect(await mine.frame()).toBe('event: closed\ndata: {}');
+  } finally {
+    await Promise.allSettled([mine.cancel(), unrelated.cancel()]);
+  }
 });

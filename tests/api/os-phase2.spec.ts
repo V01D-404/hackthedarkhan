@@ -20,3 +20,17 @@ test('V2 HTTP routes enforce account and activation boundaries', async () => {
   expect((await crossSite.json()).code).toBe('bad_origin');
   expect((await legacyAdmin.ctx.get(base + '/roles?kind=platform')).status()).toBe(403);
 });
+
+test('event realtime feeds apply publication and scoped permissions before streaming', async () => {
+  const base = '/api/v2/events/htd-2027/stream/';
+  const guest = await anon();
+  expect((await guest.ctx.get(base + 'stage')).status()).toBe(404);
+  expect((await guest.ctx.get('/api/v2/events/missing/stream/stage')).status()).toBe(404);
+  expect((await guest.ctx.get(base + 'live-operations')).status()).toBe(401);
+  expect((await guest.ctx.get(base + 'mentor-bookings')).status()).toBe(401);
+  expect((await guest.ctx.get(base + 'stage', { headers: { 'sec-fetch-site': 'cross-site' } })).status()).toBe(403);
+
+  const legacyAdmin = await signIn(ADMIN.email, ADMIN.password);
+  expect((await legacyAdmin.ctx.get(base + 'live-operations')).status()).toBe(404);
+  expect((await legacyAdmin.ctx.get(base + 'mentor-bookings')).status()).toBe(404);
+});

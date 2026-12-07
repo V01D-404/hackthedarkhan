@@ -7,8 +7,8 @@
 | Enrollment and operations | Implemented. Account registration and event enrollment have separate controls. Public enrollment requires owner approval. |
 | Judge OS and Mentor OS | Implemented. Regression coverage includes result publication, score locking and concurrent booking. |
 | Persistent chat and moderation | Implemented with authenticated SSE. File attachments remain pending. |
-| Personal notifications | Versioned inbox, delivery preferences and retry queue implemented. Scheduled delivery and mailbox verification remain pending. |
-| Live stage and status | Server clock, presentation queue, announcements and published status history implemented. Automated monitoring and direct push outside chat remain pending. |
+| Personal notifications | Versioned inbox, authenticated inbox SSE, delivery preferences and retry queue implemented. Scheduled delivery and mailbox verification remain pending. |
+| Live stage and status | Server clock, presentation queue, announcements and published status history implemented. Stage, progress and mentorship feeds have SSE. Automated monitoring and result push remain pending. |
 | Release | Isolated Preview and migrations verified. Complete database transport verification and production recovery rehearsal remain release gates. |
 
 ## Phase 2 branch verification
