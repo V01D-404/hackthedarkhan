@@ -469,4 +469,28 @@ test('staff can privately respond to a support request and notify its owner', as
   const after = (await builder.state()).extra;
   expect(after.support[0]).toMatchObject({ resolved: true, answer: 'Туршилтын хариулт.' });
   expect(after.notifications[0].message).toContain('хариу ирлээ');
+  expect((await (await anon()).ctx.get('/api/v1/notifications')).status()).toBe(401);
+
+  // Generate a second notice, then page through those received by this account only.
+  expect((await builder.act('requestSupport', { kind: 'mentor', message: 'Second synthetic support request.' })).status).toBe(200);
+  const [secondRequest] = (await builder.state()).extra.support;
+  expect((await crew.act('resolveSupport', { requestId: secondRequest.id, answer: 'Second synthetic response.' })).status).toBe(200);
+  const page = await builder.ctx.get('/api/v1/notifications?limit=1');
+  expect(page.status()).toBe(200);
+  expect(page.headers()['x-request-id']).toMatch(/^[a-f0-9-]{36}$/);
+  const first = await page.json();
+  expect(first.items).toHaveLength(1);
+  const cursor = first.nextCursor;
+  expect(cursor).toBe(first.items[0].id);
+  const next = await (await builder.ctx.get('/api/v1/notifications', { params: { cursor, limit: 1 } })).json();
+  expect(next.items[0].id).not.toBe(cursor);
+  expect((await (await unrelated.ctx.get('/api/v1/notifications', { params: { cursor } })).json()).items).toEqual([]);
+  expect((await unrelated.ctx.patch('/api/v1/notifications', { data: { notificationId: cursor } })).status()).toBe(200);
+  const notice = async () => (await (await builder.ctx.get('/api/v1/notifications?limit=1')).json()).items[0];
+  expect((await notice()).readAt).toBeNull();
+  expect((await builder.ctx.patch('/api/v1/notifications', { data: { notificationId: cursor } })).status()).toBe(200);
+  const readAt = (await notice()).readAt;
+  expect(readAt).toEqual(expect.any(String));
+  expect((await builder.ctx.patch('/api/v1/notifications', { data: { notificationId: cursor } })).status()).toBe(200);
+  expect((await notice()).readAt).toBe(readAt);
 });
