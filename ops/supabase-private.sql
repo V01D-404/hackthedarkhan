@@ -21,7 +21,8 @@ BEGIN
     'events', 'expenses', 'funding', 'incidents', 'invite_codes',
     'judge_assignments', 'judge_conflicts', 'judge_scores', 'matching_proposals', 'matching_responses',
     'matching_sessions', 'meal_distributions', 'merchandise_distributions', 'merchandise_inventory', 'notifications',
-    'oauth_accounts', 'participant_sensitive', 'participant_tickets', 'project_submissions', 'projects',
+    'oauth_accounts', 'organizations', 'scoped_role_grants', 'os_audit', 'os_forms', 'os_applications', 'os_teams', 'os_team_members', 'os_team_invites', 'os_projects', 'os_tasks', 'os_submissions', 'os_rounds', 'os_assignments', 'os_mentors', 'os_mentor_slots', 'os_tickets', 'os_certificates',
+    'os_chat_channels', 'os_chat_members', 'os_chat_messages', 'os_chat_reactions', 'os_chat_reports', 'os_chat_mutes', 'os_chat_reads', 'os_chat_presence', 'participant_sensitive', 'participant_tickets', 'project_submissions', 'projects',
     'qa_posts', 'rate_limits', 'schedule_items', 'school_invitations', 'sessions',
     'sponsor_deliverables', 'sponsors', 'submission_assets', 'support_requests', 'team_invitations',
     'team_memberships', 'teams', 'tracks', 'user_duties', 'user_profiles',
@@ -35,7 +36,9 @@ BEGIN
     END IF;
   END LOOP;
 END $$;
-REVOKE UPDATE, DELETE ON public.audit_logs FROM htd_runtime;
+REVOKE UPDATE, DELETE ON public.audit_logs, public.os_audit, public.os_submissions FROM htd_runtime;
+REVOKE ALL ON SEQUENCE public.os_chat_messages_id_seq FROM PUBLIC, anon, authenticated, service_role;
+GRANT USAGE ON SEQUENCE public.os_chat_messages_id_seq TO htd_runtime;
 
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 VALUES ('project-evidence', 'project-evidence', false, 4194304, ARRAY['image/png','image/jpeg','image/webp','application/pdf'])

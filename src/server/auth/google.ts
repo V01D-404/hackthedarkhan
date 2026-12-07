@@ -9,7 +9,7 @@ import { safeReturnPath } from '@/lib/safe-return';
 import { l } from '@/lib/i18n/core';
 import { assertAccountCreation } from '../access-policy';
 import { audit } from '../audit';
-import { getDb, schema } from '../db/client';
+import { EVENT_ID, getDb, schema } from '../db/client';
 import { env } from '../env';
 import { LOGIN_HOST, portalRoutingEnabled } from '../portal-hosts';
 import { hashPassword, newToken } from './password';
@@ -105,7 +105,7 @@ export async function googleFinish(params: URLSearchParams, userAgent: string | 
   const [linked] = await db.select({ userId: s.oauthAccounts.userId }).from(s.oauthAccounts).where(and(eq(s.oauthAccounts.provider, 'google'), eq(s.oauthAccounts.subject, c.sub)));
   let userId = linked?.userId;
   if (!userId) {
-    const [settings] = await db.select({ signup: schema.eventSettings.publicSignupApproved }).from(schema.eventSettings).limit(1);
+    const [settings] = await db.select({ signup: schema.eventSettings.publicSignupApproved }).from(schema.eventSettings).where(eq(schema.eventSettings.eventId, EVENT_ID));
     assertAccountCreation(settings?.signup);
     const [existing] = await db.select({ id: s.users.id, verified: s.users.emailVerifiedAt }).from(s.users).where(eq(s.users.email, email));
     if (existing) {

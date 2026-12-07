@@ -71,6 +71,48 @@
       "when": 1796622274506,
       "tag": "0009_workspace_sessions",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796624223352,
+      "tag": "0010_scoped_event_roles",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796624469451,
+      "tag": "0011_event_applications",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796624675267,
+      "tag": "0012_event_workflow",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796625085815,
+      "tag": "0013_mentor_bookings",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796625276685,
+      "tag": "0014_event_checkin_certificates",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1796628804116,
+      "tag": "0015_scoped_chat",
+      "breakpoints": true
     }
   ]
 }

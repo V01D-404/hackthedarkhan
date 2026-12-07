@@ -14,3 +14,58 @@ The existing action/read APIs are documented in [BACKEND_API.md](../BACKEND_API.
 Cookie-authenticated requests use the current workspace origin. Do not send a workspace cookie to the API hostname. Business modules continue to use their existing endpoints until their respective versioned contracts land.
 
 Wrapped API responses return a server-generated `x-request-id` for support correlation.
+
+## OS V2 endpoints
+
+Prefix event routes with `/api/v2/events/{eventId}/`. All state changes require the current authenticated same-origin session. Verified email applies to every authenticated V2 route. Staff permissions additionally require TOTP in the current session. Write requests use JSON except ticket creation. Reads return `{ok:true,item}` or `{ok:true,items}` unless specified. All response schemas, route parameters, query parameters, and JSON bodies are in [openapi.json](openapi.json).
+
+| Path | Method | Authorization and response |
+| --- | --- | --- |
+| `/api/v2/os/me` | GET | Verified identity and own scoped grants |
+| `/api/v2/os/organizations` | GET, POST | Visible organizations or founder/Super Admin creation |
+| `/api/v2/os/events` | GET, POST | Visible events or organization-scoped creation |
+| `/api/v2/os/roles` | GET, POST, DELETE | Scope role manager, narrower role delegation rules for writes |
+| `/api/v2/os/audit` | GET | Audit rows limited to the managed scope |
+| `enrollment` | GET | Public form only while both enrollment gates and registration phase are open |
+| `form` | GET, PUT | Enrollment manager. Opening requires Founder |
+| `application` | GET, PUT | Own application and verified adult submission |
+| `applications` | GET, PUT | Event enrollment manager. Lists status without answers unless `userId` selects one record |
+| `teams` | GET, POST | Accepted participant. Reads own team and recruitment listings |
+| `team-invitations` | GET, POST, PUT | Targeted inbox, captain invitation, or invitee decision |
+| `project` | GET, PUT | Accepted team member. Uses optimistic draft revisions |
+| `tasks` | GET, PUT | Accepted project team member. Task or milestone |
+| `submission-controls` | PUT | Event manager. Deadline and submission approval |
+| `submissions` | GET, POST | Accepted team member. Immutable revision snapshots |
+| `rounds` | GET, POST, PUT | Judging manager. Publishing requires scoped role-management authority |
+| `assignments` | GET, POST | Judging manager. No private notes in this roster |
+| `judge-work` | GET, PUT | Assigned and currently authorized judge |
+| `conflicts` | POST | Assigned judge recusal |
+| `corrections` | POST | Judging manager requests re-evaluation before publication |
+| `results` | GET | Published round only. Rank, project ID, title, score and count |
+| `mentors` | GET, PUT | Event member/captain reads, scoped mentor edits their own profile |
+| `mentor-slots` | GET, POST | Event member/captain reads, scoped mentor adds non-overlapping future slot |
+| `mentor-bookings` | GET, POST, PUT | Scoped private queue, captain request, mentor confirmation and completion, captain feedback |
+| `live` | GET, PUT | Public during live/completed phase, event operations manager writes |
+| `live-operations` | GET | Event operations manager. Counts only |
+| `ticket` | GET, POST | Own accepted participant ticket |
+| `check-in` | POST | Event scanner role while live. Repeated scans return `changed:false` |
+| `certificate` | GET, PUT | Own certificate read, event manager issuance/revocation after event completion |
+| `certificate-validation` | GET | Public code verification. Returns event and issuance time without personal identity |
+
+`nextCursor` appears on organization, event, role, application and recruitment listing responses. Dates serialize in ISO 8601. Error payloads keep the V1 shape with bilingual `message` and request ID response header.
+
+
+## Chat endpoints
+
+All paths use `/api/v2/chat/` and repository-managed authentication. Stream subscription checks use the same ACL as history.
+
+| Path | Method | Access |
+| --- | --- | --- |
+| `channels` | GET, POST | Authorized listings, moderator creates scoped channels, captain creates a team channel |
+| `messages` | GET, POST | Authorized history and message creation. Announcements require moderator posting permission |
+| `reactions`, `read` | PUT | Visible message reaction and monotonic read cursor |
+| `reports` | GET, POST | Moderator queue and participant report |
+| `moderation` | PUT | Scope moderator can hide a message, dismiss a report or set a channel mute |
+| `track-access` | PUT | Scope moderator grants or removes track membership for an enrolled adult |
+| `presence` | GET, PUT | Authorized roster and periodic presence/typing updates |
+| `stream` | GET | SSE revisions and stream-close signals. Message payloads remain on authenticated HTTP reads |

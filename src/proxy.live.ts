@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { API_HOST, LIVE_HOST, LOGIN_HOST, PUBLIC_HOST, STATUS_HOST, WORKSPACES, portalHostAllowed, portalRoutingEnabled, workspaceHost } from './server/portal-hosts';
+import { API_HOST, LIVE_HOST, LOGIN_HOST, ORG_COMPAT_HOST, STATUS_HOST, WORKSPACES, portalHostAllowed, portalRoutingEnabled, workspaceHost } from './server/portal-hosts';
 
 const redirect = (host: string, path: string, status = 307) =>
   NextResponse.redirect(new URL(path, 'https://' + host), { status, headers: { 'cache-control': 'no-store' } });
@@ -13,9 +13,10 @@ export function proxy(request: NextRequest) {
 
   const { pathname, search } = request.nextUrl;
   const safeMethod = request.method === 'GET' || request.method === 'HEAD';
-  if (host === 'www.' + PUBLIC_HOST && safeMethod) {
+  if (host === ORG_COMPAT_HOST) {
+    if (!safeMethod) return new NextResponse(null, { status: 404, headers: { 'cache-control': 'no-store' } });
     // Set fields separately so a request path cannot replace the destination authority.
-    const target = new URL('https://' + PUBLIC_HOST);
+    const target = new URL('https://org.hackthedarkhan.xyz');
     target.pathname = pathname;
     target.search = search;
     return NextResponse.redirect(target, 308);
@@ -38,6 +39,7 @@ export function proxy(request: NextRequest) {
   }
 
   if (workspaceHost(host)) {
+    if (safeMethod && host === 'admin.hackthedarkhan.xyz' && pathname === '/admin') return redirect(host, WORKSPACES[host]);
     if (safeMethod && pathname === '/login') return redirect(host, '/api/sso/start');
     if (['/api/auth/login', '/api/auth/register', '/api/auth/verify', '/api/auth/google', '/api/auth/google-callback',
       '/api/auth/forgot', '/api/auth/reset', '/api/auth/resend', '/api/auth/password', '/api/auth/delete',

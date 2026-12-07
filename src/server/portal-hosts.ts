@@ -1,6 +1,8 @@
 import type { Role } from './db/schema';
 
 export const PUBLIC_HOST = 'hackthedarkhan.xyz';
+export const WWW_HOST = 'www.' + PUBLIC_HOST;
+export const ORG_COMPAT_HOST = 'organization.' + PUBLIC_HOST;
 export const LOGIN_HOST = 'login.hackthedarkhan.xyz';
 export const API_HOST = 'api.hackthedarkhan.xyz';
 export const STATUS_HOST = 'status.hackthedarkhan.xyz';
@@ -26,6 +28,6 @@ export const workspaceHost = (host: string): host is WorkspaceHost => Object.has
 export const portalRoutingEnabled = () => process.env.HTD_PORTAL_ROUTING === '1';
 
 export function portalHostAllowed(host: string, deploymentHosts: readonly (string | undefined)[]) {
-  return workspaceHost(host) || [PUBLIC_HOST, 'www.' + PUBLIC_HOST, LEGACY_HOST, LOGIN_HOST, API_HOST, STATUS_HOST, LIVE_HOST].includes(host)
+  return workspaceHost(host) || [PUBLIC_HOST, WWW_HOST, ORG_COMPAT_HOST, LEGACY_HOST, LOGIN_HOST, API_HOST, STATUS_HOST, LIVE_HOST].includes(host)
     || deploymentHosts.some((deploymentHost) => !!deploymentHost && deploymentHost === host);
 }

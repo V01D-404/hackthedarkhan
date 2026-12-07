@@ -50,8 +50,11 @@ test('exact host routing retains legacy paths and exposes only health on the pub
   });
   try {
     expect(proxy(request('unassigned.hackthedarkhan.xyz', '/')).status).toBe(421);
-    expect(proxy(request('www.hackthedarkhan.xyz', '/about?ref=x')).headers.get('location'))
-      .toBe('https://hackthedarkhan.xyz/about?ref=x');
+    expect(proxy(request('www.hackthedarkhan.xyz', '/about?ref=x')).headers.get('location')).toBeNull();
+    expect(proxy(request('organization.hackthedarkhan.xyz', '/organizer?ref=x')).headers.get('location'))
+      .toBe('https://org.hackthedarkhan.xyz/organizer?ref=x');
+    expect(proxy(request('admin.hackthedarkhan.xyz', '/admin')).headers.get('location'))
+      .toBe('https://admin.hackthedarkhan.xyz/organizer/control');
     expect(proxy(request(app, '/login')).headers.get('location')).toBe('https://' + app + '/api/sso/start');
     expect(proxy(request(app, '/api/auth/login', 'POST')).status).toBe(404);
     expect(proxy(request('api.hackthedarkhan.xyz', '/v1/health')).headers.get('x-middleware-rewrite'))

@@ -1,0 +1,210 @@
+import { and, asc, count, desc, eq, gt, isNotNull } from 'drizzle-orm';
+import type { z } from 'zod';
+import { l } from '@/lib/i18n/core';
+import type { invitationInput, invitationResponse, projectUpdate, submissionSettingsInput, taskInput, teamInput } from '@/lib/os-contract';
+import { EVENT_ID, schema as s, type Tx } from './db/client';
+import { forbidden, HttpError, notFound } from './http';
+import { requirePermission, resolveScope, type Actor } from './os-access';
+
+const conflict = (code: string, mn: string, en: string) => new HttpError(409, l(mn, en), code);
+
+async function eventScope(tx: Tx, id: string) {
+  if (id === EVENT_ID) throw notFound();
+  return resolveScope(tx, { kind: 'event', id });
+}
+
+async function settings(tx: Tx, id: string) {
+  const [row] = await tx.select().from(s.eventSettings).where(eq(s.eventSettings.eventId, id)).for('update');
+  if (!row) throw notFound();
+  return row;
+}
+
+async function participant(tx: Tx, eventId: string, userId: string) {
+  const [record] = await tx.select({ status: s.osApplications.status }).from(s.osApplications).where(and(
+    eq(s.osApplications.eventId, eventId), eq(s.osApplications.userId, userId),
+  ));
+  if (record?.status !== 'accepted') throw forbidden();
+}
+
+async function myTeam(tx: Tx, eventId: string, userId: string) {
+  const [record] = await tx.select({ team: s.osTeams }).from(s.osTeamMembers).innerJoin(s.osTeams, and(
+    eq(s.osTeamMembers.teamId, s.osTeams.id), eq(s.osTeamMembers.eventId, s.osTeams.eventId),
+  )).where(and(eq(s.osTeamMembers.eventId, eventId), eq(s.osTeamMembers.userId, userId)));
+  return record?.team ?? null;
+}
+
+async function project(tx: Tx, eventId: string, teamId: string) {
+  return (await tx.select().from(s.osProjects)
+    .where(and(eq(s.osProjects.eventId, eventId), eq(s.osProjects.teamId, teamId))))[0] ?? null;
+}
+
+export async function teams(tx: Tx, actor: Actor, eventId: string, cursor?: string) {
+  await eventScope(tx, eventId);
+  await participant(tx, eventId, actor.id);
+  const mine = await myTeam(tx, eventId, actor.id);
+  const items = await tx.select({ id: s.osTeams.id, name: s.osTeams.name }).from(s.osTeams).where(and(
+    eq(s.osTeams.eventId, eventId), eq(s.osTeams.recruiting, true), isNotNull(s.osTeams.captainId),
+    cursor ? gt(s.osTeams.id, cursor) : undefined,
+  )).orderBy(asc(s.osTeams.id)).limit(51);
+  return { mine, items: items.slice(0, 50), nextCursor: items.length > 50 ? items[49].id : null };
+}
+
+export async function createTeam(tx: Tx, actor: Actor, eventId: string, data: z.infer<typeof teamInput>) {
+  const scope = await eventScope(tx, eventId);
+  await settings(tx, eventId);
+  await participant(tx, eventId, actor.id);
+  if (await myTeam(tx, eventId, actor.id)) throw conflict('already_on_team', 'Та багт бүртгэлтэй байна.', 'You already belong to a team.');
+  const [team] = await tx.insert(s.osTeams).values({ ...data, eventId, captainId: actor.id }).onConflictDoNothing().returning();
+  if (!team) throw conflict('team_name', 'Багийн нэр ашиглагдаж байна.', 'That team name is already in use.');
+  await tx.insert(s.osTeamMembers).values({ eventId, teamId: team.id, userId: actor.id });
+  await tx.insert(s.osAudit).values({ ...scope, actorId: actor.id, action: 'team_created', subject: team.id });
+  return team;
+}
+
+export async function invite(tx: Tx, actor: Actor, eventId: string, data: z.infer<typeof invitationInput>) {
+  const scope = await eventScope(tx, eventId);
+  const cfg = await settings(tx, eventId);
+  await participant(tx, eventId, actor.id);
+  if ((await myTeam(tx, eventId, actor.id))?.id !== data.teamId) throw forbidden();
+  const [team] = await tx.select().from(s.osTeams).where(and(eq(s.osTeams.eventId, eventId), eq(s.osTeams.id, data.teamId)));
+  if (team?.captainId !== actor.id) throw forbidden();
+  await participant(tx, eventId, data.userId);
+  if (await myTeam(tx, eventId, data.userId)) throw conflict('already_on_team', 'Хэрэглэгч багт бүртгэлтэй.', 'The invitee already belongs to a team.');
+  const key = and(eq(s.osTeamMembers.eventId, eventId), eq(s.osTeamMembers.teamId, data.teamId));
+  if ((await tx.select({ n: count() }).from(s.osTeamMembers).where(key))[0].n >= cfg.maxTeamSize) {
+    throw conflict('team_full', 'Баг дүүрсэн байна.', 'The team is full.');
+  }
+  const [old] = await tx.select().from(s.osTeamInvites).where(and(eq(s.osTeamInvites.eventId, eventId),
+    eq(s.osTeamInvites.teamId, data.teamId), eq(s.osTeamInvites.userId, data.userId)));
+  if (old?.state === 'pending' && old.expiresAt > new Date()) return old;
+  const expiresAt = new Date(Date.now() + 7 * 86400_000);
+  const [row] = await tx.insert(s.osTeamInvites).values({ ...data, eventId, expiresAt }).onConflictDoUpdate({
+    target: [s.osTeamInvites.eventId, s.osTeamInvites.teamId, s.osTeamInvites.userId], set: { expiresAt, state: 'pending' },
+  }).returning();
+  await tx.insert(s.osAudit).values({ ...scope, actorId: actor.id, action: 'team_invited', subject: row.id });
+  await tx.insert(s.notifications).values({
+    userId: data.userId, kind: 'team_invitation', messageMn: 'Эвентийн багаас урилга ирсэн.', messageEn: 'You received an event team invitation.',
+  });
+  return row;
+}
+
+export async function incomingInvites(tx: Tx, actor: Actor, eventId: string) {
+  await eventScope(tx, eventId);
+  await participant(tx, eventId, actor.id);
+  return tx.select({ id: s.osTeamInvites.id, teamId: s.osTeamInvites.teamId, name: s.osTeams.name, expiresAt: s.osTeamInvites.expiresAt })
+    .from(s.osTeamInvites).innerJoin(s.osTeams, eq(s.osTeams.id, s.osTeamInvites.teamId))
+    .where(and(eq(s.osTeamInvites.eventId, eventId), eq(s.osTeamInvites.userId, actor.id),
+      eq(s.osTeamInvites.state, 'pending'), gt(s.osTeamInvites.expiresAt, new Date()), isNotNull(s.osTeams.captainId)))
+    .orderBy(desc(s.osTeamInvites.createdAt)).limit(50);
+}
+
+export async function answerInvite(tx: Tx, actor: Actor, eventId: string, data: z.infer<typeof invitationResponse>) {
+  const scope = await eventScope(tx, eventId);
+  const cfg = await settings(tx, eventId);
+  await participant(tx, eventId, actor.id);
+  const key = and(eq(s.osTeamInvites.id, data.invitationId), eq(s.osTeamInvites.eventId, eventId), eq(s.osTeamInvites.userId, actor.id));
+  const [row] = await tx.select().from(s.osTeamInvites).where(key);
+  if (!row) throw notFound();
+  const state = data.accept ? 'accepted' : 'declined';
+  if (row.state === state) return { state };
+  if (row.state !== 'pending' || row.expiresAt <= new Date()) throw conflict('invite_closed', 'Урилга хаагдсан байна.', 'The invitation is closed.');
+  if (data.accept) {
+    const [team] = await tx.select().from(s.osTeams).where(and(eq(s.osTeams.eventId, eventId), eq(s.osTeams.id, row.teamId)));
+    if (!team?.captainId) throw notFound();
+    if (await myTeam(tx, eventId, actor.id)) throw conflict('already_on_team', 'Та багт бүртгэлтэй байна.', 'You already belong to a team.');
+    const [used] = await tx.select({ n: count() }).from(s.osTeamMembers)
+      .where(and(eq(s.osTeamMembers.eventId, eventId), eq(s.osTeamMembers.teamId, row.teamId)));
+    if (used.n >= cfg.maxTeamSize) throw conflict('team_full', 'Баг дүүрсэн байна.', 'The team is full.');
+    await tx.insert(s.osTeamMembers).values({ eventId, teamId: row.teamId, userId: actor.id });
+  }
+  await tx.update(s.osTeamInvites).set({ state }).where(key);
+  await tx.insert(s.osAudit).values({ ...scope, actorId: actor.id, action: 'team_invite_' + state, subject: row.id });
+  return { state };
+}
+
+async function ownProject(tx: Tx, actor: Actor, eventId: string) {
+  await participant(tx, eventId, actor.id);
+  const team = await myTeam(tx, eventId, actor.id);
+  if (!team) throw notFound();
+  return { team, current: await project(tx, eventId, team.id) };
+}
+
+export async function readProject(tx: Tx, actor: Actor, eventId: string) {
+  await eventScope(tx, eventId);
+  return (await ownProject(tx, actor, eventId)).current;
+}
+
+export async function saveProject(tx: Tx, actor: Actor, eventId: string, input: z.infer<typeof projectUpdate>) {
+  const scope = await eventScope(tx, eventId);
+  await settings(tx, eventId);
+  const { team, current } = await ownProject(tx, actor, eventId);
+  const { expectedRevision, ...draft } = input;
+  if ((current?.revision ?? 0) !== expectedRevision) throw conflict('stale_revision', 'Төслийг дахин ачаална уу.', 'Reload the project.');
+  const values = { ...draft, revision: expectedRevision + 1, updatedAt: new Date() };
+  const [next] = await tx.insert(s.osProjects).values({ ...values, eventId, teamId: team.id })
+    .onConflictDoUpdate({ target: [s.osProjects.eventId, s.osProjects.teamId], set: values }).returning();
+  await tx.insert(s.osAudit).values({ ...scope, actorId: actor.id, action: 'project_saved', subject: next.id });
+  return next;
+}
+
+export async function submissionSettings(tx: Tx, actor: Actor, eventId: string, input: z.infer<typeof submissionSettingsInput>) {
+  const scope = await eventScope(tx, eventId);
+  requirePermission(actor, 'event.manage', scope);
+  await settings(tx, eventId);
+  await tx.update(s.eventSettings).set({
+    submissionsApproved: input.enabled, submissionsLocked: input.locked,
+    submissionDeadline: input.deadline ? new Date(input.deadline) : null,
+  }).where(eq(s.eventSettings.eventId, eventId));
+  await tx.insert(s.osAudit).values({ ...scope, actorId: actor.id, action: 'submission_controls_changed', subject: eventId });
+  return input;
+}
+
+export async function submitProject(tx: Tx, actor: Actor, eventId: string, revision: number) {
+  const scope = await eventScope(tx, eventId);
+  const cfg = await settings(tx, eventId);
+  const { current } = await ownProject(tx, actor, eventId);
+  if (!current) throw notFound();
+  const [old] = await tx.select().from(s.osSubmissions).where(and(eq(s.osSubmissions.projectId, current.id), eq(s.osSubmissions.revision, revision)));
+  if (old) return old;
+  if (current.revision !== revision) throw conflict('stale_revision', 'Төслийг дахин ачаална уу.', 'Reload the project.');
+  if (!cfg.submissionsApproved || cfg.submissionsLocked || (cfg.submissionDeadline && cfg.submissionDeadline <= new Date())) {
+    throw conflict('submissions_closed', 'Төсөл хүлээн авах хугацаа дууссан.', 'Submissions are closed.');
+  }
+  const [row] = await tx.insert(s.osSubmissions).values({
+    projectId: current.id, revision, snapshot: { title: current.title, summary: current.summary }, submittedBy: actor.id,
+  }).returning();
+  await tx.insert(s.osAudit).values({ ...scope, actorId: actor.id, action: 'project_submitted', subject: row.id });
+  return row;
+}
+
+export async function submissions(tx: Tx, actor: Actor, eventId: string) {
+  await eventScope(tx, eventId);
+  const { current } = await ownProject(tx, actor, eventId);
+  if (!current) throw notFound();
+  return tx.select().from(s.osSubmissions).where(eq(s.osSubmissions.projectId, current.id)).orderBy(desc(s.osSubmissions.revision)).limit(50);
+}
+
+export async function tasks(tx: Tx, actor: Actor, eventId: string) {
+  await eventScope(tx, eventId);
+  const { current } = await ownProject(tx, actor, eventId);
+  if (!current) throw notFound();
+  return tx.select().from(s.osTasks).where(eq(s.osTasks.projectId, current.id)).orderBy(asc(s.osTasks.id)).limit(100);
+}
+
+export async function saveTask(tx: Tx, actor: Actor, eventId: string, { taskId, ...input }: z.infer<typeof taskInput>) {
+  const scope = await eventScope(tx, eventId);
+  await settings(tx, eventId);
+  const { current } = await ownProject(tx, actor, eventId);
+  if (!current) throw notFound();
+  const values = { ...input, updatedAt: new Date() };
+  const projectKey = eq(s.osTasks.projectId, current.id);
+  if (!taskId && (await tx.select({ n: count() }).from(s.osTasks).where(projectKey))[0].n >= 100) {
+    throw conflict('task_limit', 'Ажлын тооны хязгаарт хүрсэн.', 'The project task limit is reached.');
+  }
+  const [row] = taskId ? await tx.update(s.osTasks).set(values)
+    .where(and(eq(s.osTasks.id, taskId), projectKey)).returning()
+    : await tx.insert(s.osTasks).values({ ...values, projectId: current.id }).returning();
+  if (!row) throw notFound();
+  await tx.insert(s.osAudit).values({ ...scope, actorId: actor.id, action: 'project_task_saved', subject: row.id });
+  return row;
+}
