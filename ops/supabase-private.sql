@@ -25,7 +25,7 @@ BEGIN
     'qa_posts', 'rate_limits', 'schedule_items', 'school_invitations', 'sessions',
     'sponsor_deliverables', 'sponsors', 'submission_assets', 'support_requests', 'team_invitations',
     'team_memberships', 'teams', 'tracks', 'user_duties', 'user_profiles',
-    'user_roles', 'users', 'venue_tables'
+    'user_roles', 'users', 'venue_tables', 'workspace_sessions'
   ] LOOP
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC, anon, authenticated, service_role', table_name);
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', table_name);

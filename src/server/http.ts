@@ -1,6 +1,7 @@
 // Route-handler plumbing: bilingual errors, same-origin check, JSON parsing, safe 500s.
 import { NextResponse } from 'next/server';
 import type { ZodType } from 'zod';
+import { portalRoutingEnabled } from './portal-hosts';
 import { l, type L } from '@/lib/i18n/core';
 
 export class HttpError extends Error {
@@ -27,11 +28,13 @@ const badOrigin = () => new HttpError(403, l('Хүсэлтийн эх сурва
 export function assertSameOrigin(req: Request) {
   if (req.method === 'GET' || req.method === 'HEAD') return;
   const origin = req.headers.get('origin');
-  const host = req.headers.get('x-forwarded-host') ?? req.headers.get('host');
+  const portals = portalRoutingEnabled();
+  const host = portals ? req.headers.get('host') : req.headers.get('x-forwarded-host') ?? req.headers.get('host');
   if (origin) {
     let originHost = '';
     try {
-      originHost = new URL(origin).host;
+      const parsed = new URL(origin);
+      if (!portals || parsed.origin === origin && parsed.protocol === 'https:') originHost = parsed.host;
     } catch {
       /* malformed */
     }

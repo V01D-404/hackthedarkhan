@@ -81,6 +81,20 @@ export const sessions = pgTable(
   (t) => [uniqueIndex('sessions_token_uq').on(t.tokenHash), index('sessions_user_idx').on(t.userId)],
 );
 
+// A one-use workspace handoff becomes an independent host-scoped credential after redemption.
+export const workspaceSessions = pgTable('workspace_sessions', {
+  codeHash: text('code_hash').primaryKey(),
+  sessionId: text('session_id').notNull().references(() => sessions.id, { onDelete: 'cascade' }),
+  host: text('host').notNull(),
+  challenge: text('challenge').notNull(),
+  expiresAt: ts('expires_at').notNull(),
+  tokenHash: text('token_hash'),
+}, (t) => [
+  uniqueIndex('workspace_sessions_token_uq').on(t.tokenHash),
+  index('workspace_sessions_expiry_idx').on(t.expiresAt),
+  index('workspace_sessions_session_idx').on(t.sessionId),
+]);
+
 /** One-time tokens: email verification and password reset (hashed, expiring, single use). */
 export const authTokens = pgTable(
   'auth_tokens',
