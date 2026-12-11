@@ -5,6 +5,7 @@ import { hashToken, newToken } from '../../src/server/auth/password';
 import { exchangeHandoff, issueHandoff } from '../../src/server/auth/workspace-session';
 import { getDb, schema } from '../../src/server/db/client';
 import { canEnterWorkspace, ORGANIZATION_HOST } from '../../src/server/portal-hosts';
+import { verificationMail } from '../../src/server/email-templates';
 import { proxy } from '../../src/proxy.live';
 
 const app = 'app.hackthedarkhan.xyz';
@@ -65,6 +66,13 @@ test('exact host routing retains legacy paths and exposes only health on the pub
     expect(proxy(request(ORGANIZATION_HOST, '/register')).status).toBe(404);
     expect(proxy(request(ORGANIZATION_HOST, '/api/auth/register', 'POST')).status).toBe(404);
     expect(proxy(request('login.hackthedarkhan.xyz', '/register')).headers.get('x-middleware-next')).toBe('1');
+    expect(proxy(request('www.hackthedarkhan.xyz', '/register?invite=1')).headers.get('location'))
+      .toBe('https://login.hackthedarkhan.xyz/register?invite=1');
+    expect(proxy(request('www.hackthedarkhan.xyz', '/verify?token=synthetic')).headers.get('location'))
+      .toBe('https://login.hackthedarkhan.xyz/verify?token=synthetic');
+    expect(proxy(request('login.hackthedarkhan.xyz', '/builder')).headers.get('location'))
+      .toBe('https://login.hackthedarkhan.xyz/api/sso/home');
+    expect(proxy(request('www.hackthedarkhan.xyz', '/api/auth/register', 'POST')).headers.get('x-middleware-next')).toBe('1');
     expect(proxy(request('api.hackthedarkhan.xyz', '/v1/health')).headers.get('x-middleware-rewrite'))
       .toBe('https://api.hackthedarkhan.xyz/api/v1/health');
     expect(proxy(request('status.hackthedarkhan.xyz', '/api/state')).status).toBe(404);
@@ -94,4 +102,13 @@ test('portal admission requires the actual role, verified email and a non-pendin
   expect(canEnterWorkspace(judge, { ...user, roles: ['judge'] })).toBe(true);
   expect(canEnterWorkspace(app, { ...user, roles: ['applicant'] })).toBe(true);
   expect(canEnterWorkspace('admin.hackthedarkhan.xyz', { ...user, roles: ['admin'] })).toBe(true);
+});
+
+test('signup verification email has just one link and needs no inline logo attachment', () => {
+  const url = 'https://www.hackthedarkhan.xyz/verify?token=synthetic';
+  for (const locale of ['mn', 'en'] as const) {
+    const mail = verificationMail('test@fixture.invalid', url, locale);
+    expect(mail.html).toBeUndefined();
+    expect(mail.text.split(url)).toHaveLength(2);
+  }
 });
