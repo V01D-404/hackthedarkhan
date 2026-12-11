@@ -47,17 +47,31 @@ function layout(o: { locale: Locale; preheader: string; title: string; line: str
 </html>`;
 }
 
+export function verificationLink(appUrl: string, token: string, production: boolean): string {
+  const app = new URL(appUrl);
+  // Keep preview and local links on their own host. The legacy production alias
+  // is still used by other features, so canonicalize only verification links.
+  const origin = production && app.hostname === 'hackthedarkhan.vercel.app'
+    ? 'https://www.hackthedarkhan.xyz'
+    : app.origin;
+  const link = new URL('/verify', origin);
+  link.searchParams.set('token', token);
+  return link.href;
+}
+
 export function verificationMail(to: string, url: string, locale: Locale): Mail {
   const mn = locale === 'mn';
   const title = mn ? 'Имэйлээ баталгаажуулна уу' : 'Verify your email';
-  const line = mn ? 'Бүртгэлээ идэвхжүүлэхийн тулд доорх товчийг дарна уу.' : 'Confirm this address to activate your account.';
-  const button = mn ? 'Имэйл хаяг баталгаажуулах' : 'Verify Email Address';
-  const note = mn ? 'Холбоос 24 цаг хүчинтэй. Товч ажиллахгүй бол:' : 'The link is valid for 24 hours. If the button does not work:';
+  const line = mn
+    ? 'Hack the Darkhan 27-д үүсгэсэн аккаунтаа идэвхжүүлэхийн тулд энэ холбоосоор орно уу:'
+    : 'To activate the account you created for Hack the Darkhan 27, open this link:';
+  const note = mn
+    ? 'Холбоос 24 цаг хүчинтэй. Хэрэв та бүртгүүлээгүй бол энэ имэйлийг үл тооно уу.'
+    : 'This link expires in 24 hours. If you did not create an account, you can ignore this email.';
   return {
     to,
-    subject: mn ? 'HACK THE DARKHAN 27 — имэйлээ баталгаажуулна уу' : 'HACK THE DARKHAN 27 — verify your email',
-    text: `${title}\n\n${line}\n${url}\n\n${mn ? 'Холбоос 24 цаг хүчинтэй.' : 'The link is valid for 24 hours.'}`,
-    html: layout({ locale, preheader: line, title, line, button, url, note }),
+    subject: mn ? 'Hack the Darkhan 27: Имэйл баталгаажуулах' : 'Hack the Darkhan 27: Verify your email',
+    text: `${title}\n\n${line}\n${url}\n\n${note}`,
   };
 }
 

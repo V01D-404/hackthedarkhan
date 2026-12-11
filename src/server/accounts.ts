@@ -11,7 +11,7 @@ import { createSession, destroyAllSessions, markSessionMfa, type SessionUser } f
 import { newTotpSecret, otpauthUri, verifyTotp } from './auth/totp';
 import { getDb, schema } from './db/client';
 import { emailTransport, sendEmail } from './email';
-import { resetMail, verificationMail } from './email-templates';
+import { resetMail, verificationLink, verificationMail } from './email-templates';
 import { env } from './env';
 import { bad, forbidden, HttpError } from './http';
 import { rateLimit } from './rate-limit';
@@ -56,7 +56,7 @@ async function localeOf(userId: string): Promise<'mn' | 'en'> {
 async function sendVerification(userId: string, email: string) {
   await rateLimit(`verify-mail:${email}`, 1, RESEND_COOLDOWN, { exact: true, error: cooldownError });
   const token = await issueToken(userId, 'verify_email', 60 * 24);
-  const res = await sendEmail(verificationMail(email, `${env().APP_URL}/verify?token=${token}`, await localeOf(userId)));
+  const res = await sendEmail(verificationMail(email, verificationLink(env().APP_URL, token, process.env.VERCEL_ENV === 'production'), await localeOf(userId)));
   if (!res.sent && res.transport !== 'none') throw deliveryError();
 }
 
