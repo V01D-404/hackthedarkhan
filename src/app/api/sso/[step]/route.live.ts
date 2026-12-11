@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
 import { hashToken, newToken } from '@/server/auth/password';
-import { currentUser, hasRole, WORKSPACE_SESSION_COOKIE } from '@/server/auth/session';
+import { currentUser, WORKSPACE_SESSION_COOKIE } from '@/server/auth/session';
 import { exchangeHandoff, issueHandoff } from '@/server/auth/workspace-session';
 import { clientIp, forbidden, handle, notFound } from '@/server/http';
-import { LOGIN_HOST, WORKSPACES, WORKSPACE_ROLES, portalRoutingEnabled, workspaceHost } from '@/server/portal-hosts';
+import { LOGIN_HOST, WORKSPACES, canEnterWorkspace, portalRoutingEnabled, workspaceHost } from '@/server/portal-hosts';
 import { rateLimit } from '@/server/rate-limit';
 import type { NextRequest } from 'next/server';
 
@@ -47,7 +47,7 @@ export const GET = handle(async (request, context: { params: Promise<{ step: str
       login.searchParams.set('next', '/sso/continue?' + new URLSearchParams({ workspace, challenge }));
       return redirect(login);
     }
-    if (!user.emailVerified || user.mfa.staffPending || !hasRole(user, ...WORKSPACE_ROLES[workspace])) throw forbidden();
+    if (!canEnterWorkspace(workspace, user)) throw forbidden();
     await rateLimit('workspace-handoff:' + user.id, 20, 60);
     const code = await issueHandoff(user.sessionId, workspace, challenge);
     if (!code) throw forbidden();

@@ -4,6 +4,7 @@ import { NextRequest } from 'next/server';
 import { hashToken, newToken } from '../../src/server/auth/password';
 import { exchangeHandoff, issueHandoff } from '../../src/server/auth/workspace-session';
 import { getDb, schema } from '../../src/server/db/client';
+import { canEnterWorkspace, ORGANIZATION_HOST } from '../../src/server/portal-hosts';
 import { proxy } from '../../src/proxy.live';
 
 const app = 'app.hackthedarkhan.xyz';
@@ -51,12 +52,19 @@ test('exact host routing retains legacy paths and exposes only health on the pub
   try {
     expect(proxy(request('unassigned.hackthedarkhan.xyz', '/')).status).toBe(421);
     expect(proxy(request('www.hackthedarkhan.xyz', '/about?ref=x')).headers.get('location')).toBeNull();
-    expect(proxy(request('organization.hackthedarkhan.xyz', '/organizer?ref=x')).headers.get('location'))
-      .toBe('https://org.hackthedarkhan.xyz/organizer?ref=x');
+    expect(proxy(request('org.hackthedarkhan.xyz', '/organizer?ref=x')).headers.get('location'))
+      .toBe('https://organization.hackthedarkhan.xyz/organizer?ref=x');
     expect(proxy(request('admin.hackthedarkhan.xyz', '/admin')).headers.get('location'))
       .toBe('https://admin.hackthedarkhan.xyz/organizer/control');
     expect(proxy(request(app, '/login')).headers.get('location')).toBe('https://' + app + '/api/sso/start');
     expect(proxy(request(app, '/api/auth/login', 'POST')).status).toBe(404);
+    expect(proxy(request(ORGANIZATION_HOST, '/')).headers.get('location'))
+      .toBe('https://' + ORGANIZATION_HOST + '/organizer');
+    expect(proxy(request(ORGANIZATION_HOST, '/organizer')).headers.get('location'))
+      .toBe('https://' + ORGANIZATION_HOST + '/api/sso/start');
+    expect(proxy(request(ORGANIZATION_HOST, '/register')).status).toBe(404);
+    expect(proxy(request(ORGANIZATION_HOST, '/api/auth/register', 'POST')).status).toBe(404);
+    expect(proxy(request('login.hackthedarkhan.xyz', '/register')).headers.get('x-middleware-next')).toBe('1');
     expect(proxy(request('api.hackthedarkhan.xyz', '/v1/health')).headers.get('x-middleware-rewrite'))
       .toBe('https://api.hackthedarkhan.xyz/api/v1/health');
     expect(proxy(request('status.hackthedarkhan.xyz', '/api/state')).status).toBe(404);
@@ -65,4 +73,18 @@ test('exact host routing retains legacy paths and exposes only health on the pub
     if (before === undefined) delete process.env.HTD_PORTAL_ROUTING;
     else process.env.HTD_PORTAL_ROUTING = before;
   }
+});
+
+test('portal admission requires the actual role, verified email and a non-pending staff MFA session', () => {
+  const user = { emailVerified: true, mfa: { staffPending: false } };
+  expect(canEnterWorkspace(ORGANIZATION_HOST, { ...user, roles: ['organizer'] })).toBe(true);
+  expect(canEnterWorkspace(ORGANIZATION_HOST, { ...user, roles: ['applicant', 'judge'] })).toBe(false);
+  expect(canEnterWorkspace(ORGANIZATION_HOST, { ...user, roles: ['admin'] })).toBe(false);
+  expect(canEnterWorkspace(ORGANIZATION_HOST, { ...user, roles: ['admin', 'organizer'] })).toBe(true);
+  expect(canEnterWorkspace(ORGANIZATION_HOST, { ...user, roles: ['organizer'], emailVerified: false })).toBe(false);
+  expect(canEnterWorkspace(ORGANIZATION_HOST, { ...user, roles: ['organizer'], mfa: { staffPending: true } })).toBe(false);
+  expect(canEnterWorkspace(judge, { ...user, roles: ['organizer'] })).toBe(false);
+  expect(canEnterWorkspace(judge, { ...user, roles: ['judge'] })).toBe(true);
+  expect(canEnterWorkspace(app, { ...user, roles: ['applicant'] })).toBe(true);
+  expect(canEnterWorkspace('admin.hackthedarkhan.xyz', { ...user, roles: ['admin'] })).toBe(true);
 });

@@ -6,7 +6,7 @@
 | Identity | `login.hackthedarkhan.xyz` | Existing login and account pages, legacy `/api/auth/{op}`, and portal handoff |
 | Participant | `app.hackthedarkhan.xyz` | `/workspace`, existing state, actions, enrollment and uploads. Use the versioned personal notifications inbox and its authenticated EventSource |
 | Admin | `admin.hackthedarkhan.xyz` | Existing `/organizer/control` reserved for admitted admins on this host |
-| Organizer | `org.hackthedarkhan.xyz` | `/organizer`, existing organizer reads and authorized actions |
+| Organizer | `organization.hackthedarkhan.xyz` | `/organizer`, existing organizer reads and authorized actions |
 | Judge | `judge.hackthedarkhan.xyz` | `/judge`, existing assigned-project reads and actions |
 | Mentor | `mentor.hackthedarkhan.xyz` | Booking and assignment contracts pending |
 | Community | `community.hackthedarkhan.xyz` | Scoped chat and moderation APIs are available on the infrastructure branch. Existing moderated Q&A remains available on the participant site. |

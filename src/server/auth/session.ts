@@ -5,7 +5,7 @@ import { getDb, schema } from '../db/client';
 import type { Role } from '../db/schema';
 import { isOwnerEmail, mfaRequired, staffAllowed } from '../access-policy';
 import { env } from '../env';
-import { LOGIN_HOST, WORKSPACE_ROLES, portalRoutingEnabled, workspaceHost } from '../portal-hosts';
+import { LOGIN_HOST, canEnterWorkspace, portalRoutingEnabled, workspaceHost } from '../portal-hosts';
 import { forbidden, unauthorized } from '../http';
 import { hashToken, newToken } from './password';
 
@@ -142,7 +142,7 @@ export async function captureUserReader(): Promise<() => Promise<SessionUser | n
       const workspace = await workspaceSession(host, token);
       if (!workspace) return null;
       const user = await loadUser(workspace.userId, workspace);
-      return user?.emailVerified && !user.mfa.staffPending && hasRole(user, ...WORKSPACE_ROLES[workspace.host]) ? user : null;
+      return user && canEnterWorkspace(host, user) ? user : null;
     };
   }
   const token = jar.get(await sessionCookieName())?.value;
