@@ -64,6 +64,13 @@
       "when": 1795994326052,
       "tag": "0008_release_gates",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796622274506,
+      "tag": "0009_workspace_sessions",
+      "breakpoints": true
     }
   ]
 }

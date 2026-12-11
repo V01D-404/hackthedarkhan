@@ -1,14 +1,17 @@
 // Server-side sessions: random token in an HTTP-only cookie, only its SHA-256 hash in the database.
 import { and, eq, gt } from 'drizzle-orm';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { getDb, schema } from '../db/client';
 import type { Role } from '../db/schema';
 import { isOwnerEmail, mfaRequired, staffAllowed } from '../access-policy';
 import { env } from '../env';
+import { LOGIN_HOST, canEnterWorkspace, portalRoutingEnabled, workspaceHost } from '../portal-hosts';
 import { forbidden, unauthorized } from '../http';
 import { hashToken, newToken } from './password';
 
 export const SESSION_COOKIE = 'htd_session';
+const LOGIN_SESSION_COOKIE = '__Host-htd_identity';
+export const WORKSPACE_SESSION_COOKIE = '__Host-htd_workspace';
 
 export interface SessionUser {
   id: string;
@@ -25,30 +28,48 @@ export interface SessionUser {
 
 const STAFF: Role[] = ['crew', 'judge', 'organizer', 'admin'];
 
-const cookieOptions = (expires: Date) => ({
+const cookieOptions = (expires: Date, forceSecure = false) => ({
   httpOnly: true,
   sameSite: 'lax' as const,
-  secure: env().APP_URL.startsWith('https://'),
+  secure: forceSecure || env().APP_URL.startsWith('https://'),
   path: '/',
   expires,
 });
+
+async function sessionCookieName() {
+  return portalRoutingEnabled() && (await headers()).get('host')?.toLowerCase() === LOGIN_HOST
+    ? LOGIN_SESSION_COOKIE
+    : SESSION_COOKIE;
+}
 
 export async function createSession(userId: string, userAgent: string | null) {
   const db = await getDb();
   const token = newToken();
   const expiresAt = new Date(Date.now() + env().SESSION_DAYS * 86_400_000);
   await db.insert(schema.sessions).values({ tokenHash: hashToken(token), userId, expiresAt, userAgent: userAgent?.slice(0, 200) ?? null });
-  (await cookies()).set(SESSION_COOKIE, token, cookieOptions(expiresAt));
+  const name = await sessionCookieName();
+  (await cookies()).set(name, token, cookieOptions(expiresAt, name === LOGIN_SESSION_COOKIE));
 }
 
 export async function destroySession() {
   const jar = await cookies();
-  const token = jar.get(SESSION_COOKIE)?.value;
+  const workspace = await workspaceSession((await headers()).get('host')?.toLowerCase() ?? '', jar.get(WORKSPACE_SESSION_COOKIE)?.value);
+  if (workspace) {
+    const db = await getDb();
+    await db.delete(schema.sessions).where(eq(schema.sessions.id, workspace.id));
+  }
+  if (workspace || jar.has(WORKSPACE_SESSION_COOKIE)) {
+    jar.set(WORKSPACE_SESSION_COOKIE, '', cookieOptions(new Date(0), true));
+  }
+  if (portalRoutingEnabled() && workspaceHost((await headers()).get('host')?.toLowerCase() ?? '')) return;
+  const name = await sessionCookieName();
+  const token = jar.get(name)?.value;
   if (token) {
     const db = await getDb();
     await db.delete(schema.sessions).where(eq(schema.sessions.tokenHash, hashToken(token)));
   }
-  jar.delete(SESSION_COOKIE);
+  if (name === LOGIN_SESSION_COOKIE) jar.set(name, '', cookieOptions(new Date(0), true));
+  else jar.delete(name);
 }
 
 export async function destroyAllSessions(userId: string) {
@@ -93,17 +114,53 @@ export async function loadUser(userId: string, session: { id: string; mfaAt: Dat
   };
 }
 
-/** The signed-in user, or null. Roles are read from the database on every request — never from the client. */
-export async function currentUser(): Promise<SessionUser | null> {
-  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+async function workspaceSession(host: string, token?: string) {
+  if (!portalRoutingEnabled() || !workspaceHost(host)) return null;
   if (!token) return null;
   const db = await getDb();
-  const [s] = await db
+  const now = new Date();
+  const [session] = await db
     .select({ id: schema.sessions.id, userId: schema.sessions.userId, mfaAt: schema.sessions.mfaAt })
-    .from(schema.sessions)
-    .where(and(eq(schema.sessions.tokenHash, hashToken(token)), gt(schema.sessions.expiresAt, new Date())));
-  if (!s) return null;
-  return loadUser(s.userId, s);
+    .from(schema.workspaceSessions)
+    .innerJoin(schema.sessions, eq(schema.sessions.id, schema.workspaceSessions.sessionId))
+    .where(and(
+      eq(schema.workspaceSessions.host, host),
+      eq(schema.workspaceSessions.tokenHash, hashToken(token)),
+      gt(schema.workspaceSessions.expiresAt, now),
+      gt(schema.sessions.expiresAt, now),
+    ));
+  return session ? { ...session, host } : null;
+}
+
+/** Capture only the host and credentials so a stream can revalidate beyond the request callback. */
+export async function captureUserReader(): Promise<() => Promise<SessionUser | null>> {
+  const host = (await headers()).get('host')?.toLowerCase() ?? '';
+  const jar = await cookies();
+  if (portalRoutingEnabled() && workspaceHost(host)) {
+    const token = jar.get(WORKSPACE_SESSION_COOKIE)?.value;
+    return async () => {
+      const workspace = await workspaceSession(host, token);
+      if (!workspace) return null;
+      const user = await loadUser(workspace.userId, workspace);
+      return user && canEnterWorkspace(host, user) ? user : null;
+    };
+  }
+  const token = jar.get(await sessionCookieName())?.value;
+  if (!token) return async () => null;
+  const hash = hashToken(token);
+  return async () => {
+    const db = await getDb();
+    const [s] = await db
+      .select({ id: schema.sessions.id, userId: schema.sessions.userId, mfaAt: schema.sessions.mfaAt })
+      .from(schema.sessions)
+      .where(and(eq(schema.sessions.tokenHash, hash), gt(schema.sessions.expiresAt, new Date())));
+    return s ? loadUser(s.userId, s) : null;
+  };
+}
+
+/** The signed-in user, or null. Roles are read from the database on every request. */
+export async function currentUser() {
+  return (await captureUserReader())();
 }
 
 export async function requireUser(): Promise<SessionUser> {

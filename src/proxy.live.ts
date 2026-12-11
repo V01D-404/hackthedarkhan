@@ -1,0 +1,67 @@
+import { NextResponse, type NextRequest } from 'next/server';
+import { API_HOST, LIVE_HOST, LOGIN_HOST, ORGANIZATION_HOST, ORG_COMPAT_HOST, STATUS_HOST, WORKSPACES, portalHostAllowed, portalRoutingEnabled, workspaceHost } from './server/portal-hosts';
+
+const redirect = (host: string, path: string, status = 307) =>
+  NextResponse.redirect(new URL(path, 'https://' + host), { status, headers: { 'cache-control': 'no-store' } });
+
+export function proxy(request: NextRequest) {
+  if (!portalRoutingEnabled()) return NextResponse.next();
+  const host = request.headers.get('host')?.toLowerCase() ?? '';
+  if (!portalHostAllowed(host, [process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL])) {
+    return new NextResponse(null, { status: 421, headers: { 'cache-control': 'no-store' } });
+  }
+
+  const { pathname, search } = request.nextUrl;
+  const safeMethod = request.method === 'GET' || request.method === 'HEAD';
+  if (host === ORG_COMPAT_HOST) {
+    if (!safeMethod) return new NextResponse(null, { status: 404, headers: { 'cache-control': 'no-store' } });
+    // Set fields separately so a request path cannot replace the destination authority.
+    const target = new URL('https://' + ORGANIZATION_HOST);
+    target.pathname = pathname;
+    target.search = search;
+    return NextResponse.redirect(target, 308);
+  }
+  if (host === API_HOST || host === STATUS_HOST) {
+    const path = host === API_HOST ? '/v1/health' : '/';
+    if (!safeMethod || pathname !== path) {
+      return new NextResponse(null, { status: 404, headers: { 'cache-control': 'no-store' } });
+    }
+    const target = request.nextUrl.clone();
+    target.pathname = '/api/v1/health';
+    target.search = '';
+    return NextResponse.rewrite(target);
+  }
+
+  if (host === LOGIN_HOST && pathname === '/sso/continue' && safeMethod) {
+    const target = request.nextUrl.clone();
+    target.pathname = '/api/sso/authorize';
+    return NextResponse.rewrite(target);
+  }
+
+  if (workspaceHost(host)) {
+    // Staff and participant portals use existing accounts; only shared identity handles signup.
+    if (pathname === '/register' || pathname.startsWith('/register/')) {
+      return new NextResponse(null, { status: 404, headers: { 'cache-control': 'no-store' } });
+    }
+    if (safeMethod && host === 'admin.hackthedarkhan.xyz' && pathname === '/admin') return redirect(host, WORKSPACES[host]);
+    if (safeMethod && pathname === '/login') return redirect(host, '/api/sso/start');
+    // Avoid rendering a private workspace frame for a browser without a session.
+    // The server validates the cookie, role and MFA independently on every read.
+    if (safeMethod && (pathname === WORKSPACES[host] || pathname.startsWith(WORKSPACES[host] + '/'))
+      && !request.cookies.has('__Host-htd_workspace')) return redirect(host, '/api/sso/start');
+
+    if (['/api/auth/login', '/api/auth/register', '/api/auth/verify', '/api/auth/google', '/api/auth/google-callback',
+      '/api/auth/forgot', '/api/auth/reset', '/api/auth/resend', '/api/auth/password', '/api/auth/delete',
+      '/api/auth/mfa-setup', '/api/auth/mfa-enable', '/api/auth/mfa-verify', '/api/auth/mfa-disable'].includes(pathname)) {
+      return new NextResponse(null, { status: 404, headers: { 'cache-control': 'no-store' } });
+    }
+  }
+  if (safeMethod && pathname === '/') {
+    if (host === LIVE_HOST) return redirect(host, '/stage');
+    if (host === LOGIN_HOST) return redirect(host, '/login');
+    if (workspaceHost(host)) return redirect(host, WORKSPACES[host]);
+  }
+  return NextResponse.next();
+}
+
+export const config = { matcher: '/:path*' };
