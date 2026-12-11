@@ -68,7 +68,14 @@ test('exact host routing retains legacy paths and exposes only health on the pub
     expect(proxy(request('api.hackthedarkhan.xyz', '/v1/health')).headers.get('x-middleware-rewrite'))
       .toBe('https://api.hackthedarkhan.xyz/api/v1/health');
     expect(proxy(request('status.hackthedarkhan.xyz', '/api/state')).status).toBe(404);
-    expect(proxy(request('hackthedarkhan.vercel.app', '/builder')).headers.get('x-middleware-next')).toBe('1');
+    expect(proxy(request('hackthedarkhan.vercel.app', '/builder')).headers.get('location'))
+      .toBe('https://www.hackthedarkhan.xyz/builder');
+    const oldEmail = proxy(request('hackthedarkhan.vercel.app', '/verify?token=synthetic-token'));
+    expect(oldEmail.status).toBe(307);
+    expect(oldEmail.headers.get('location')).toBe('https://www.hackthedarkhan.xyz/verify?token=synthetic-token');
+    expect(oldEmail.headers.get('referrer-policy')).toBe('no-referrer');
+    expect(proxy(request('hackthedarkhan.vercel.app', '/api/health')).headers.get('x-middleware-next')).toBe('1');
+    expect(proxy(request('login.hackthedarkhan.xyz', '/login')).headers.get('location')).toBeNull();
   } finally {
     if (before === undefined) delete process.env.HTD_PORTAL_ROUTING;
     else process.env.HTD_PORTAL_ROUTING = before;

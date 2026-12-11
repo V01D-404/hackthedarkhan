@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { API_HOST, LIVE_HOST, LOGIN_HOST, ORGANIZATION_HOST, ORG_COMPAT_HOST, STATUS_HOST, WORKSPACES, portalHostAllowed, portalRoutingEnabled, workspaceHost } from './server/portal-hosts';
+import { API_HOST, LEGACY_HOST, LIVE_HOST, LOGIN_HOST, ORGANIZATION_HOST, ORG_COMPAT_HOST, STATUS_HOST, WORKSPACES, WWW_HOST, portalHostAllowed, portalRoutingEnabled, workspaceHost } from './server/portal-hosts';
 
 const redirect = (host: string, path: string, status = 307) =>
   NextResponse.redirect(new URL(path, 'https://' + host), { status, headers: { 'cache-control': 'no-store' } });
@@ -13,6 +13,14 @@ export function proxy(request: NextRequest) {
 
   const { pathname, search } = request.nextUrl;
   const safeMethod = request.method === 'GET' || request.method === 'HEAD';
+  if (host === LEGACY_HOST && safeMethod && !/^\/(?:api|_next)(?:\/|$)/.test(pathname)) {
+    // Old emails are still valid: preserve their path and token, without
+    // exposing the URL through the Referer header or caching the redirect.
+    const target = new URL('https://' + WWW_HOST);
+    target.pathname = pathname;
+    target.search = search;
+    return NextResponse.redirect(target, { status: 307, headers: { 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } });
+  }
   if (host === ORG_COMPAT_HOST) {
     if (!safeMethod) return new NextResponse(null, { status: 404, headers: { 'cache-control': 'no-store' } });
     // Set fields separately so a request path cannot replace the destination authority.

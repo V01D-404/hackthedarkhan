@@ -8,7 +8,7 @@ export const LOGIN_HOST = 'login.hackthedarkhan.xyz';
 export const API_HOST = 'api.hackthedarkhan.xyz';
 export const STATUS_HOST = 'status.hackthedarkhan.xyz';
 export const LIVE_HOST = 'live.hackthedarkhan.xyz';
-const LEGACY_HOST = 'hackthedarkhan.vercel.app';
+export const LEGACY_HOST = 'hackthedarkhan.vercel.app';
 
 // Home paths use existing workspace entry points. Claude Code owns the pages.
 export const WORKSPACES = {
