@@ -24,6 +24,16 @@ export const GET = handle(async (request, context: { params: Promise<{ step: str
   const host = req.headers.get('host')?.toLowerCase() ?? '';
   const { searchParams } = req.nextUrl;
 
+  if (step === 'home' && host === LOGIN_HOST) {
+    const origin = 'https://' + LOGIN_HOST;
+    const user = await currentUser();
+    if (!user?.sessionId) return redirect(new URL('/login', origin));
+    const hosts = Object.keys(WORKSPACES).filter(workspaceHost);
+    const preferred = [hosts.find((name) => name.startsWith('admin.')), ...hosts];
+    const destination = preferred.find((name) => name && canEnterWorkspace(name, user));
+    return redirect(destination ? new URL('/api/sso/start', 'https://' + destination) : new URL('/account', origin));
+  }
+
   if (step === 'start' && workspaceHost(host)) {
     // Avoid replacing the verifier with a cross-site subresource or form request.
     const destination = req.headers.get('sec-fetch-dest');

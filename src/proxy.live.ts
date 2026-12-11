@@ -29,6 +29,16 @@ export function proxy(request: NextRequest) {
     target.search = search;
     return NextResponse.redirect(target, 308);
   }
+  const publicAuthPage = /^\/(?:login|register|forgot|verify|reset)\/?$/.test(pathname);
+  if (safeMethod && (host === WWW_HOST || host === 'hackthedarkhan.xyz') && publicAuthPage) {
+    const target = new URL('https://' + LOGIN_HOST);
+    target.pathname = pathname;
+    target.search = search;
+    return NextResponse.redirect(target, { status: 307, headers: { 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } });
+  }
+  if (safeMethod && host === LOGIN_HOST && (pathname === '/builder' || pathname === '/workspace')) {
+    return redirect(host, '/api/sso/home');
+  }
   if (host === API_HOST || host === STATUS_HOST) {
     const path = host === API_HOST ? '/v1/health' : '/';
     if (!safeMethod || pathname !== path) {
