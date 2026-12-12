@@ -1,6 +1,9 @@
 // Role-scoped read model. Every screen renders from ONE object shaped like the client store's
 // DemoState, but here it is built from PostgreSQL and filtered by what this user may see.
 // Nothing outside the caller's scope is ever serialised (protection against IDOR / over-fetching).
+import { DARKHAN, portal } from '@/lib/darkhan';
+import { publicForm } from './os-enrollment';
+import { HttpError } from './http';
 import { asc, desc, eq, isNull, sql } from 'drizzle-orm';
 import type { Applicant, Assignment, DemoState, EquipmentItem, Invite, JudgeProfile, Loan, LogEntry, LogKind, Project, Score, Team } from '@/lib/demo/types';
 import { DUTIES } from './db/schema';
@@ -281,7 +284,7 @@ export async function buildView(user: SessionUser | null): Promise<{ state: Demo
     auth: { google: googleEnabled(), email: emailTransport() !== 'none' },
     signupOpen: accountCreationEnabled(settings.publicSignupApproved) && (!hosted() || emailTransport() !== 'none'),
     guideEnabled: isOrg ? settings.guideEnabled : undefined,
-    applicationsOpen: hosted() ? !!enrollmentPolicies.length : enrollmentEnabled() && (lifecycle === 'REGISTRATION_OPEN' || (process.env.HTD_ENROLLMENT === 'local-test' && lifecycle === 'INTERNAL_TESTING')),
+    applicationsOpen: portal ? !!(await publicForm(DARKHAN).catch(err=>{if(err instanceof HttpError && err.status===404)return null;throw err})) : hosted() ? !!enrollmentPolicies.length : enrollmentEnabled() && (lifecycle === 'REGISTRATION_OPEN' || (process.env.HTD_ENROLLMENT === 'local-test' && lifecycle === 'INTERNAL_TESTING')),
     ...(enrollmentPolicies.length ? { enrollmentPolicies } : {}),
     trackSeats: (await db.select().from(s.tracks).where(eq(s.tracks.eventId, EVENT_ID))).map((track) => ({
       id: track.id, name: track.name, nameEn: track.nameEn, archived: track.archived, capacity: track.proposedSeats, used: live.filter(({ a }) => a.trackId === track.id && a.status === 'accepted').length,

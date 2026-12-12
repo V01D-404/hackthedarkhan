@@ -1,16 +1,11 @@
 'use client';
 
 // ABOUT — the assembled mark opens the page; the middle sections cover the canvas; the rays return in the
-// closing band. Order: who we are → mission → why Darkhan → inclusion → the core → the proposal.
-import { ArrowRight } from 'lucide-react';
-import Image from 'next/image';
-import Link from 'next/link';
-import { ASSETS } from '@/components/brand/assets';
-import { ConceptLabel } from '@/components/brand/brand';
-import { Reveal, Wipe } from '@/components/motion/reveal';
+// closing band. Order: who we are → mission → why Darkhan → inclusion → the core.
+import { Reveal } from '@/components/motion/reveal';
 import { COVER, NextPage, PageHero, SceneHead, WIDE } from '@/components/public/page-kit';
 import { MarkFallback, SignalCanvas, SignalStage } from '@/components/signal/signal';
-import { cx, StatusTag } from '@/components/ui/primitives';
+import { cx } from '@/components/ui/primitives';
 import { EVENT } from '@/lib/demo/config';
 import { LIVE } from '@/lib/app-mode';
 import { useRegistrationEntry } from '@/features/landing/entry-action';
@@ -28,13 +23,6 @@ const CORE = [
   { name: 'Nero', now: l('Чиглэл, түншлэл, илтгэл ба нотолгоо, платформын бүтээгдэхүүн эзэмшигч', 'Direction, partnerships, pitch and evidence; platform product owner') },
   { name: 'Khuslen', now: l('Платформын хөгжүүлэлт, техникийн дэд бүтэц ба найдвартай ажиллагаа', 'Platform engineering, infrastructure and reliability') },
   { name: 'Batochir', now: l('Илтгэл, маркетинг, оролцогч татах төлөвлөгөөнд туслах', 'Supports the pitch, marketing and participant outreach plan') },
-];
-
-const ASKS = [
-  { t: l('Албан ёсны дэмжлэг', 'Official support'), d: l('Зарчмын дэмжлэг, байгууллага хоорондын уялдаа, бичгээр өгөх дараагийн алхам.', 'Support in principle, coordination between institutions and a written next step.') },
-  { t: l('Танхим', 'Venue'), d: l('Хүчин чадал, аюулгүй байдал, тоног төхөөрөмжийн зээлийн журамтай орчин.', 'A space with the right capacity, safety and an equipment-loan procedure.') },
-  { t: l('Боловсролын байгууллагууд', 'Education institutions'), d: l('ЕБС, их сургууль, коллежид сайн дурын урилга түгээх — албадлагагүй.', 'Share a voluntary invitation with schools, universities and colleges — never mandatory.') },
-  { t: l('Ивээн тэтгэгчтэй холбох', 'Sponsor introductions'), d: l('Санхүүжилт, тоног төхөөрөмж, merch, шагнал — бэлэн эсвэл in-kind.', 'Funding, equipment, merch and prizes — cash or in-kind.') },
 ];
 
 const INCLUSION = [
@@ -58,8 +46,8 @@ export function AboutContent() {
         eyebrow={t('Тухай', 'About')}
         title={t('Дарханаас эхлэх бүтээгчдийн хөдөлгөөн.', 'A makers’ movement that starts in Darkhan.')}
         lede={t(
-          `HACK THE DARKHAN бол ${EVENT.organizer}-ийн санаачилсан, Монгол даяар нээлттэй, 100% танхимын нэг өдрийн инновацын хакатон. Анхны дугаараа жижиг ч чанартай — 50–80 builder-тэй хийхийг зорьж байна.`,
-          `HACK THE DARKHAN is a one-day, 100% onsite innovation hackathon initiated by ${EVENT.organizer} and open to all of Mongolia. The first edition aims to be small but high quality — 50–80 builders.`,
+          `HACK THE DARKHAN бол ${EVENT.organizer}-ийн санаачилсан, Монгол даяар нээлттэй, 100% танхимын нэг өдрийн инновацын хакатон. 150 оролцогч хүлээн авахаар төлөвлөж байна.`,
+          `HACK THE DARKHAN is a one-day, 100% onsite innovation hackathon initiated by ${EVENT.organizer} and open to all of Mongolia. We plan to welcome 150 participants.`,
         )}
         size="text-[14vw] md:text-[clamp(3rem,min(8.6vw,17svh),8.75rem)]"
         stage={<SignalStage pose="mark" fallback={<MarkFallback />} className="absolute top-12 -right-[6vw] aspect-square w-[58vw] md:top-[9%] md:right-0 md:w-[min(30vw,54svh)]" />}
@@ -172,79 +160,6 @@ export function AboutContent() {
               </li>
             ))}
           </Reveal>
-        </div>
-      </section>
-
-      {/* 05 · Proposal */}
-      <section id="proposal" aria-labelledby="proposal-h" className={cx(COVER, 'scroll-mt-24')}>
-        <div className={cx(WIDE, 'py-20 lg:py-28')}>
-          <div className="grid gap-8 lg:grid-cols-12 lg:items-end">
-            <SceneHead index="05" eyebrow={t('Төслийн санал', 'Proposal')} id="proposal-h" title={t('Бидэнд хэрэгтэй дэмжлэг.', 'The support we need.')} className="lg:col-span-7" />
-            <p className="text-[1.0625rem] leading-8 text-muted lg:col-span-4 lg:col-start-9">
-              {t(
-                'Танхим, санхүүжилт, тоног төхөөрөмж болон хүүхэд хамгааллын нөхцөлийг баталгаажуулахын тулд түнш байгууллагуудтай хамтран ажиллана. Батлагдсан мэдээллийг албан ёсны платформоор нийтэлнэ.',
-                'We work with partners to confirm the venue, funding, equipment and safeguarding arrangements. Approved information will be published through the official platform.',
-              )}
-            </p>
-          </div>
-
-          <div className="mt-12 grid gap-12 lg:mt-16 lg:grid-cols-12">
-            <div className="lg:col-span-7">
-              <Reveal as="ol" stagger className="rows border-t border-charcoal">
-                {ASKS.map((a, i) => (
-                  <li key={a.t.en} className="row grid grid-cols-[3rem_1fr] gap-x-4 border-b border-charcoal py-6 sm:grid-cols-[4.5rem_1fr]">
-                    <span className="font-display text-4xl leading-none font-extrabold text-orange-ink tabular-nums">{i + 1}</span>
-                    <div>
-                      <h3 className="font-display text-[clamp(1.75rem,3vw,2.75rem)] leading-[0.92] font-extrabold uppercase">{t(a.t)}</h3>
-                      <p className="mt-2 max-w-xl leading-7 text-muted">{t(a.d)}</p>
-                    </div>
-                  </li>
-                ))}
-              </Reveal>
-
-              <Reveal className="mt-10 grid gap-x-8 gap-y-4 border-y border-charcoal py-6 sm:grid-cols-[auto_1fr] sm:items-center">
-                <p className="font-display text-[clamp(3.5rem,8vw,6.5rem)] leading-[0.8] font-extrabold tabular-nums">
-                  ≈10.3<span className="ml-2 text-[0.4em]">{t('сая ₮', 'M ₮')}</span>
-                </p>
-                <div>
-                  <div className="flex flex-wrap items-center gap-3">
-                    <p className="font-bold">{t('80 builder-ийн жишиг төсөв', 'Benchmark budget for 80 builders')}</p>
-                    <StatusTag tone="pending">{t('Тооцоо · үнийн санал биш', 'Estimate · not a quote')}</StatusTag>
-                  </div>
-                  <p className="mt-2 text-sm leading-6 text-muted">
-                    {t(
-                      'Ойролцоогоор 10.3 сая ₮ (шагналын сан 2 сая ₮-ийг оруулаад), хандивласан танхим, зорчих зардалгүй гэсэн таамаглалтай. Бодит үнийн санал, гэрээ, зөвшөөрөл эцсийн дүнг тодорхойлно.',
-                      'About ₮10.3 million (including a ₮2 million prize fund), assuming a donated venue and no travel costs. Real quotes, contracts and approvals will set the final figure.',
-                    )}
-                  </p>
-                </div>
-              </Reveal>
-
-              <Link href={entry.href} className="btn btn-lg btn-primary mt-8">
-                {LIVE ? t('Платформд нэвтрэх', 'Open platform') : t('Ажиллаж буй demo үзэх', 'See the working demo')} <ArrowRight className="size-5" aria-hidden />
-              </Link>
-            </div>
-
-            <figure className="self-start lg:sticky lg:top-24 lg:col-span-5">
-              <Wipe className="relative overflow-hidden rounded-lg border border-charcoal bg-paper">
-                <Image
-                  src={ASSETS.proposal.src}
-                  width={ASSETS.proposal.w}
-                  height={ASSETS.proposal.h}
-                  sizes="(min-width: 1024px) 40vw, 100vw"
-                  alt={t(
-                    'HACK THE DARKHAN нэг хуудас төслийн саналын постер: зорилго, чиглэл, платформ, хэрэгжүүлэх дараалал, хүсэх дэмжлэг',
-                    'HACK THE DARKHAN one-page proposal poster: mission, tracks, platform, delivery sequence and support requested',
-                  )}
-                  className="h-auto w-full"
-                />
-                <ConceptLabel className="absolute top-4 left-4">{t('Нэг хуудас санал · концепц', 'One-page proposal · concept')}</ConceptLabel>
-              </Wipe>
-              <figcaption className="mt-3 text-xs leading-5 text-muted">
-                {t('Постер дээрх огноо, тоо нь урьдчилсан. Платформын зураг хэрэгжсэн UI биш.', 'Dates and figures on the poster are preliminary. The platform image is not the implemented UI.')}
-              </figcaption>
-            </figure>
-          </div>
         </div>
       </section>
 

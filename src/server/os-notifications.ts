@@ -1,3 +1,4 @@
+import {DARKHAN} from '@/lib/darkhan';
 import { and, asc, eq, gt, isNotNull, isNull, lt, lte, or } from 'drizzle-orm';
 import type { L } from '@/lib/i18n/core';
 import type { SessionUser } from './auth/session';
@@ -8,6 +9,19 @@ const setting = s.osNotificationPreferences;
 const deliveries = s.osNoticeDeliveries;
 const emailKinds = new Set(['team_invitation', 'mentorship']);
 
+const transitions={
+ submitted:'Хүсэлтийг хүлээн авлаа. Зохион байгуулагч шалгаж байна. Оролцох эрх хараахан баталгаажаагүй.',
+ waitlist:'Хүлээлгийн жагсаалтад бүртгэлээ. Суудал баталгаажаагүй. Өөрчлөлт гарвал мэдэгдэнэ.',
+ accepted:'Оролцох эрх баталгаажлаа. Оролцогчийн самбараас QR тасалбараа авна уу.',
+};
+export async function eventNotice(tx:Tx,userId:string,status:keyof typeof transitions|'sponsor',source:string){
+ const messageMn=status==='sponsor'?'Түншийн шинэ мэдээ нийтлэгдлээ. Түншийн самбараа нээнэ үү.':transitions[status];
+ const kind='darkhan_'+status;
+ const [notice]=await tx.insert(s.notifications).values({
+  id:[DARKHAN,source,userId,status].join(':'),userId,kind,messageMn,messageEn:''
+ }).onConflictDoNothing().returning({id:s.notifications.id});
+ if(notice)await tx.insert(deliveries).values({notificationId:notice.id});
+}
 export async function enqueueNotice(tx: Tx, userId: string, kind: string, message: L) {
   const [notice] = await tx.insert(s.notifications).values({
     userId, kind, messageMn: message.mn, messageEn: message.en,
@@ -70,8 +84,7 @@ async function claim(transport: 'smtp' | 'resend', now: Date) {
   });
 }
 
-export async function deliverNotifications() {
-  const transport = emailTransport();
+export async function deliverNotifications(transport=emailTransport(),send:typeof sendEmail=sendEmail) {
   if (transport === 'none') return { processed: 0, transport };
   const db = await getDb();
   const started = Date.now();
@@ -79,18 +92,31 @@ export async function deliverNotifications() {
   while (processed < 3 && Date.now() - started < 14_000) {
     const job = await claim(transport, new Date());
     if (!job) break;
-    const [recipient] = await db.select({ email: s.users.email, mn: s.notifications.messageMn, en: s.notifications.messageEn })
+    const [recipient] = await db.select({ id:s.users.id,kind:s.notifications.kind,email: s.users.email, mn: s.notifications.messageMn, en: s.notifications.messageEn })
       .from(s.notifications).innerJoin(s.users, eq(s.notifications.userId, s.users.id))
-      .innerJoin(setting, eq(s.users.id, setting.userId))
-      .where(and(eq(s.notifications.id, job.notificationId), eq(setting.email, true), isNotNull(s.users.emailVerifiedAt), isNull(s.users.disabledAt)));
+      .leftJoin(setting, eq(s.users.id, setting.userId))
+      .where(and(eq(s.notifications.id, job.notificationId), or(eq(setting.email,true),eq(s.notifications.kind,'darkhan_sponsor'),eq(s.notifications.kind,'darkhan_submitted'),eq(s.notifications.kind,'darkhan_waitlist'),eq(s.notifications.kind,'darkhan_accepted')), isNotNull(s.users.emailVerifiedAt), isNull(s.users.disabledAt)));
     const key = and(eq(deliveries.notificationId, job.notificationId), eq(deliveries.leaseToken, job.leaseToken!));
-    if (!recipient) {
+    let text=recipient?.mn;
+    let eligible=!!recipient;
+    if(recipient?.kind==='darkhan_sponsor'){
+      const [active]=await db.select({id:s.osBadges.userId}).from(s.osBadges)
+       .innerJoin(s.scopedRoleGrants,eq(s.osBadges.userId,s.scopedRoleGrants.userId))
+       .where(and(eq(s.osBadges.eventId,DARKHAN),eq(s.osBadges.userId,recipient.id),eq(s.osBadges.sponsorEmail,true),eq(s.scopedRoleGrants.eventId,DARKHAN),eq(s.scopedRoleGrants.role,'sponsor')));
+      const [post]=await db.select().from(s.osBriefings).where(and(eq(s.osBriefings.eventId,DARKHAN),eq(s.osBriefings.id,job.notificationId.split(':')[1])));
+      eligible=!!active&&!!post;
+      if(eligible)text=post.body;
+    }else if(recipient?.kind.startsWith('darkhan_')){
+      const [app]=await db.select({status:s.osApplications.status,verified:s.osApplications.verifiedAt}).from(s.osApplications).where(and(eq(s.osApplications.eventId,DARKHAN),eq(s.osApplications.userId,recipient.id)));
+      eligible=!!app&&recipient.kind==='darkhan_'+app.status&&(app.status!=='accepted'||!!app.verified);
+    }
+    if (!eligible) {
       await db.update(deliveries).set({ state: 'skipped', lockedUntil: null, leaseToken: null, lastOutcome: 'recipient_ineligible' }).where(key);
     } else {
       const expiry = { attempts: job.attempts, expiresAt: new Date(Math.min(job.expiresAt.getTime(),
         job.createdAt.getTime() + RESEND_RETRY_WINDOW_MS)) };
-      const result = await sendEmail({
-        to: recipient.email, subject: 'Hack the Darkhan · Мэдэгдэл', text: recipient.mn + '\n\n' + recipient.en,
+      const result = await send({
+        to: recipient.email, subject: 'Hack the Darkhan · Мэдэгдэл', text: recipient.en?text + '\n\n' + recipient.en:text,
       }, { idempotencyKey: 'htd-notice-' + job.notificationId, transport });
       const outcome = result.outcome ?? (result.sent ? 'sent' : 'uncertain');
       const next = nextDelivery(expiry, outcome, new Date());

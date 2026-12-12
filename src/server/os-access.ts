@@ -1,3 +1,4 @@
+import { DARKHAN } from '@/lib/darkhan';
 import { and, eq, gt, inArray, isNull } from 'drizzle-orm';
 import type { Scope, ScopedRole } from '@/lib/os-contract';
 import type { SessionUser } from './auth/session';
@@ -22,7 +23,13 @@ const permissionSet = (role: ScopedRole): readonly Permission[] => role === 'fou
   : permissions[role];
 
 export type ResolvedScope = { eventId: string | null; organizationId: string | null };
+export function darkhanAdmin(email:string){
+ const exact=(s:string)=>/^[^\s,@;]+@[^\s,@;]+\.[^\s,@;]+$/.test(s)&&s===email.trim().toLowerCase();
+ const listed=[process.env.HTD_ZEVQORA_ADMINS,process.env.HTD_COUNCIL_ADMINS].flatMap(v=>v?.split(',')??[]).map(v=>v.trim().toLowerCase());
+ return listed.some(exact)||exact((process.env.HTD_EDUCATION_ADMIN??'').trim().toLowerCase());
+}
 export type Actor = {
+  adminApproved?:boolean;
   id: string;
   founder: boolean;
   mfa: boolean;
@@ -52,7 +59,7 @@ export async function loadActor(tx: Tx, user: SessionUser): Promise<Actor> {
     founder = !!legacyAdmin && (legacyAdmin.admitted || staffAllowed(fresh.email));
   }
   const grants = await tx.select().from(s.scopedRoleGrants).where(eq(s.scopedRoleGrants.userId, user.id));
-  return { id: user.id, founder, mfa, grants };
+  return { id: user.id, founder, mfa, grants,adminApproved:darkhanAdmin(fresh.email) };
 }
 
 export async function resolveScope(tx: Tx, scope: Scope): Promise<ResolvedScope> {
@@ -68,8 +75,11 @@ export async function resolveScope(tx: Tx, scope: Scope): Promise<ResolvedScope>
 }
 
 export function can(actor: Actor, permission: Permission, scope: ResolvedScope) {
+  if(scope.eventId===DARKHAN && permission==='judging.score')return actor.mfa&&actor.grants.some(g=>g.eventId===DARKHAN&&g.role==='judge');
   if (actor.founder) return permissionSet('founder').includes(permission);
   return actor.grants.some(grant => {
+    if(scope.eventId===DARKHAN && (grant.role==='admin'||grant.role==='super_admin')&&!actor.adminApproved)return false;
+    if(scope.eventId===DARKHAN && grant.role==='sponsor')return false;
     if (grant.role !== 'participant' && !actor.mfa) return false;
     const matches = grant.eventId ? grant.eventId === scope.eventId
       : grant.organizationId ? grant.organizationId === scope.organizationId

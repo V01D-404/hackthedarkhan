@@ -1,5 +1,12 @@
 # HACK THE DARKHAN — engineering handoff
 
+## 2026-12-12 21:31 ULAT • V2 local candidate
+
+- On `feat/event-platform-v2-readiness` from PR #6 `6d8352e28b189fdcfa055d450cc296405416e86e` through code commit `f1acba5b29b33c96cba17d917be690a66d4d592a`. Local only. No push, Supabase or Vercel access, deployment, DNS change, external delivery or live activation. Older notes below describe earlier work.
+- See [Huslen’s release checklist](docs/darkhan-release.md) for entry points, environment flags, routing, restore and cutover steps. The existing landing now leads to one flagged application flow. Removed the obsolete proposal section. Main changes are in `src/app/event`, `staff`, `results`, V2 API routes, `src/features/event`, `src/server/darkhan-*`, existing OS modules, Drizzle schema, SQL 0020–0022 and `ops/supabase-private.sql`.
+- Checks on disposable data passed. Typecheck, lint, full live and demo builds, `scripts/test-darkhan.ts` on native PostgreSQL, 0019 fixture upgrade through 0022 and permission replay twice for 11 new RLS tables. `scripts/test-darkhan-browser.ts` exercised a 390px Chromium learner, mentor, staff invite, judge and results journey with desktop operations, simulated staff MFA sessions, keyboard, synthetic video QR decoding and repeat manual entry. No screenshots added. 56 unit/API checks passed before final project, legacy entry and camera guard edits. A repeat started during a concurrent build timed out waiting on PGlite health. Rerun serially against the flag-off build because the legacy suite expects the old funnel. The entire legacy browser suite was not run.
+- Keep closed. Verify restore, legacy roster reconciliation, written guardian and eligibility procedures, staff identity allowlists, rubric, policy and venue approvals, real device cameras, TLS subdomain handoffs, delivery and opt-out monitoring in isolated preview before a release decision. No hosted provider calls tested. Weather uses the official link. The frontend-only demo remains the legacy tour.
+
 > Товч (MN): Бүртгэлийн бүрэн маягт, асран хамгаалагчийн цахим зөвшөөрөл + зохион байгуулагчийн баталгаажуулалт, эвентийн
 > өдрийн баг бүрдүүлэлт, Claude-ийн техникийн дүгнэлт, шагнал/гэрчилгээ, удирдлагын төв, crew-ийн үүрэгт хандалт, тайзны
 > дэлгэц, TOTP, урилгаар бүртгэл, мэдээлэл татах/устгах, хадгалах хугацааг хэрэгжүүлж, туршсан. Production нь хуучин

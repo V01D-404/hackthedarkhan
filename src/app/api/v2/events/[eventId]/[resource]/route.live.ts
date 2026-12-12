@@ -1,3 +1,7 @@
+import {after} from 'next/server';
+import {rankSkills} from '@/server/darkhan-ranking';
+import { DARKHAN,operation } from '@/lib/darkhan';
+import { operate } from '@/server/darkhan-operations';
 import { l } from '@/lib/i18n/core';
 import { applicationInput, formInput, itemId, reviewInput, teamInput, invitationInput, invitationResponse, projectUpdate, submissionInput, submissionSettingsInput, taskInput, assignmentInput, conflictInput, correctionInput, evaluationInput, roundInput, roundStateInput, mentorProfileInput, mentorSlotInput, mentorBookingInput, mentorActionInput, eventPhaseInput, scanInput, certificateInput, stageInput } from '@/lib/os-contract';
 import { requireUser } from '@/server/auth/session';
@@ -93,6 +97,11 @@ export const PUT = handle(async (req: Request, { params }: Context) => {
   const { eventId, resource } = await route(params);
   const user = await requireUser();
   await rateLimit('os-event-write:' + user.id, 60, 60);
+  if(resource==='operations' && eventId===DARKHAN){
+    const data=await readJson(req,operation);
+    await withActor(user,(tx,a)=>operate(tx,a,data));
+    return json({ok:true});
+  }
   if (resource === 'form') {
     const data = await readJson(req, formInput);
     return json({ ok: true, item: await withActor(user, (tx, actor) => updateForm(tx, actor, eventId, data)) });
@@ -139,7 +148,9 @@ export const PUT = handle(async (req: Request, { params }: Context) => {
   }
   if (resource === 'live') {
     const data = await readJson(req, eventPhaseInput);
-    return json({ ok: true, item: await withActor(user, (tx, actor) => setEventPhase(tx, actor, eventId, data)) });
+    const item=await withActor(user,(tx,actor)=>setEventPhase(tx,actor,eventId,data));
+    if(eventId===DARKHAN&&data.phase==='EVENT_LIVE'&&process.env.HTD_MENTOR_RANKING==='approved')after(async()=>{await rankSkills().catch(()=>undefined)});
+    return json({ok:true,item});
   }
   if (resource === 'stage-items') {
     const data = await readJson(req, stageInput);

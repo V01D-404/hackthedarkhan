@@ -1,3 +1,5 @@
+import { DARKHAN } from '@/lib/darkhan';
+import { approvedEvent } from './os-enrollment';
 import { and, count, eq, isNotNull } from 'drizzle-orm';
 import type { z } from 'zod';
 import { l } from '@/lib/i18n/core';
@@ -70,8 +72,8 @@ const ticketKey = (eventId: string, userId: string) => and(eq(s.osTickets.eventI
 export async function myTicket(tx: Tx, actor: Actor, id: string, create: boolean) {
   await eventScope(tx, id);
   if (create) await checkPhase(tx, id);
-  const [application] = await tx.select({ status: s.osApplications.status }).from(s.osApplications).where(appKey(id, actor.id));
-  if (application?.status !== 'accepted') throw forbidden();
+  const [application] = await tx.select({ status: s.osApplications.status, verified:s.osApplications.verifiedAt,version:s.osApplications.policyVersion }).from(s.osApplications).where(appKey(id, actor.id));
+  if (application?.status !== 'accepted' || (id===DARKHAN && (!application.verified || !await approvedEvent(tx,application.version)))) throw forbidden();
   if (create) await tx.insert(s.osTickets).values({ eventId: id, userId: actor.id, token: newTicketToken() })
     .onConflictDoNothing({ target: [s.osTickets.eventId, s.osTickets.userId] });
   return (await tx.select({ token: s.osTickets.token, checkedInAt: s.osTickets.checkedInAt })
@@ -82,10 +84,10 @@ export async function scanTicket(tx: Tx, actor: Actor, id: string, token: string
   const context = await eventScope(tx, id);
   requirePermission(actor, 'checkin.scan', context);
   if ((await checkPhase(tx, id)).lifecycle !== 'EVENT_LIVE') throw invalidPhase();
-  const [ticket] = await tx.select({ userId: s.osTickets.userId, checkedInAt: s.osTickets.checkedInAt }).from(s.osTickets)
+  const [ticket] = await tx.select({ verified:s.osApplications.verifiedAt,version:s.osApplications.policyVersion,userId: s.osTickets.userId, checkedInAt: s.osTickets.checkedInAt }).from(s.osTickets)
     .innerJoin(s.osApplications, and(eq(s.osApplications.eventId, s.osTickets.eventId), eq(s.osApplications.userId, s.osTickets.userId)))
     .where(and(eq(s.osTickets.eventId, id), eq(s.osTickets.token, token), eq(s.osApplications.status, 'accepted')));
-  if (!ticket) throw notFound();
+  if (!ticket || (id===DARKHAN && (!ticket.verified || !await approvedEvent(tx,ticket.version)))) throw notFound();
   if (ticket.checkedInAt) return { checkedInAt: ticket.checkedInAt, changed: false };
   const checkedInAt = new Date();
   await tx.update(s.osTickets).set({ checkedInAt, checkedInBy: actor.id }).where(ticketKey(id, ticket.userId));

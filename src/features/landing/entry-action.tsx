@@ -2,6 +2,7 @@
 
 import { ArrowRight } from 'lucide-react';
 import Link from 'next/link';
+import { portal } from '@/lib/darkhan';
 import { LIVE } from '@/lib/app-mode';
 import { useDemo } from '@/lib/demo/store';
 
@@ -15,6 +16,7 @@ export function useRegistrationEntry() {
   const status = !LIVE ? 'Туршилтын хувилбар' : !hydrated || offline ? 'Бүртгэл одоогоор боломжгүй'
     : full ? 'Суудал дүүрсэн' : open ? 'Бүртгэл нээлттэй' : 'Бүртгэл хаалттай';
   if (!LIVE) return { href: '/demo', label: 'Туршилтын аялал', status };
+  if(portal)return {href:'/event',label:user?'Миний самбар':'Бүртгэл',status:extra?.applicationsOpen?'Бүртгэл нээлттэй':'Бүртгэл хаалттай'};
   if (open && !full) return { href: user ? '/apply' : extra?.signupOpen ? '/register' : '/login', label: 'Бүртгүүлэх', status };
   if (!user && hydrated && !offline && extra?.signupOpen) return { href: '/register', label: 'Бүртгэл үүсгэх', status };
   return { href: user ? '/workspace' : '/login', label: user ? 'Миний самбар' : 'Нэвтрэх', status };

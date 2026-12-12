@@ -5,7 +5,12 @@ const redirect = (host: string, path: string, status = 307) =>
   NextResponse.redirect(new URL(path, 'https://' + host), { status, headers: { 'cache-control': 'no-store' } });
 
 export function proxy(request: NextRequest) {
-  if (!portalRoutingEnabled()) return NextResponse.next();
+  const eventMode=process.env.NEXT_PUBLIC_HTD_2027==='1';
+  const entry=/^\/(apply|workspace|builder|mentor|judge|checkin|organizer|admin)(\/|$)/.test(request.nextUrl.pathname);
+  if (!portalRoutingEnabled()) {
+    if(eventMode && entry && request.method==='GET')return NextResponse.redirect(new URL('/event',request.url));
+    return NextResponse.next();
+  }
   const host = request.headers.get('host')?.toLowerCase() ?? '';
   if (!portalHostAllowed(host, [process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL])) {
     return new NextResponse(null, { status: 421, headers: { 'cache-control': 'no-store' } });
@@ -13,6 +18,7 @@ export function proxy(request: NextRequest) {
 
   const { pathname, search } = request.nextUrl;
   const safeMethod = request.method === 'GET' || request.method === 'HEAD';
+  if(eventMode && safeMethod && entry)return redirect(host,'/event');
   if (host === ORG_COMPAT_HOST) {
     if (!safeMethod) return new NextResponse(null, { status: 404, headers: { 'cache-control': 'no-store' } });
     // Set fields separately so a request path cannot replace the destination authority.
@@ -51,7 +57,7 @@ export function proxy(request: NextRequest) {
   if (safeMethod && pathname === '/') {
     if (host === LIVE_HOST) return redirect(host, '/stage');
     if (host === LOGIN_HOST) return redirect(host, '/login');
-    if (workspaceHost(host)) return redirect(host, WORKSPACES[host]);
+    if (workspaceHost(host)) return redirect(host, eventMode?'/event':WORKSPACES[host]);
   }
   return NextResponse.next();
 }

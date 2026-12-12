@@ -15,6 +15,9 @@ export const WORKSPACES = {
   'admin.hackthedarkhan.xyz': '/organizer/control',
   'org.hackthedarkhan.xyz': '/organizer',
   'judge.hackthedarkhan.xyz': '/judge',
+  'mentor.hackthedarkhan.xyz':'/event',
+  'sponsor.hackthedarkhan.xyz':'/event',
+  'checkin.hackthedarkhan.xyz':'/event',
 } as const;
 
 export type WorkspaceHost = keyof typeof WORKSPACES;
@@ -23,6 +26,9 @@ export const WORKSPACE_ROLES: Record<WorkspaceHost, readonly Role[]> = {
   'admin.hackthedarkhan.xyz': ['admin'],
   'org.hackthedarkhan.xyz': ['organizer'],
   'judge.hackthedarkhan.xyz': ['judge'],
+  'mentor.hackthedarkhan.xyz': [],
+  'sponsor.hackthedarkhan.xyz': [],
+  'checkin.hackthedarkhan.xyz': [],
 };
 export const workspaceHost = (host: string): host is WorkspaceHost => Object.hasOwn(WORKSPACES, host);
 export const portalRoutingEnabled = () => process.env.HTD_PORTAL_ROUTING === '1';

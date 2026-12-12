@@ -1,9 +1,11 @@
 import { NextResponse } from 'next/server';
 import { hashToken, newToken } from '@/server/auth/password';
-import { currentUser, hasRole, WORKSPACE_SESSION_COOKIE } from '@/server/auth/session';
+import { currentUser, WORKSPACE_SESSION_COOKIE } from '@/server/auth/session';
 import { exchangeHandoff, issueHandoff } from '@/server/auth/workspace-session';
 import { clientIp, forbidden, handle, notFound } from '@/server/http';
-import { LOGIN_HOST, WORKSPACES, WORKSPACE_ROLES, portalRoutingEnabled, workspaceHost } from '@/server/portal-hosts';
+import { LOGIN_HOST, WORKSPACES, portalRoutingEnabled, workspaceHost } from '@/server/portal-hosts';
+import { admits } from '@/server/darkhan-access';
+import { portal } from '@/lib/darkhan';
 import { rateLimit } from '@/server/rate-limit';
 import type { NextRequest } from 'next/server';
 
@@ -33,6 +35,7 @@ export const GET = handle(async (request, context: { params: Promise<{ step: str
     target.searchParams.set('workspace', host);
     target.searchParams.set('challenge', hashToken(verifier));
     const response = redirect(target);
+    response.cookies.set('__Host-htd_mentor_intent',host==='app.hackthedarkhan.xyz'&&searchParams.get('apply')==='mentor'?'1':'0',{...cookie,maxAge:900});
     response.cookies.set(VERIFIER, verifier, { ...cookie, maxAge: 900 });
     return response;
   }
@@ -47,7 +50,7 @@ export const GET = handle(async (request, context: { params: Promise<{ step: str
       login.searchParams.set('next', '/sso/continue?' + new URLSearchParams({ workspace, challenge }));
       return redirect(login);
     }
-    if (!user.emailVerified || user.mfa.staffPending || !hasRole(user, ...WORKSPACE_ROLES[workspace])) throw forbidden();
+    if (!user.emailVerified || user.mfa.staffPending || !await admits(user,workspace)) throw forbidden();
     await rateLimit('workspace-handoff:' + user.id, 20, 60);
     const code = await issueHandoff(user.sessionId, workspace, challenge);
     if (!code) throw forbidden();
@@ -63,7 +66,9 @@ export const GET = handle(async (request, context: { params: Promise<{ step: str
     await rateLimit('workspace-exchange:' + clientIp(req), 60, 60);
     const session = await exchangeHandoff(host, code, verifier);
     if (!session) throw forbidden();
-    const response = redirect(new URL(WORKSPACES[host], 'https://' + host));
+    const home=host==='app.hackthedarkhan.xyz'&&req.cookies.get('__Host-htd_mentor_intent')?.value==='1'?'/event?apply=mentor':'/event';
+    const response = redirect(new URL(portal?home:WORKSPACES[host], 'https://' + host));
+    response.cookies.set('__Host-htd_mentor_intent','',{...cookie,maxAge:0});
     response.cookies.set(WORKSPACE_SESSION_COOKIE, session.token, { ...cookie, expires: session.expiresAt });
     response.cookies.set(VERIFIER, '', { ...cookie, maxAge: 0 });
     return response;

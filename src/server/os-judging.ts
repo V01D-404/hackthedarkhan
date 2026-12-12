@@ -1,4 +1,5 @@
-import { and, asc, eq, inArray, isNotNull, isNull, notExists } from 'drizzle-orm';
+import { DARKHAN } from '@/lib/darkhan';
+import { or,and, asc, eq, inArray, isNotNull, isNull, notExists } from 'drizzle-orm';
 import type { z } from 'zod';
 import { l } from '@/lib/i18n/core';
 import type { PublishedRank, assignmentInput, conflictInput, correctionInput, evaluationInput, roundInput, roundStateInput } from '@/lib/os-contract';
@@ -27,9 +28,11 @@ async function eventLock(tx: Tx, eventId: string) {
 }
 
 function memberConflict(tx: Tx, judgeId: string | typeof s.osAssignments.judgeId, eventId: string) {
-  return tx.select({ id: s.osTeamMembers.userId }).from(s.osTeamMembers)
-    .innerJoin(s.osProjects, and(eq(s.osProjects.eventId, s.osTeamMembers.eventId), eq(s.osProjects.teamId, s.osTeamMembers.teamId)))
-    .where(and(eq(s.osProjects.id, s.osAssignments.projectId), eq(s.osTeamMembers.eventId, eventId), eq(s.osTeamMembers.userId, judgeId)));
+  return tx.select({id:s.osProjects.id}).from(s.osProjects)
+    .leftJoin(s.osTeamMembers,eq(s.osTeamMembers.teamId,s.osProjects.teamId))
+    .leftJoin(s.osGuidance,eq(s.osGuidance.teamId,s.osProjects.teamId))
+    .where(and(eq(s.osProjects.id,s.osAssignments.projectId),eq(s.osProjects.eventId,eventId),
+     or(eq(s.osTeamMembers.userId,judgeId),eq(s.osGuidance.mentorId,judgeId))));
 }
 
 async function lockAssignmentRound(tx: Tx, eventId: string, id: string) {
@@ -76,7 +79,8 @@ export async function assignJudge(tx: Tx, actor: Actor, eventId: string, input: 
       eq(s.scopedRoleGrants.role, 'judge'), isNotNull(s.users.totpEnabledAt), isNotNull(s.users.emailVerifiedAt), isNull(s.users.disabledAt)));
   const [member] = await tx.select({ id: s.osTeamMembers.userId }).from(s.osTeamMembers)
     .where(and(eq(s.osTeamMembers.eventId, eventId), eq(s.osTeamMembers.teamId, work.teamId), eq(s.osTeamMembers.userId, input.judgeId)));
-  if (!judge || member) throw forbidden();
+  const [mentor]=await tx.select({id:s.osGuidance.teamId}).from(s.osGuidance).where(and(eq(s.osGuidance.teamId,work.teamId),eq(s.osGuidance.mentorId,input.judgeId)));
+  if (!judge || member || mentor) throw forbidden();
   const [previous] = await tx.select({ submissionId: s.osAssignments.submissionId }).from(s.osAssignments)
     .where(and(eq(s.osAssignments.roundId, round.id), eq(s.osAssignments.projectId, work.projectId))).limit(1);
   if (previous && previous.submissionId !== input.submissionId) {
@@ -97,18 +101,20 @@ export async function assignments(tx: Tx, actor: Actor, eventId: string, roundId
     submissionId: s.osAssignments.submissionId, lockedAt: s.osAssignments.lockedAt,
     recused: isNotNull(s.osAssignments.recusal),
   }).from(s.osAssignments).innerJoin(s.osRounds, eq(s.osAssignments.roundId, s.osRounds.id))
-    .where(roundKey(eventId, roundId)).orderBy(asc(s.osAssignments.id)).limit(150);
+    .where(roundKey(eventId, roundId)).orderBy(asc(s.osAssignments.id)).limit(1200);
 }
 
 export async function judgeWork(tx: Tx, actor: Actor, eventId: string, roundId: string) {
   requirePermission(actor, 'judging.score', await eventScope(tx, eventId));
   const work = await tx.select({
-    assignmentId: s.osAssignments.id, roundId: s.osRounds.id, state: s.osRounds.state, criteria: s.osRounds.criteria,
+    booth:s.osProjects.booth,team:s.osTeams.name,assignmentId: s.osAssignments.id, roundId: s.osRounds.id, state: s.osRounds.state, criteria: s.osRounds.criteria,
     projectId: s.osAssignments.projectId, submission: s.osSubmissions.snapshot, values: s.osAssignments.values,
     note: s.osAssignments.note, lockedAt: s.osAssignments.lockedAt, recusal: s.osAssignments.recusal,
   }).from(s.osAssignments).innerJoin(s.osRounds, eq(s.osAssignments.roundId, s.osRounds.id))
     .innerJoin(s.osSubmissions, eq(s.osSubmissions.id, s.osAssignments.submissionId))
-    .where(and(roundKey(eventId, roundId), eq(s.osAssignments.judgeId, actor.id), notExists(memberConflict(tx, actor.id, eventId)))).orderBy(asc(s.osAssignments.id)).limit(100);
+    .innerJoin(s.osProjects,eq(s.osProjects.id,s.osAssignments.projectId))
+    .innerJoin(s.osTeams,eq(s.osTeams.id,s.osProjects.teamId))
+    .where(and(roundKey(eventId, roundId), eq(s.osAssignments.judgeId, actor.id), notExists(memberConflict(tx, actor.id, eventId)))).orderBy(asc(s.osAssignments.id)).limit(150);
   return work.map(row => row.recusal ? { ...row, submission: null } : row);
 }
 
@@ -169,8 +175,8 @@ export async function transitionRound(tx: Tx, actor: Actor, eventId: string, inp
 
   let published: PublishedRank[] | null = null;
   if (input.state === 'published') {
-    if (!can(actor, 'role.manage', scope)) throw forbidden();
-    const all = await tx.selectDistinct({ projectId: s.osProjects.id }).from(s.osProjects)
+    if ((eventId===DARKHAN && (!input.publicationApproved || round.minimumJudges<3)) || !can(actor, 'role.manage', scope)) throw forbidden();
+    const all = await tx.selectDistinct({ team:s.osTeams.name, projectId: s.osProjects.id }).from(s.osProjects).innerJoin(s.osTeams,eq(s.osTeams.id,s.osProjects.teamId))
       .innerJoin(s.osSubmissions, eq(s.osSubmissions.projectId, s.osProjects.id)).where(eq(s.osProjects.eventId, eventId));
     const assigned = await tx.select({ assignment: s.osAssignments, snapshot: s.osSubmissions.snapshot })
       .from(s.osAssignments).innerJoin(s.osSubmissions, eq(s.osAssignments.submissionId, s.osSubmissions.id))
@@ -191,13 +197,13 @@ export async function transitionRound(tx: Tx, actor: Actor, eventId: string, inp
       panel.push(row);
       panels.set(a.projectId, panel);
     }
-    published = rank(all.map(({ projectId }) => {
+    published = rank(all.map(({ projectId,team }) => {
       const panel = panels.get(projectId) ?? [];
       if (panel.length < round.minimumJudges || panel.some(({ assignment }) => !assignment.lockedAt || !assignment.values)) throw pending();
       const total = panel.reduce((sum, { assignment }) => sum + round.criteria.reduce(
         (value, c) => value + assignment.values![c.key] * c.weight, 0,
       ), 0);
-      return { projectId, title: panel[0].snapshot.title, score: Math.round(total * 10 / panel.length), evaluations: panel.length };
+      return { ...(eventId===DARKHAN?{team}:{}), projectId, title: panel[0].snapshot.title, score: Math.round(total * 10 / panel.length), evaluations: panel.length };
     }));
   }
   const [row] = await tx.update(s.osRounds).set({ state: input.state, published, publishedAt: published ? new Date() : null })
@@ -211,6 +217,7 @@ export async function publicResults(eventId: string, roundId: string) {
   const [row] = await db.select({ results: s.osRounds.published, publishedAt: s.osRounds.publishedAt }).from(s.osRounds)
     .where(and(roundKey(eventId, roundId), eq(s.osRounds.state, 'published')));
   if (!row) throw notFound();
+  if(eventId===DARKHAN)return {results:row.results?.map(({team,title,rank})=>({team,title,rank}))};
   return row;
 }
 

@@ -68,6 +68,7 @@ export const osForms = pgTable('os_forms', {
 });
 
 export const osApplications = pgTable('os_applications', {
+  queueNo: integer("queue_no"), adult: boolean("adult"), verifiedAt: ts("verified_at"),
   eventId: text('event_id').notNull().references(() => events.id),
   userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   status: text('status').$type<'submitted' | 'accepted' | 'waitlist' | 'rejected' | 'withdrawn'>().notNull().default('submitted'),
@@ -84,6 +85,7 @@ export const osApplications = pgTable('os_applications', {
 ]);
 
 export const osTeams = pgTable('os_teams', {
+  skill: text("skill"),
   id: id(),
   eventId: text('event_id').notNull().references(() => events.id),
   name: text('name').notNull(),
@@ -119,6 +121,7 @@ export const osTeamInvites = pgTable('os_team_invites', {
 ]);
 
 export const osProjects = pgTable('os_projects', {
+  booth: integer("booth"),
   id: id(), eventId: text('event_id').notNull(), teamId: text('team_id').notNull(),
   title: text('title').notNull(), summary: text('summary').notNull(),
   revision: integer('revision').notNull().default(0),
@@ -342,3 +345,46 @@ export const osStatusHistory = pgTable('os_status_history', {
   index('os_status_history_incident_idx').on(t.incidentId, t.createdAt),
   check('os_status_history_state_ck', inList('state', ['investigating', 'identified', 'monitoring', 'resolved'])),
 ]);
+
+const eventKey = () => text('event_id').notNull().references(() => events.id);
+const teamKey = () => text('team_id').notNull();
+const staffRole=()=>text('role').$type<'mentor'|'judge'|'organizer'>().notNull();
+export const osStaffLinks=pgTable('os_staff_links',{
+ eventId:eventKey(),role:staffRole(),hash:text('hash').notNull().unique(),expiresAt:ts('expires_at').notNull(),createdBy:text('created_by').references(()=>users.id,{onDelete:'set null'}),
+},t=>[primaryKey({columns:[t.eventId,t.role]})]);
+export const osStaffRoster=pgTable('os_staff_roster',{
+ eventId:eventKey(),role:staffRole(),userId:text('user_id').notNull().references(()=>users.id,{onDelete:'cascade'}),approvedBy:text('approved_by').references(()=>users.id,{onDelete:'set null'}),
+},t=>[primaryKey({columns:[t.eventId,t.role,t.userId]})]);
+export const osMentorIntake=pgTable('os_mentor_intake',{
+ eventId:eventKey(),userId:text('user_id').notNull().references(()=>users.id,{onDelete:'cascade'}),
+ seat:integer('seat'),full:boolean('full_roster').notNull().default(false),expertise:jsonb('expertise').$type<string[]>().notNull(),
+ bio:text('bio').notNull(),policyVersion:text('policy_version').notNull(),adultConfirmed:boolean('adult_confirmed').notNull().default(false),createdAt:createdAt(),
+},t=>[primaryKey({columns:[t.eventId,t.userId]}),uniqueIndex('mentor_seat').on(t.eventId,t.seat)]);
+export const osBadges=pgTable('os_badges',{
+ eventId:eventKey(),userId:text('user_id').notNull().references(()=>users.id,{onDelete:'cascade'}),
+ discord:text('discord'),printName:text('print_name').notNull(),size:text('size'),sponsorEmail:boolean('sponsor_email').notNull().default(false),
+},t=>[primaryKey({columns:[t.eventId,t.userId]})]);
+export const osBriefings=pgTable('os_briefings',{
+ id:id(),eventId:eventKey(),body:text('body').notNull(),createdAt:createdAt()
+},t=>[uniqueIndex('os_briefings_event_body').on(t.eventId,t.body)]);
+export const osRequests = pgTable('os_requests', {
+  id: id(), eventId: eventKey(), teamId: teamKey(), userId: text('user_id').notNull().references(() => users.id),
+});
+export const osGuidance = pgTable('os_guidance', {
+  manual:boolean('manual').notNull().default(false),
+  eventId: eventKey(), teamId: teamKey().primaryKey(), mentorId: text('mentor_id').notNull().references(() => users.id),
+  note: text('note').notNull().default(''),
+});
+export const osStock = pgTable('os_stock', {
+  eventId: eventKey(), kind: text('kind').notNull(), total: integer('total').notNull(),
+}, t => [primaryKey({ columns: [t.eventId, t.kind] })]);
+export const osClaims = pgTable('os_claims', {
+  eventId: eventKey(), kind: text('kind').notNull(), teamId: teamKey(), createdAt: createdAt(),
+}, t => [primaryKey({ columns: [t.eventId,t.kind,t.teamId] })]);
+export const osChecklist = pgTable('os_checklist', {
+  id: id(), eventId: eventKey(), title: text('title').notNull(), done: boolean('done').notNull().default(false),
+});
+export const osLogos = pgTable('os_logos', {
+  image:bytea('image').notNull(),
+  eventId: eventKey(), asset: text('asset').notNull(), details: jsonb('details').$type<import('@/lib/darkhan').Logo>().notNull(),
+}, t => [primaryKey({ columns: [t.eventId,t.asset] })]);

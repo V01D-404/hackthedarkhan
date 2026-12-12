@@ -1,3 +1,4 @@
+import {DARKHAN} from '@/lib/darkhan';
 import { and, asc, eq, gt, inArray, isNull, or } from 'drizzle-orm';
 import type { z } from 'zod';
 import { l } from '@/lib/i18n/core';
@@ -5,7 +6,7 @@ import type { Scope, eventInput, managementInput, roleInput } from '@/lib/os-con
 import type { SessionUser } from './auth/session';
 import { getDb, schema as s, type Tx } from './db/client';
 import { bad, forbidden, HttpError, notFound } from './http';
-import { loadActor, lockAccounts, can, canManageRole, grantFilter, resolveScope, requirePermission, type Actor } from './os-access';
+import { darkhanAdmin,loadActor, lockAccounts, can, canManageRole, grantFilter, resolveScope, requirePermission, type Actor } from './os-access';
 
 export const platform = { organizationId: null, eventId: null };
 const conflict = () => new HttpError(409, l('Энэ холбоосын нэр ашиглагдаж байна.', 'That slug is already in use.'), 'slug_conflict');
@@ -78,11 +79,12 @@ export async function changeGrant(tx: Tx, actor: Actor, input: z.infer<typeof ro
   const scope = await resolveScope(tx, input.scope);
   if (!canManageRole(actor, input.scope, scope, input.role)) throw forbidden();
   if (actor.id === input.userId) throw bad(l('Өөрийн эрхийг өөрчлөх боломжгүй.', 'You cannot change your own grant.'));
-  const [target] = await tx.select({ verified: s.users.emailVerifiedAt, disabled: s.users.disabledAt })
+  const [target] = await tx.select({ email:s.users.email,verified: s.users.emailVerifiedAt, disabled: s.users.disabledAt })
     .from(s.users).where(eq(s.users.id, input.userId));
   if (!target) throw notFound();
   let grant: typeof s.scopedRoleGrants.$inferSelect | undefined;
   if (action === 'grant') {
+    if(input.role==='admin'&&scope.organizationId==='hack-the-darkhan'&&(!actor.founder||!darkhanAdmin(target.email)))throw forbidden();
     if (!target.verified || target.disabled) throw forbidden();
     [grant] = await tx.insert(s.scopedRoleGrants).values({
       userId: input.userId, role: input.role, grantedBy: actor.id,
@@ -98,6 +100,15 @@ export async function changeGrant(tx: Tx, actor: Actor, input: z.infer<typeof ro
     )).returning();
   }
   if (grant) {
+    if(action==='revoke'&&scope.eventId===DARKHAN&&(input.role==='judge'||input.role==='organizer'||input.role==='mentor')){
+      await tx.delete(s.osStaffRoster).where(and(eq(s.osStaffRoster.eventId,DARKHAN),eq(s.osStaffRoster.role,input.role),eq(s.osStaffRoster.userId,input.userId)));
+    }
+    if(action==='revoke'&&input.role==='mentor'&&scope.eventId===DARKHAN){
+      await tx.select({id:s.eventSettings.eventId}).from(s.eventSettings).where(eq(s.eventSettings.eventId,DARKHAN)).for('update');
+      await tx.update(s.osMentorIntake).set({seat:null}).where(and(eq(s.osMentorIntake.eventId,DARKHAN),eq(s.osMentorIntake.userId,input.userId)));
+      await tx.delete(s.osGuidance).where(and(eq(s.osGuidance.eventId,DARKHAN),eq(s.osGuidance.mentorId,input.userId)));
+    }
+    if(action==='revoke'&&input.role==='sponsor'&&scope.eventId)await tx.update(s.osBadges).set({sponsorEmail:false}).where(and(eq(s.osBadges.eventId,scope.eventId),eq(s.osBadges.userId,input.userId)));
     await tx.delete(s.sessions).where(eq(s.sessions.userId, input.userId));
     await tx.insert(s.osAudit).values({
       actorId: actor.id, action: action === 'grant' ? 'scoped_role_granted' : 'scoped_role_revoked',

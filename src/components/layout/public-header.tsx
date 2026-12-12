@@ -220,8 +220,8 @@ export function PublicHeader() {
               <MiniSculpture pose={shown.pose} className="size-12 text-orange lg:hidden" />
             </span>
             <span className="flex items-center gap-2">
-              <Link href="/about#proposal" onClick={pathname === '/about' ? close : undefined} className="btn border border-charcoal-3 text-on-dark hover:border-on-dark">
-                {t('Төслийн санал', 'Proposal')}
+              <Link href="/about" onClick={pathname === '/about' ? close : undefined} className="btn border border-charcoal-3 text-on-dark hover:border-on-dark">
+                {t('Хакатоны тухай', 'About the event')}
               </Link>
               <Link href={cta.href} onClick={pathname === cta.href ? close : undefined} className="btn btn-primary">
                 {cta.label}

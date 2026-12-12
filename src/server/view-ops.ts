@@ -1,6 +1,7 @@
 // Role-scoped read models for event operations. Same rule as view.ts: nothing outside the caller's scope is
 // serialised. Restricted participant data (health, dietary, emergency, minor arrangements) is only returned
 // to organizers and to crew holding the specific duty, and only the fields that duty needs.
+import { DARKHAN,operation } from '@/lib/darkhan';
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import { aiConfigured, aiUsageToday, MODEL } from './ai';
 import { RUBRIC_VERSION } from './ai-review';
@@ -40,6 +41,10 @@ export async function publicOps() {
     stage: { message: st.stageMessage, countdownTo: st.countdownTo?.toISOString() ?? null, announcements: ann.map((a) => ({ id: a.id, title: a.title, body: a.body, at: fmtTime(a.publishedAt) })) },
     schedulePublished: st.schedulePublished,
     schedule: (st.schedulePublished ? schedule : []).map((x) => ({ id: x.id, startsAt: x.startsAt, titleMn: x.titleMn, titleEn: x.titleEn })),
+    logos:(await db.select({details:s.osLogos.details}).from(s.osLogos).where(eq(s.osLogos.eventId,DARKHAN))).flatMap(({details})=>{
+      const result=operation.safeParse(details);
+      return result.success&&result.data.action==='logo'&&result.data.approved?[result.data]:[];
+    }).sort((a,b)=>a.position-b.position),
     sponsors,
     qa,
     results: st.resultsPublished ? await awardsView(db) : [],

@@ -1,3 +1,5 @@
+import {balance} from './darkhan-mentors';
+import { DARKHAN,display } from '@/lib/darkhan';
 import { and, asc, count, desc, eq, gt, isNotNull } from 'drizzle-orm';
 import type { z } from 'zod';
 import { l } from '@/lib/i18n/core';
@@ -20,14 +22,14 @@ async function settings(tx: Tx, id: string) {
   return row;
 }
 
-async function participant(tx: Tx, eventId: string, userId: string) {
+export async function participant(tx: Tx, eventId: string, userId: string) {
   const [record] = await tx.select({ status: s.osApplications.status }).from(s.osApplications).where(and(
     eq(s.osApplications.eventId, eventId), eq(s.osApplications.userId, userId),
   ));
   if (record?.status !== 'accepted') throw forbidden();
 }
 
-async function myTeam(tx: Tx, eventId: string, userId: string) {
+export async function myTeam(tx: Tx, eventId: string, userId: string) {
   const [record] = await tx.select({ team: s.osTeams }).from(s.osTeamMembers).innerJoin(s.osTeams, and(
     eq(s.osTeamMembers.teamId, s.osTeams.id), eq(s.osTeamMembers.eventId, s.osTeams.eventId),
   )).where(and(eq(s.osTeamMembers.eventId, eventId), eq(s.osTeamMembers.userId, userId)));
@@ -55,10 +57,13 @@ export async function createTeam(tx: Tx, actor: Actor, eventId: string, data: z.
   await settings(tx, eventId);
   await participant(tx, eventId, actor.id);
   if (await myTeam(tx, eventId, actor.id)) throw conflict('already_on_team', 'Та багт бүртгэлтэй байна.', 'You already belong to a team.');
+  if(eventId===DARKHAN && !display.safeParse(data.name).success)throw forbidden();
   const [team] = await tx.insert(s.osTeams).values({ ...data, eventId, captainId: actor.id }).onConflictDoNothing().returning();
   if (!team) throw conflict('team_name', 'Багийн нэр ашиглагдаж байна.', 'That team name is already in use.');
+  await tx.delete(s.osRequests).where(and(eq(s.osRequests.eventId,eventId),eq(s.osRequests.userId,actor.id)));
   await tx.insert(s.osTeamMembers).values({ eventId, teamId: team.id, userId: actor.id });
   await tx.insert(s.osAudit).values({ ...scope, actorId: actor.id, action: 'team_created', subject: team.id });
+  if(eventId===DARKHAN)await balance(tx);
   return team;
 }
 
@@ -78,6 +83,10 @@ export async function invite(tx: Tx, actor: Actor, eventId: string, data: z.infe
   const [old] = await tx.select().from(s.osTeamInvites).where(and(eq(s.osTeamInvites.eventId, eventId),
     eq(s.osTeamInvites.teamId, data.teamId), eq(s.osTeamInvites.userId, data.userId)));
   if (old?.state === 'pending' && old.expiresAt > new Date()) return old;
+  if(eventId===DARKHAN){
+    const [request]=await tx.delete(s.osRequests).where(and(eq(s.osRequests.eventId,eventId),eq(s.osRequests.teamId,data.teamId),eq(s.osRequests.userId,data.userId))).returning();
+    if(!request)throw forbidden();
+  }
   const expiresAt = new Date(Date.now() + 7 * 86400_000);
   const [row] = await tx.insert(s.osTeamInvites).values({ ...data, eventId, expiresAt }).onConflictDoUpdate({
     target: [s.osTeamInvites.eventId, s.osTeamInvites.teamId, s.osTeamInvites.userId], set: { expiresAt, state: 'pending' },
@@ -114,6 +123,7 @@ export async function answerInvite(tx: Tx, actor: Actor, eventId: string, data: 
     const [used] = await tx.select({ n: count() }).from(s.osTeamMembers)
       .where(and(eq(s.osTeamMembers.eventId, eventId), eq(s.osTeamMembers.teamId, row.teamId)));
     if (used.n >= cfg.maxTeamSize) throw conflict('team_full', 'Баг дүүрсэн байна.', 'The team is full.');
+    await tx.delete(s.osRequests).where(and(eq(s.osRequests.eventId,eventId),eq(s.osRequests.userId,actor.id)));
     await tx.insert(s.osTeamMembers).values({ eventId, teamId: row.teamId, userId: actor.id });
   }
   await tx.update(s.osTeamInvites).set({ state }).where(key);
@@ -135,8 +145,18 @@ export async function readProject(tx: Tx, actor: Actor, eventId: string) {
 
 export async function saveProject(tx: Tx, actor: Actor, eventId: string, input: z.infer<typeof projectUpdate>) {
   const scope = await eventScope(tx, eventId);
-  await settings(tx, eventId);
+  const cfg = await settings(tx, eventId);
   const { team, current } = await ownProject(tx, actor, eventId);
+  if (eventId === DARKHAN) {
+    if (cfg.lifecycle !== 'EVENT_LIVE' || !cfg.submissionsApproved || cfg.submissionsLocked ||
+        (cfg.submissionDeadline && cfg.submissionDeadline <= new Date())) throw forbidden();
+    if (current?.booth) {
+      const [assigned] = await tx.select({ id: s.osAssignments.id }).from(s.osAssignments)
+        .where(eq(s.osAssignments.projectId, current.id)).limit(1);
+      if (assigned) throw conflict('pinned', 'Шүүгч томилсон тул төслийг өөрчлөх боломжгүй.', 'Project assigned for judging.');
+    }
+  }
+  if(eventId===DARKHAN && (!display.safeParse(input.title).success || /@|(?:\d[ -]*){8}/.test(input.summary)))throw forbidden();
   const { expectedRevision, ...draft } = input;
   if ((current?.revision ?? 0) !== expectedRevision) throw conflict('stale_revision', 'Төслийг дахин ачаална уу.', 'Reload the project.');
   const values = { ...draft, revision: expectedRevision + 1, updatedAt: new Date() };
@@ -166,8 +186,17 @@ export async function submitProject(tx: Tx, actor: Actor, eventId: string, revis
   const [old] = await tx.select().from(s.osSubmissions).where(and(eq(s.osSubmissions.projectId, current.id), eq(s.osSubmissions.revision, revision)));
   if (old) return old;
   if (current.revision !== revision) throw conflict('stale_revision', 'Төслийг дахин ачаална уу.', 'Reload the project.');
-  if (!cfg.submissionsApproved || cfg.submissionsLocked || (cfg.submissionDeadline && cfg.submissionDeadline <= new Date())) {
+  if ((eventId===DARKHAN && cfg.lifecycle!=='EVENT_LIVE') || !cfg.submissionsApproved || cfg.submissionsLocked || (cfg.submissionDeadline && cfg.submissionDeadline <= new Date())) {
     throw conflict('submissions_closed', 'Төсөл хүлээн авах хугацаа дууссан.', 'Submissions are closed.');
+  }
+  if(eventId===DARKHAN && current.booth){
+    const [pinned]=await tx.select({id:s.osAssignments.id}).from(s.osAssignments).where(eq(s.osAssignments.projectId,current.id)).limit(1);
+    if(pinned)throw conflict('pinned','Шүүгч томилсон тул төслийг өөрчлөх боломжгүй.','Project assigned for judging.');
+  }
+  if(!current.booth){
+    const booth=cfg.lastBooth+1;
+    await tx.update(s.eventSettings).set({lastBooth:booth}).where(eq(s.eventSettings.eventId,eventId));
+    await tx.update(s.osProjects).set({booth}).where(eq(s.osProjects.id,current.id));
   }
   const [row] = await tx.insert(s.osSubmissions).values({
     projectId: current.id, revision, snapshot: { title: current.title, summary: current.summary }, submittedBy: actor.id,

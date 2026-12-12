@@ -5,6 +5,7 @@
 //   live  — state comes from GET /api/state (role-scoped, from PostgreSQL); actions POST to /api/actions.
 //           If the server cannot be reached the store reports an error; it NEVER falls back to fictional data.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { usePathname } from 'next/navigation';
 import { LIVE } from '@/lib/app-mode';
 import { l } from '@/lib/i18n/core';
 import type { LiveExtra } from '@/server/view';
@@ -59,6 +60,8 @@ function readStored(): { state: DemoState | null; corrupted: boolean } {
 const OFFLINE = l('Сервертэй холбогдож чадсангүй. Өгөгдөл хадгалагдаагүй — дахин оролдоно уу.', 'Could not reach the server. Nothing was saved — please try again.');
 
 export function DemoStoreProvider({ children }: { children: ReactNode }) {
+  const pathname=usePathname();
+  const standalone=pathname==='/staff'||pathname==='/event'||pathname?.startsWith('/results/');
   const [box, setBox] = useState(() => ({ state: LIVE ? emptyState() : createSeed(), hydrated: false, recovered: false }));
   const [session, setSession] = useState<{ user: LiveUser | null; extra: LiveExtra | null; offline: boolean }>({ user: null, extra: null, offline: false });
   const { state, hydrated, recovered } = box;
@@ -127,7 +130,7 @@ export function DemoStoreProvider({ children }: { children: ReactNode }) {
 
   // ── live driver: load, then keep fresh (focus + a slow poll while the tab is visible) ──
   useEffect(() => {
-    if (!LIVE) return;
+    if (!LIVE || standalone) return;
     // Initial load from the server (external system); state is set when the response arrives.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void refresh();
@@ -138,7 +141,7 @@ export function DemoStoreProvider({ children }: { children: ReactNode }) {
       window.clearInterval(timer);
       window.removeEventListener('focus', onFocus);
     };
-  }, [refresh]);
+  }, [refresh,standalone]);
 
   const run = useCallback(
     (t: Transition) => {

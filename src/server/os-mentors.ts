@@ -1,3 +1,5 @@
+import {DARKHAN} from '@/lib/darkhan';
+import {activeMentor} from './darkhan-mentors';
 import { and, asc, eq, gt, inArray, isNotNull, isNull, lt, ne } from 'drizzle-orm';
 import type { z } from 'zod';
 import { l } from '@/lib/i18n/core';
@@ -25,6 +27,7 @@ function mentorEligible(mentorId: string | typeof slots.mentorId | typeof s.osMe
 }
 
 async function isMentor(tx: Tx, actor: Actor, eventId: string) {
+  if(eventId===DARKHAN)return activeMentor(tx,actor);
   return actor.mfa && !!(await tx.select({ id: s.users.id }).from(s.scopedRoleGrants)
     .innerJoin(s.users, eq(s.scopedRoleGrants.userId, s.users.id)).where(mentorEligible(actor.id, eventId)).limit(1))[0];
 }

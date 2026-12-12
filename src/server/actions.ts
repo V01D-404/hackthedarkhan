@@ -160,6 +160,7 @@ export const ACTIONS = {
     }),
     async run({ user, tx }, { input }) {
       const settings = await lockSettings(tx);
+      if (process.env.NEXT_PUBLIC_HTD_2027 === '1' || process.env.HTD_DARKHAN_HANDOVER === 'approved') throw forbidden();
       const [existing] = await tx.select().from(s.applications).where(and(eq(s.applications.eventId, EVENT_ID), eq(s.applications.userId, user.id)));
       if (existing?.status === 'accepted') return { message: l('Таны бүртгэл баталгаажсан.', 'You are registered.') };
       if (!enrollmentEnabled() || !eventApplicationsEnabled(settings) || (settings.lifecycle !== 'REGISTRATION_OPEN' && !(settings.lifecycle === 'INTERNAL_TESTING' && !hosted() && process.env.HTD_ENROLLMENT === 'local-test'))) {

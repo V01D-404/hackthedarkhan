@@ -1,3 +1,4 @@
+import { discord,skills } from "./darkhan";
 import { z } from 'zod';
 
 export const scopedRoles = ['founder', 'super_admin', 'admin', 'organizer', 'judge', 'mentor', 'participant', 'moderator', 'volunteer', 'sponsor'] as const;
@@ -28,15 +29,15 @@ export const formInput = z.object({
   open: z.boolean(),
 }).strict();
 export const applicationInput = z.object({
-  revision: z.number().int().min(1), acceptedPolicy: z.literal(true), adult: z.literal(true),
+  discord,revision: z.number().int().min(1), acceptedPolicy: z.literal(true), adult: z.boolean(),
   answers: z.record(z.string().regex(/^[a-z][a-z0-9_-]{0,39}$/), z.string().trim().max(500))
     .refine(a => Object.keys(a).length <= 30),
 }).strict();
 export const reviewInput = z.object({
-  userId: itemId, status: z.enum(['accepted', 'waitlist', 'rejected']),
+  verified: z.literal(true).optional(), userId: itemId, status: z.enum(['accepted', 'waitlist', 'rejected']),
 }).strict();
 
-export const teamInput = z.object({ name: z.string().trim().min(2).max(80), recruiting: z.boolean() }).strict();
+export const teamInput = z.object({ name: z.string().trim().min(2).max(80), recruiting: z.boolean(), skill:z.enum(skills).optional() }).strict();
 export const invitationInput = z.object({ teamId: itemId, userId: itemId }).strict();
 export const invitationResponse = z.object({ invitationId: itemId, accept: z.boolean() }).strict();
 export const projectInput = z.object({
@@ -70,8 +71,8 @@ export const evaluationInput = z.object({
 }).strict();
 export const conflictInput = z.object({ assignmentId: itemId, reason: z.string().trim().min(1).max(1000) }).strict();
 export const correctionInput = z.object({ assignmentId: itemId, reason: z.string().trim().min(1).max(1000) }).strict();
-export const roundStateInput = z.object({ roundId: itemId, state: z.enum(['open', 'published']) }).strict();
-export type PublishedRank = { rank: number; projectId: string; title: string; score: number; evaluations: number };
+export const roundStateInput = z.object({ publicationApproved:z.literal(true).optional(), roundId: itemId, state: z.enum(['open', 'published']) }).strict();
+export type PublishedRank = { team?: string; rank: number; projectId: string; title: string; score: number; evaluations: number };
 
 export const mentorProfileInput = z.object({
   bio: z.string().trim().min(1).max(1200),

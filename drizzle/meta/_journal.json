@@ -141,6 +141,27 @@
       "when": 1796632823576,
       "tag": "0019_attachment_account_retention",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797100000000,
+      "tag": "0020_darkhan_portal",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797101000000,
+      "tag": "0021_mentor_intake",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797102000000,
+      "tag": "0022_staff_access",
+      "breakpoints": true
     }
   ]
 }
