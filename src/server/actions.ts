@@ -10,6 +10,7 @@ import { l } from '@/lib/i18n/core';
 import { enrollmentEnabled, eventApplicationsEnabled, hosted } from './access-policy';
 import { activeTeam, conflict, count, def, dutiesOf, lockSettings, myApplication, nameOf, notify, settingsOf, type ActionDef, type ActionResult, type Ctx } from './action-kit';
 import { OPS_ACTIONS } from './actions-ops';
+import { TEAM_RECRUITING_ACTIONS } from './team-recruiting';
 import { audit } from './audit';
 import { approvedEnrollmentPolicies, finalizeEnrollment, policyVersion, requestGuardianConsent } from './enrollment';
 import { managedAccount, securityChange } from './user-management';
@@ -870,8 +871,8 @@ export const ACTIONS = {
   }),
 };
 
-Object.assign(ACTIONS, OPS_ACTIONS);
-type AllActions = typeof ACTIONS & typeof OPS_ACTIONS;
+Object.assign(ACTIONS, OPS_ACTIONS, TEAM_RECRUITING_ACTIONS);
+type AllActions = typeof ACTIONS & typeof OPS_ACTIONS & typeof TEAM_RECRUITING_ACTIONS;
 export type ActionType = keyof AllActions;
 export const isActionType = (t: string): t is ActionType => Object.prototype.hasOwnProperty.call(ACTIONS, t);
 const REGISTRY = ACTIONS as unknown as Record<ActionType, ActionDef<unknown>>;

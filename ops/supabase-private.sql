@@ -24,7 +24,7 @@ BEGIN
     'oauth_accounts', 'participant_sensitive', 'participant_tickets', 'project_submissions', 'projects',
     'qa_posts', 'rate_limits', 'schedule_items', 'school_invitations', 'sessions',
     'sponsor_deliverables', 'sponsors', 'submission_assets', 'support_requests', 'team_invitations',
-    'team_memberships', 'teams', 'tracks', 'user_duties', 'user_profiles',
+    'team_join_requests', 'team_memberships', 'teams', 'tracks', 'user_duties', 'user_profiles',
     'user_roles', 'users', 'venue_tables', 'workspace_sessions'
   ] LOOP
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC, anon, authenticated, service_role', table_name);

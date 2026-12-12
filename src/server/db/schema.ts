@@ -381,6 +381,8 @@ export const teams = pgTable(
     createdBy: text('created_by').references(() => users.id, { onDelete: 'set null' }),
     /** Short code a teammate can enter in the registration form. */
     joinCode: text('join_code'),
+    recruiting: boolean('recruiting').notNull().default(false),
+    recruitingSkills: jsonb('recruiting_skills').$type<string[]>().notNull().default([]),
     tableId: text('table_id'),
     formedBy: text('formed_by').notNull().default('participants'), // participants | matching
     createdAt: createdAt(),
@@ -391,6 +393,17 @@ export const teams = pgTable(
     uniqueIndex('teams_table_uq').on(t.tableId),
   ],
 );
+
+export const teamJoinRequests = pgTable('team_join_requests', {
+  teamId: text('team_id').notNull().references(() => teams.id, { onDelete: 'cascade' }),
+  applicationId: text('application_id').notNull().references(() => applications.id, { onDelete: 'cascade' }),
+  status: text('status').$type<'pending' | 'invited' | 'declined' | 'withdrawn'>().notNull().default('pending'),
+  createdAt: createdAt(),
+}, (t) => [
+  primaryKey({ columns: [t.teamId, t.applicationId] }),
+  index('team_join_requests_application_idx').on(t.applicationId),
+  check('team_join_requests_status_check', inList('status', ['pending', 'invited', 'declined', 'withdrawn'])),
+]);
 
 export const venueTables = pgTable('venue_tables', {
   id: id(),

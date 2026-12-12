@@ -9,6 +9,7 @@ import { approvedEnrollmentPolicies, policyVersion as currentPolicyVersion } fro
 import { hasRole, type SessionUser } from './auth/session';
 import { EVENT_ID, getDb, schema } from './db/client';
 import type { Lifecycle, Role } from './db/schema';
+import { teamRecruitingView, type TeamRecruitingView } from './team-recruiting';
 
 const hm = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Ulaanbaatar' });
 export const fmtTime = (d: Date | null | undefined) => (d ? hm.format(d) : null);
@@ -41,6 +42,7 @@ export interface LiveExtra {
   /** Organizer only: guardian-consent state per application id. */
   consent?: Record<string, { guardian: boolean; verified: boolean; guardianName: string; guardianContact: string }>;
   fixtureCount?: number;
+  teamRecruiting?: TeamRecruitingView;
 }
 
 export async function getSettings() {
@@ -287,6 +289,7 @@ export async function buildView(user: SessionUser | null): Promise<{ state: Demo
       id: track.id, name: track.name, nameEn: track.nameEn, archived: track.archived, capacity: track.proposedSeats, used: live.filter(({ a }) => a.trackId === track.id && a.status === 'accepted').length,
     })),
     me: null,
+    ...(myApp && { teamRecruiting: await teamRecruitingView(db, myApp, teamRows.find((team) => team.id === myTeamId), settings.maxTeamSize) }),
     announcements: announcements
       .filter((a) => a.audience === 'all' || isOrg || (a.audience === 'builders' && isBuilder) || (a.audience === 'crew' && isCrew) || (a.audience === 'judges' && isJudge))
       .map((a) => ({ id: a.id, title: a.title, body: a.body, audience: a.audience, at: fmtTime(a.publishedAt) ?? '' })),
