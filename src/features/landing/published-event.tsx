@@ -19,8 +19,8 @@ export function LiveEventFacts() {
     <div className="lg:col-span-5 lg:col-start-8">
       <OpsState error={error} loading={!data}>
         {data && <dl className="grid grid-cols-2 border-y border-charcoal bg-cream/70">
-          <div className="min-w-0 px-3 py-4"><dt className="eyebrow text-muted">{t('Хэзээ', 'When')}</dt><dd className="font-display mt-2 break-words text-2xl font-extrabold">{data.facts.dateConfirmed ? data.facts.eventDate : t('Удахгүй зарлана', 'To be announced')}</dd></div>
-          <div className="min-w-0 border-l border-charcoal px-3 py-4"><dt className="eyebrow text-muted">{t('Хаана', 'Where')}</dt><dd className="font-display mt-2 break-words text-2xl font-extrabold">{data.facts.venueConfirmed ? data.facts.venueName : t('Дархан · танхим хүлээгдэж байна', 'Darkhan · venue pending')}</dd></div>
+          <div className="min-w-0 px-3 py-4"><dt className="eyebrow text-muted">{t('Хэзээ', 'When')}</dt><dd className="font-display mt-2 break-words text-2xl font-extrabold">{data.facts.eventDate || t('Удахгүй зарлана', 'To be announced')}{data.facts.eventDate && !data.facts.dateConfirmed && <span className="mt-1 block font-sans text-xs font-semibold text-muted">{t('Урьдчилсан тов', 'Proposed date')}</span>}</dd></div>
+          <div className="min-w-0 border-l border-charcoal px-3 py-4"><dt className="eyebrow text-muted">{t('Хаана', 'Where')}</dt><dd className="font-display mt-2 break-words text-2xl font-extrabold">{data.facts.venueName || t('Дархан · танхим хүлээгдэж байна', 'Darkhan · venue pending')}{data.facts.venueName && !data.facts.venueConfirmed && <span className="mt-1 block font-sans text-xs font-semibold text-muted">{t('Урьдчилсан байршил', 'Proposed venue')}</span>}</dd></div>
         </dl>}
       </OpsState>
     </div>
