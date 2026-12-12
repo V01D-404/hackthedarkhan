@@ -27,6 +27,11 @@ export function PeopleTab({ d, run }: { d: any; run: Run }) {
   };
   return (
     <div className="space-y-5">
+      <Panel title={t('Хувийн мэдээлэлгүй оролцох хүсэлтүүд', 'Participation requests without personal details')}>
+        <Table head={[t('Чиглэл', 'Track'), t('Хүсэлт', 'Requests'), t('Мэдүүлсэн хүний тоо', 'Proposed people')]} empty={t('Хүсэлт хараахан алга.', 'No requests yet.')}
+          rows={(d.anonymousIntake ?? []).map((row: { track: string; requests: number; people: number }) => [<TrackTag key="track" id={row.track as CategoryId} />, row.requests, row.people])} />
+        <p className="mt-2 text-xs text-muted">{t('Эдгээр тоо баталгаажсан оролцогч, суудлын тоо биш.', 'These are not confirmed participant or seat counts.')}</p>
+      </Panel>
       <Panel title={t('Асран хамгаалагчийн зөвшөөрөл — баталгаажуулах', 'Guardian consent — to verify')} eyebrow={t('Суудал зөвхөн баталгаажсаны дараа шалгагдана', 'Seats are checked only after verification')}>
         <Table head={[t('Оролцогч', 'Participant'), t('Асран хамгаалагч', 'Guardian'), t('Холбоосоор', 'By link'), t('Баталгаажуулах', 'Verify')]} empty={t('Хүлээгдэж буй зөвшөөрөл алга.', 'No consents waiting.')}
           rows={pending.map((g) => [
