@@ -34,7 +34,7 @@ const nextConfig: NextConfig = {
   // Vercel always reads .next; locally the targets keep separate folders so both builds can coexist.
   distDir: process.env.VERCEL ? '.next' : live ? '.next' : isStatic ? '.next-static' : '.next-demo',
   pageExtensions: live ? ['live.tsx', 'live.ts', 'tsx', 'ts'] : ['tsx', 'ts'],
-  serverExternalPackages: ['@electric-sql/pglite', 'pg'],
+  serverExternalPackages: ['@electric-sql/pglite', 'pg', 'sharp'],
   ...(isStatic ? { output: 'export' as const, trailingSlash: true } : {}),
   ...(isStatic
     ? {}
@@ -47,6 +47,11 @@ const nextConfig: NextConfig = {
         async headers() {
           return [
             { source: '/:path*', headers: securityHeaders },
+            ...(live && process.env.NEXT_PUBLIC_HTD_2027 === '1' ? [{
+              source: '/event',
+              has: [{ type: 'query' as const, key: 'role', value: 'checkin' }],
+              headers: [{ key: 'Permissions-Policy', value: 'camera=(self), microphone=(), geolocation=(), payment=()' }],
+            }] : []),
             ...(live ? [{ source: '/crew/check-in', headers: [{
               key: 'Permissions-Policy', value: 'camera=(self), microphone=(), geolocation=(), payment=()',
             }] }] : []),

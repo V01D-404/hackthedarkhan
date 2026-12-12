@@ -1,0 +1,124 @@
+.event {
+  overflow-wrap: anywhere;
+  color: var(--color-charcoal);
+}
+.event h1,
+.event h2,
+.event h3 {
+  font-family: var(--font-display);
+  font-weight: 850;
+  line-height: 1.08;
+}
+.event button.secondary {
+  background: transparent;
+}
+.event h1 {
+  font-size: clamp(2.25rem, 5vw, 4rem);
+  margin: 2rem 0;
+}
+.event h2 {
+  font-size: 2rem;
+  margin: 1.25rem 0;
+}
+.event h3 {
+  font-size: 1.5rem;
+  margin: 0.75rem 0;
+}
+.event p {
+  margin: 0.75rem 0;
+}
+.event :where(form, article, details) {
+  border-top: 1px solid var(--color-line-strong);
+  padding-block: 1rem;
+}
+.event label {
+  display: block;
+  font-weight: 600;
+  margin: 0.85rem 0;
+}
+.event :where(input:not([type='checkbox']), select, textarea) {
+  display: block;
+  border: 1px solid currentColor;
+  background: var(--color-paper);
+  width: 100%;
+  padding: 0.75rem;
+  border-radius: 0.4rem;
+  margin-top: 0.4rem;
+  font-size: 1rem;
+}
+.event textarea {
+  min-height: 8rem;
+}
+.event input[type='checkbox'] {
+  width: 1.25rem;
+  height: 1.25rem;
+  vertical-align: middle;
+  accent-color: var(--color-charcoal);
+}
+.event :where(button, summary) {
+  cursor: pointer;
+  font-weight: bold;
+  min-height: 44px;
+}
+.event button {
+  border: 1px solid;
+  padding: 0.65rem 1rem;
+  border-radius: 0.5rem;
+  margin: 0.35rem 0.4rem 0.35rem 0;
+}
+.event button[type='submit'],
+.event button.primary {
+  background: var(--color-orange);
+  color: var(--color-charcoal);
+  border-color: var(--color-charcoal);
+}
+.event :disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.event nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0.5rem;
+}
+.event nav a[aria-current],
+.event nav a:hover {
+  background: var(--color-charcoal);
+  color: var(--color-paper);
+  border-radius: 0.4rem;
+}
+.event .notice {
+  background: var(--color-paper);
+  padding: 1rem;
+  border-left: 4px solid var(--color-orange);
+}
+.event :focus-visible {
+  outline: 3px solid var(--color-cobalt);
+  outline-offset: 3px;
+}
+@media (max-width: 640px) {
+  .event h1 {
+    font-size: 2rem;
+    margin: 0.25rem 0 1rem;
+  }
+  .event h2 {
+    font-size: 1.6rem;
+    margin: 0.7rem 0;
+  }
+  .event aside {
+    padding-top: 0;
+  }
+  .event aside nav {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+  .event aside nav a {
+    flex-shrink: 0;
+  }
+  .event header {
+    padding-block: 0.6rem;
+  }
+}

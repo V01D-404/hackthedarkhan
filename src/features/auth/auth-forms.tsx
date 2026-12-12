@@ -4,6 +4,8 @@
 // Accounts are open to everyone and activated by a link sent to the address; Google Sign-In is offered
 // when the server has it configured. Applying to the hackathon is a separate step inside the platform.
 import { ArrowRight, CircleAlert, KeyRound, LoaderCircle, LogOut, MailCheck, MailWarning, RotateCw, ShieldCheck } from 'lucide-react';
+import {portal} from '@/lib/darkhan';
+import {CodeEntry} from '@/features/event/invite';
 import Image from 'next/image';
 import { safeReturnPath } from '@/lib/safe-return';
 import Link from 'next/link';
@@ -361,6 +363,7 @@ export function RegisterForm() {
   };
   return (
     <Shell eyebrow={t('Платформ', 'Platform')} title={t('Бүртгэл.', 'Join.')} aside={t('Имэйлээ баталгаажуулаад бүртгэлээ ашиглана. Хакатонд оролцох бүртгэл тусдаа нээгдэнэ.', 'Name, email, password — then confirm your email. Applying to the hackathon is a separate step inside the platform.')}>
+      {portal&&!sent&&!inviteOnly&&<CodeEntry/>}
       {sent ? (
         <CheckInbox email={sent.email} delivery={sent.delivery} initialCooldown={sent.cooldown} onBack={() => setSent(null)} />
       ) : (

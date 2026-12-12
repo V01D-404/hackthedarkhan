@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
+import { portal } from '@/lib/darkhan';
 import { SKILLS } from '@/lib/demo/config';
 import { l } from '@/lib/i18n/core';
 import { hashToken } from '@/server/auth/password';
@@ -21,6 +22,7 @@ function rejectOversize(req: Request) {
 // This route never reads session/cookie, name, contact details or remote address.
 // The request code is a capability; only its hash is stored.
 export const POST = handle(async (req) => {
+  if (portal) throw forbidden();
   rejectOversize(req);
   const input = await readJson(req, join);
   const db = await getDb();
