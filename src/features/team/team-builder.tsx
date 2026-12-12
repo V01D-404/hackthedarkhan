@@ -2,6 +2,7 @@
 
 import { LIVE } from '@/lib/app-mode';
 import { LiveNoTeam } from './live-team';
+import { SkillsEditor, TeamRecruiting } from './team-recruiting';
 import { ArrowRight, Check, LogOut, RotateCcw, ShieldAlert, Sparkles, UserPlus, Users, X } from 'lucide-react';
 import { useState } from 'react';
 import { PageHeader } from '@/components/layout/platform-shell';
@@ -75,6 +76,7 @@ function Workspace({ me }: { me: Applicant }) {
   return (
     <div className="grid gap-6 xl:grid-cols-12">
       <div className="order-2 space-y-6 xl:order-1 xl:col-span-8">
+        {LIVE && <TeamRecruiting />}
         {/* Suggestions — explainable, deterministic */}
         <Panel
           id="suggestions"
@@ -233,7 +235,10 @@ function Workspace({ me }: { me: Applicant }) {
       </div>
 
       <div className="order-1 xl:order-2 xl:col-span-4">
-        <div className="space-y-6 xl:sticky xl:top-[136px]">{team ? <Roster /> : LIVE ? <LiveNoTeam me={me} /> : <NoTeam me={me} />}</div>
+        <div className="space-y-6 xl:sticky xl:top-[136px]">
+          {LIVE && <SkillsEditor key={me.skills.join('|')} skills={me.skills} />}
+          {team ? <Roster /> : LIVE ? <LiveNoTeam me={me} /> : <NoTeam me={me} />}
+        </div>
       </div>
     </div>
   );

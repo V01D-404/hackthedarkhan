@@ -13,6 +13,7 @@ import { useToast } from '@/components/ui/toast';
 import { TicketCard } from '@/features/ticket/ticket-card';
 import { A, type ApplicationForm } from '@/lib/demo/actions';
 import { AGE_BANDS, CATEGORIES, EXPERIENCE, SKILLS } from '@/lib/demo/config';
+import { SkillsEditor } from '@/features/team/team-recruiting';
 import { currentApplicant } from '@/lib/demo/selectors';
 import { useDemo } from '@/lib/demo/store';
 import { validateApplication } from '@/lib/demo/transitions';
@@ -68,6 +69,7 @@ export function LiveApply() {
               )}
             </Panel>
           )}
+          {['accepted', 'review', 'waitlist'].includes(me.status) && <SkillsEditor key={me.skills.join('|')} skills={me.skills} />}
           {me.ticketToken && <TicketCard applicant={me} />}
         </div>
         {me.status === 'accepted' && (
