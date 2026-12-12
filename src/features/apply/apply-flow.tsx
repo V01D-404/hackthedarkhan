@@ -2,6 +2,7 @@
 
 import { LIVE } from '@/lib/app-mode';
 import { LiveApply } from './live-apply';
+import { AnonymousApply } from './anonymous-apply';
 import { ArrowLeft, ArrowRight, CircleAlert, Info, Send, Sparkles, Users } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -66,18 +67,19 @@ function Fieldset({ legend, hint, error, id, children }: { legend: ReactNode; hi
 }
 
 export function ApplyFlow() {
-  const { state } = useDemo();
+  const { state, extra, user } = useDemo();
   const { t } = useLang();
   const me = currentApplicant(state);
+  const withoutPersonalData = LIVE && extra?.lifecycle === 'INTERNAL_TESTING' && !extra.applicationsOpen && !me;
   return (
     <>
       <PageHeader
         eyebrow={LIVE ? t('Оролцогч', 'Participant') : t('Өргөдөл гаргагч', 'Applicant')}
         status={<DemoTag />}
         title={LIVE ? t('Хакатоны бүртгэл', 'Event registration') : t('Бүртгэлийн загвар', 'Application mock-up')}
-        lede={LIVE ? t('Эвентэд зайлшгүй хэрэгтэй мэдээллийг л асууна. Төрсөн огноо, регистрийн дугаар асуухгүй. Эрүүл мэнд, яаралтай холбоо барих мэдээлэл хязгаарлагдмал хадгалагдана.', 'Only what the event needs. No date of birth or ID number. Health and emergency details are stored with restricted access.') : t('Бодит бүртгэл биш. Нэр, утас, имэйл, сургуулийн нэр зэрэг хувийн мэдээлэл огт асуухгүй — зөвхөн бэлэн зохиомол сонголтууд.', 'Not a real registration. It never asks for personal data such as name, phone, email or school name — only preset fictional choices.')}
+        lede={withoutPersonalData ? t('Нэр, имэйл, утас, сургууль асуухгүй. Оролцох хүсэлтээ илгээгээд дараа нь багийн ур чадвараа сонгоорой.', 'No name, email, phone, or school is requested. Send a participation request, then choose your team skills.') : LIVE ? t('Эвентэд зайлшгүй хэрэгтэй мэдээллийг л асууна. Төрсөн огноо, регистрийн дугаар асуухгүй. Эрүүл мэнд, яаралтай холбоо барих мэдээлэл хязгаарлагдмал хадгалагдана.', 'Only what the event needs. No date of birth or ID number. Health and emergency details are stored with restricted access.') : t('Бодит бүртгэл биш. Нэр, утас, имэйл, сургуулийн нэр зэрэг хувийн мэдээлэл огт асуухгүй — зөвхөн бэлэн зохиомол сонголтууд.', 'Not a real registration. It never asks for personal data such as name, phone, email or school name — only preset fictional choices.')}
       />
-      <StoreGate>{LIVE ? <LiveApply /> : me ? <ApplyResult /> : <ApplyForm />}</StoreGate>
+      <StoreGate>{withoutPersonalData ? <AnonymousApply /> : LIVE ? user ? <LiveApply /> : <ButtonLink href="/login?next=%2Fapply" variant="primary">{t('Нэвтэрч үргэлжлүүлэх', 'Sign in to continue')}</ButtonLink> : me ? <ApplyResult /> : <ApplyForm />}</StoreGate>
     </>
   );
 }

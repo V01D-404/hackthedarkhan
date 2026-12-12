@@ -219,7 +219,7 @@ export function PlatformShell({ children }: { children: ReactNode }) {
             <p className="flex min-w-0 items-center gap-2">
               {LIVE ? (
                 <>
-                  <span className="shrink-0 rounded-xs bg-orange px-1.5 py-0.5 font-mono text-[10.5px] font-bold tracking-[0.08em] whitespace-nowrap text-charcoal uppercase">{t(lifecycleLabel(extra?.lifecycle))}</span>
+                  <span className="shrink-0 rounded-xs bg-orange px-1.5 py-0.5 font-mono text-[10.5px] font-bold tracking-[0.08em] whitespace-nowrap text-charcoal uppercase">{pathname === '/apply' && extra?.lifecycle === 'INTERNAL_TESTING' ? t('Оролцох хүсэлт нээлттэй', 'Participation requests open') : t(lifecycleLabel(extra?.lifecycle))}</span>
                   <span className="hidden truncate text-on-dark-muted sm:inline">
                     {user?.isFixture ? t('Зохиомол туршилтын бүртгэл · бодит оролцогч биш', 'Fictional test account · not a real participant') : t('Огноо, байршил баталгаажаагүй', 'Date and venue not confirmed')}
                   </span>
@@ -332,7 +332,7 @@ export function PlatformShell({ children }: { children: ReactNode }) {
           {!LIVE && <p className="mt-6 border-t border-line px-2 pt-4 text-xs leading-5 text-muted">{t('Дүр солих нь нэвтрэлт биш — танилцуулгын симуляц.', 'Switching roles is not a login — it is a presentation simulation.')}</p>}
         </aside>
         <main id="main" tabIndex={-1} className="min-w-0 flex-1 py-6 outline-none lg:py-8">
-          <PageEnter>{LIVE ? <LiveGate ws={ws}>{children}</LiveGate> : children}</PageEnter>
+          <PageEnter>{LIVE && pathname !== '/apply' ? <LiveGate ws={ws}>{children}</LiveGate> : children}</PageEnter>
           <TourSpacer />
         </main>
       </div>

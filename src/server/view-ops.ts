@@ -225,6 +225,7 @@ export async function organizerOps(user: SessionUser) {
     ai: { configured: aiConfigured(), models: { guide: MODEL.guide, matching: MODEL.matching, review: MODEL.review }, usage: await aiUsageToday() },
     stats: { education: await stat('education'), organization: await stat('organization'), province: await stat('province'), track: await stat('track_id'), band: await stat('age_band'), size: await stat('tshirt_size'), food: await stat('food_preference') },
     registrations, guardians,
+    anonymousIntake: rows<{ track: string; requests: number; people: number }>(await db.execute(sql`select track_id as track, count(*)::int as requests, sum(team_size)::int as people from anonymous_event_intake group by track_id order by track_id`)),
     matching: {
       session: session ? { id: session.id, status: session.status, poolSize: session.poolSize, aiRanked: session.aiRanked, at: fmtTime(session.createdAt) } : null,
       proposals: proposals.map((p) => ({ id: p.id, track: p.trackId, band: p.ageBand, score: p.score, status: p.status, rationaleMn: p.rationaleMn, rationaleEn: p.rationaleEn, memberIds: p.memberIds, answers: Object.fromEntries(responses.filter((r) => r.proposalId === p.id).map((r) => [r.applicationId, r.response])) })),

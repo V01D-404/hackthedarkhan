@@ -14,7 +14,7 @@ DO $$
 DECLARE table_name text;
 BEGIN
   FOREACH table_name IN ARRAY ARRAY[
-    'ai_reviews', 'announcements', 'application_status_history', 'applications', 'audit_logs',
+    'ai_reviews', 'announcements', 'anonymous_event_intake', 'application_status_history', 'applications', 'audit_logs',
     'auth_tokens', 'awards', 'budget_lines', 'certificates', 'check_in_records',
     'consent_records', 'content_reports', 'data_requests', 'dismissed_suggestions', 'email_outbox',
     'enrollment_drafts', 'equipment', 'equipment_loans', 'event_policies', 'event_settings',

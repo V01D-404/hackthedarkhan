@@ -78,6 +78,13 @@
       "when": 1796623000000,
       "tag": "0010_team_recruiting",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796623010000,
+      "tag": "0011_anonymous_event_intake",
+      "breakpoints": true
     }
   ]
 }
