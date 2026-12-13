@@ -88,8 +88,12 @@ async function main() {
   }
   const fit = async (p: Page) =>
     assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'page overflow');
-  const click = async (p: Page, text: string) =>
-    p.getByText(text, { exact: true }).filter({ visible: true }).first().click();
+  // Prefer a real button with that name: workspace titles can repeat an action label (e.g. «Ирц бүртгэх»).
+  const click = async (p: Page, text: string) => {
+    const button = p.getByRole('button', { name: text, exact: true }).filter({ visible: true });
+    if (await button.count()) return button.first().click();
+    return p.getByText(text, { exact: true }).filter({ visible: true }).first().click();
+  };
   const save = async (p: Page, name: string) => {
     const response = p.waitForResponse((r) => r.request().method() !== 'GET' && r.url().includes('/api/v2/'));
     await click(p, name);
