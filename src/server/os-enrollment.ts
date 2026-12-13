@@ -13,6 +13,16 @@ import { can, requirePermission, resolveScope, type Actor } from './os-access';
 
 const conflict = (code: string, mn: string, en: string) => new HttpError(409, l(mn, en), code);
 const closed = () => conflict('enrollment_closed', 'Элсэлт хаалттай байна.', 'Enrollment is closed.');
+/** Fixed HTD 2027 rule: at most 8 confirmed students per school, whatever a stored setting says. */
+export const SCHOOL_LIMIT = 8;
+export const schoolKey = (name: string) => name.trim().toLowerCase().replace(/\s+/g, ' ');
+const schoolCap = (limit: number | null) => Math.min(limit ?? SCHOOL_LIMIT, SCHOOL_LIMIT);
+
+/** Approved eligible general-education schools. An empty list means no school can be verified. */
+export async function approvedSchools(tx: Tx, id: string) {
+  return tx.select({ key: s.osSchools.key, name: s.osSchools.name }).from(s.osSchools)
+    .where(eq(s.osSchools.eventId, id)).orderBy(asc(s.osSchools.name));
+}
 
 async function eventForEnrollment(tx: Tx, id: string) {
   // The legacy event already has a guardian-consent workflow and a single capacity ledger.
@@ -39,6 +49,8 @@ export async function approvedEvent(tx:Tx,version:string) {
   const [legacy]=await tx.select({id:s.applications.id}).from(s.applications).where(eq(s.applications.eventId,EVENT_ID)).limit(1);
   if(legacy)return false;
   const [base]=await tx.select().from(s.eventSettings).where(eq(s.eventSettings.eventId,EVENT_ID));
+  // Builder eligibility cannot be checked without an approved school list.
+  if(!(await approvedSchools(tx,DARKHAN)).length)return false;
   return base?.lifecycle==='REGISTRATION_CLOSED' && !!base.eventApplicationsApproved && base.venueConfirmed && base.dateConfirmed &&
     version===policyVersion() && (await approvedEnrollmentPolicies(tx)).length===3;
 }
@@ -49,14 +61,14 @@ async function withinQueue(tx:Tx, settings:Awaited<ReturnType<typeof lockedSetti
     .where(and(eq(s.osApplications.eventId,DARKHAN),inArray(s.osApplications.status,['submitted','accepted','waitlist']),
       sql`${s.osApplications.queueNo} < ${position}`)).orderBy(s.osApplications.queueNo);
   const bySchool=new Map<string,number>();
+  const cap=schoolCap(settings.limit);
   let eligible=0;
-  const key=(name:string)=>name.trim().toLowerCase().replace(/\s+/g,' ');
   for(const row of previous){
-    const k=key(row.school), n=bySchool.get(k)??0;
-    if(n<(settings.limit??150)){bySchool.set(k,n+1);eligible++}
-    if(eligible>=150)return false;
+    const k=schoolKey(row.school), n=bySchool.get(k)??0;
+    if(n<cap){bySchool.set(k,n+1);eligible++}
+    if(eligible>=settings.capacity)return false;
   }
-  return (bySchool.get(key(school))??0)<(settings.limit??150);
+  return (bySchool.get(schoolKey(school))??0)<cap;
 }
 
 export async function publicForm(id: string) {
@@ -117,9 +129,18 @@ export async function submitApplication(tx: Tx, actor: Actor, id: string, input:
     if(actor.founder||actor.grants.some(g=>g.role==='super_admin')||actor.grants.some(g=>(g.eventId===id||g.organizationId===scope.organizationId)&&g.role!=='participant'))throw forbidden();
     const [mentor]=await tx.select({user:s.osMentorIntake.userId}).from(s.osMentorIntake).where(and(eq(s.osMentorIntake.eventId,id),eq(s.osMentorIntake.userId,actor.id)));
     if(mentor)throw forbidden();
+    // Builders are under-18 general-education students only. Adults may apply as mentors instead.
+    if(input.adult)throw bad(l('Builder-ээр зөвхөн 18 нас хүрээгүй ЕБС-ийн сурагч бүртгүүлнэ. Насанд хүрсэн бол менторын хүсэлт гаргана уу.',
+      'Only students under 18 may apply as Builders. Adults can apply as mentors.'),'builder_age');
     const parsed=learner.safeParse(input.answers);
     if(!parsed.success)throw bad(l('Мэдээллээ шалгана уу.', 'Check the application.'));
     input.answers=parsed.data;
+    const schools=await approvedSchools(tx,id);
+    if(schools.length){
+      const match=schools.find(x=>x.key===schoolKey(parsed.data.school));
+      if(!match)throw bad(l('Сургуулиа батлагдсан жагсаалтаас сонгоно уу.','Choose an approved school.'),'school_not_eligible');
+      input.answers={...parsed.data,school:match.name};
+    } else if(hosted()) throw closed();
   } else if (!input.adult) throw forbidden();
   const questions = new Map(current.questions.map(q => [q.id, q]));
   for (const [key, answer] of Object.entries(input.answers)) {
@@ -177,6 +198,10 @@ export async function reviewApplication(tx: Tx, actor: Actor, id: string, input:
     if (!enrollmentEnabled() || !['REGISTRATION_OPEN', 'REGISTRATION_CLOSED'].includes(settings.phase)) throw closed();
     if(id===DARKHAN){
       if(!input.verified || !await approvedEvent(tx,before.policyVersion))throw forbidden();
+      if(before.adult!==false)throw bad(l('Насанд хүрсэн хүнийг Builder-ээр батлах боломжгүй.','Adults cannot be admitted as Builders.'),'builder_age');
+      const [same]=await tx.select({n:count()}).from(s.osApplications).where(and(eq(s.osApplications.eventId,id),
+        eq(s.osApplications.status,'accepted'),eq(s.osApplications.schoolKey,schoolKey(before.answers.school))));
+      if(same.n>=schoolCap(settings.limit))throw conflict('school_limit','Энэ сургуулийн 8 суудал дүүрсэн.','This school already has 8 admitted students.');
       if(!await withinQueue(tx,settings,before.answers.school,before.queueNo!))throw conflict('capacity_full','Хүлээлгийн дараалалтай байна.', 'Waitlisted.');
     }
     const [used] = await tx.select({ n: count() }).from(s.osApplications)
@@ -198,7 +223,7 @@ export async function reviewApplication(tx: Tx, actor: Actor, id: string, input:
         .where(and(eq(s.osTeams.eventId, id), eq(s.osTeams.id, membership.teamId), eq(s.osTeams.captainId, input.userId)));
     }
   }
-  await tx.insert(s.osAudit).values({ ...scope, actorId: actor.id, detail:id===DARKHAN && input.status==='accepted'?(before.adult?'adult_verified':'guardian_verified_offline'):null, action: 'application_' + input.status, subject: input.userId });
+  await tx.insert(s.osAudit).values({ ...scope, actorId: actor.id, detail:id===DARKHAN && input.status==='accepted'?'guardian_verified_offline':null, action: 'application_' + input.status, subject: input.userId });
   return row;
 }
 

@@ -1,4 +1,4 @@
-import { and, count, eq, isNotNull, isNull } from 'drizzle-orm';
+import { and, count, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
 import { DARKHAN as eventId, type Operation, stations } from '@/lib/darkhan';
 import { l } from '@/lib/i18n/core';
 import { schema as s, type Tx } from './db/client';
@@ -8,6 +8,7 @@ import { eventNotice } from './os-notifications';
 import { activeMentor, applyMentor, maxLoad, loadError } from './darkhan-mentors';
 import { rolesFor } from './darkhan-access';
 import { myTeam, participant, invite } from './os-projects';
+import { schoolKey } from './os-enrollment';
 
 export const settingsKey = eq(s.eventSettings.eventId, eventId);
 export const staffQuery = (tx: Tx, role: 'mentor' | 'judge') =>
@@ -180,6 +181,29 @@ export async function operate(tx: Tx, actor: Actor, input: Operation) {
       case 'task':
         await tx.insert(s.osChecklist).values({ eventId, title: input.title });
         break;
+      case 'school': {
+        // Approved eligible local general-education schools; application answers must match one entry.
+        const key = schoolKey(input.name);
+        await tx.insert(s.osSchools).values({ eventId, key, name: input.name.trim().replace(/\s+/g, ' ') }).onConflictDoNothing();
+        subject = key;
+        break;
+      }
+      case 'unschool': {
+        const [used] = await tx
+          .select({ n: count() })
+          .from(s.osApplications)
+          .where(
+            and(
+              eq(s.osApplications.eventId, eventId),
+              eq(s.osApplications.schoolKey, input.key),
+              inArray(s.osApplications.status, ['submitted', 'accepted', 'waitlist']),
+            ),
+          );
+        if (used.n) throw conflict('Энэ сургуулиас идэвхтэй хүсэлт байгаа тул хасах боломжгүй.', 'The school has active applications.');
+        await tx.delete(s.osSchools).where(and(eq(s.osSchools.eventId, eventId), eq(s.osSchools.key, input.key)));
+        subject = input.key;
+        break;
+      }
       case 'toggle':
         await tx
           .update(s.osChecklist)

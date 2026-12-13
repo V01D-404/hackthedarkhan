@@ -6,7 +6,7 @@ import { l } from '@/lib/i18n/core';
 import type { invitationInput, invitationResponse, projectUpdate, submissionSettingsInput, taskInput, teamInput } from '@/lib/os-contract';
 import { enqueueNotice } from './os-notifications';
 import { EVENT_ID, schema as s, type Tx } from './db/client';
-import { forbidden, HttpError, notFound } from './http';
+import { bad, forbidden, HttpError, notFound } from './http';
 import { requirePermission, resolveScope, type Actor } from './os-access';
 
 const conflict = (code: string, mn: string, en: string) => new HttpError(409, l(mn, en), code);
@@ -52,12 +52,22 @@ export async function teams(tx: Tx, actor: Actor, eventId: string, cursor?: stri
   return { mine, items: items.slice(0, 50), nextCursor: items.length > 50 ? items[49].id : null };
 }
 
+/** Fixed HTD 2027 rule: at most 40 teams. */
+export const TEAM_LIMIT = 40;
+
 export async function createTeam(tx: Tx, actor: Actor, eventId: string, data: z.infer<typeof teamInput>) {
   const scope = await eventScope(tx, eventId);
-  await settings(tx, eventId);
+  const cfg = await settings(tx, eventId);
   await participant(tx, eventId, actor.id);
   if (await myTeam(tx, eventId, actor.id)) throw conflict('already_on_team', 'Та багт бүртгэлтэй байна.', 'You already belong to a team.');
   if(eventId===DARKHAN && !display.safeParse(data.name).success)throw forbidden();
+  if (eventId === DARKHAN) {
+    const [formed] = await tx.select({ n: count() }).from(s.osTeams)
+      .where(and(eq(s.osTeams.eventId, eventId), isNotNull(s.osTeams.captainId)));
+    if (formed.n >= Math.min(cfg.teamLimit ?? TEAM_LIMIT, TEAM_LIMIT)) {
+      throw conflict('team_limit', '40 багийн хязгаарт хүрсэн. Нээлттэй багт нэгдэх хүсэлт илгээнэ үү.', 'The 40-team limit is reached. Ask to join an open team.');
+    }
+  }
   const [team] = await tx.insert(s.osTeams).values({ ...data, eventId, captainId: actor.id }).onConflictDoNothing().returning();
   if (!team) throw conflict('team_name', 'Багийн нэр ашиглагдаж байна.', 'That team name is already in use.');
   await tx.delete(s.osRequests).where(and(eq(s.osRequests.eventId,eventId),eq(s.osRequests.userId,actor.id)));
@@ -189,6 +199,9 @@ export async function submitProject(tx: Tx, actor: Actor, eventId: string, revis
   if ((eventId===DARKHAN && cfg.lifecycle!=='EVENT_LIVE') || !cfg.submissionsApproved || cfg.submissionsLocked || (cfg.submissionDeadline && cfg.submissionDeadline <= new Date())) {
     throw conflict('submissions_closed', 'Төсөл хүлээн авах хугацаа дууссан.', 'Submissions are closed.');
   }
+  if (eventId === DARKHAN && !current.category) {
+    throw bad(l('Төслийн чиглэлээ сонгоно уу.', 'Choose the project category.'), 'category_required');
+  }
   if(eventId===DARKHAN && current.booth){
     const [pinned]=await tx.select({id:s.osAssignments.id}).from(s.osAssignments).where(eq(s.osAssignments.projectId,current.id)).limit(1);
     if(pinned)throw conflict('pinned','Шүүгч томилсон тул төслийг өөрчлөх боломжгүй.','Project assigned for judging.');
@@ -199,7 +212,7 @@ export async function submitProject(tx: Tx, actor: Actor, eventId: string, revis
     await tx.update(s.osProjects).set({booth}).where(eq(s.osProjects.id,current.id));
   }
   const [row] = await tx.insert(s.osSubmissions).values({
-    projectId: current.id, revision, snapshot: { title: current.title, summary: current.summary }, submittedBy: actor.id,
+    projectId: current.id, revision, snapshot: { title: current.title, summary: current.summary, ...(current.category ? { category: current.category } : {}) }, submittedBy: actor.id,
   }).returning();
   await tx.insert(s.osAudit).values({ ...scope, actorId: actor.id, action: 'project_submitted', subject: row.id });
   return row;

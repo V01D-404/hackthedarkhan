@@ -85,9 +85,10 @@ export async function applyMentor(tx: Tx, a: Actor, input: Extract<Operation, { 
     action: seat ? 'mentor_admitted' : full ? 'mentor_full' : 'mentor_interest',
   });
 }
-export const maxLoad = 8;
+/** Fixed HTD 2027 rule: one mentor supports at most two teams. */
+export const maxLoad = 2;
 export const loadError = () =>
-  new HttpError(409, l('Менторын ачаалал дүүрсэн.', 'Mentor workload full.'), 'mentor_limit');
+  new HttpError(409, l('Ментор хамгийн ихдээ 2 багт зөвлөнө.', 'A mentor can support at most two teams.'), 'mentor_limit');
 
 export async function balance(tx: Tx) {
   const mentors = await tx

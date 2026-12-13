@@ -71,6 +71,7 @@ export const osApplications = pgTable('os_applications', {
   queueNo: integer("queue_no"), adult: boolean("adult"), verifiedAt: ts("verified_at"),
   eventId: text('event_id').notNull().references(() => events.id),
   userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  schoolKey: text('school_key').generatedAlwaysAs(sql`lower(regexp_replace(btrim(answers->>'school'), '\\s+', ' ', 'g'))`),
   status: text('status').$type<'submitted' | 'accepted' | 'waitlist' | 'rejected' | 'withdrawn'>().notNull().default('submitted'),
   revision: integer('revision').notNull(),
   answers: jsonb('answers').$type<Record<string, string>>().notNull(),
@@ -122,6 +123,7 @@ export const osTeamInvites = pgTable('os_team_invites', {
 
 export const osProjects = pgTable('os_projects', {
   booth: integer("booth"),
+  category: text('category').$type<'digital' | 'engineering' | 'open'>(),
   id: id(), eventId: text('event_id').notNull(), teamId: text('team_id').notNull(),
   title: text('title').notNull(), summary: text('summary').notNull(),
   revision: integer('revision').notNull().default(0),
@@ -152,6 +154,8 @@ export const osRounds = pgTable('os_rounds', {
   name: text('name').notNull(), minimumJudges: integer('minimum_judges').notNull(),
   criteria: jsonb('criteria').$type<import('@/lib/os-contract').Criterion[]>().notNull(),
   state: text('state').$type<'draft' | 'open' | 'published'>().notNull().default('draft'),
+  stage: text('stage').$type<'expo' | 'final'>().notNull().default('expo'),
+  awards: jsonb('awards').$type<import('@/lib/os-contract').Award[]>(),
   published: jsonb('published').$type<import('@/lib/os-contract').PublishedRank[]>(),
   publishedAt: ts('published_at'), createdAt: createdAt(),
 }, (t) => [
@@ -198,6 +202,8 @@ export const osTickets = pgTable('os_tickets', {
   eventId: text('event_id').notNull(), userId: text('user_id').notNull(),
   token: text('token').notNull().unique(), checkedInAt: ts('checked_in_at'),
   checkedInBy: text('checked_in_by').references(() => users.id, { onDelete: 'set null' }),
+  checkedOutAt: ts('checked_out_at'),
+  checkedOutBy: text('checked_out_by').references(() => users.id, { onDelete: 'set null' }),
   createdAt: createdAt(),
 }, (t) => [
   primaryKey({ columns: [t.eventId, t.userId] }),
@@ -388,3 +394,12 @@ export const osLogos = pgTable('os_logos', {
   image:bytea('image').notNull(),
   eventId: eventKey(), asset: text('asset').notNull(), details: jsonb('details').$type<import('@/lib/darkhan').Logo>().notNull(),
 }, t => [primaryKey({ columns: [t.eventId,t.asset] })]);
+
+export const osSchools=pgTable('os_schools',{
+ eventId:eventKey(),key:text('key').notNull(),name:text('name').notNull(),createdAt:createdAt(),
+},t=>[primaryKey({columns:[t.eventId,t.key]})]);
+export const osMcpTokens=pgTable('os_mcp_tokens',{
+ id:id(),eventId:eventKey(),userId:text('user_id').notNull().references(()=>users.id,{onDelete:'cascade'}),
+ hash:text('hash').notNull().unique(),label:text('label').notNull(),createdAt:createdAt(),
+ expiresAt:ts('expires_at').notNull(),lastUsedAt:ts('last_used_at'),revokedAt:ts('revoked_at'),
+});

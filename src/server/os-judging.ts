@@ -1,7 +1,8 @@
 import { DARKHAN } from '@/lib/darkhan';
-import { or,and, asc, eq, inArray, isNotNull, isNull, notExists } from 'drizzle-orm';
+import { or,and, asc, desc, eq, inArray, isNotNull, isNull, notExists } from 'drizzle-orm';
 import type { z } from 'zod';
 import { l } from '@/lib/i18n/core';
+import { DARKHAN_RUBRIC, projectCategories, type Award, type ProjectCategory } from '@/lib/os-contract';
 import type { PublishedRank, assignmentInput, conflictInput, correctionInput, evaluationInput, roundInput, roundStateInput } from '@/lib/os-contract';
 import { EVENT_ID, getDb, schema as s, type Tx } from './db/client';
 import { bad, forbidden, HttpError, notFound } from './http';
@@ -50,10 +51,49 @@ async function record(tx: Tx, actor: Actor, scope: ResolvedScope, action: string
   await tx.insert(s.osAudit).values({ ...scope, actorId: actor.id, action, subject, detail });
 }
 
+/** Up to two finalists per category from the latest published EXPO round. */
+export function pickFinalists(ranks: PublishedRank[]) {
+  const out: PublishedRank[] = [];
+  for (const category of projectCategories) {
+    out.push(...ranks.filter(r => r.category === category).sort((a, b) => a.rank - b.rank || a.projectId.localeCompare(b.projectId)).slice(0, 2));
+  }
+  return out;
+}
+
+/** Grand prize first, then one award per category. A project never receives two cash awards. */
+export function pickAwards(ranks: PublishedRank[]): Award[] {
+  const ordered = [...ranks].sort((a, b) => a.rank - b.rank || a.projectId.localeCompare(b.projectId));
+  if (!ordered.length) return [];
+  const [grand] = ordered;
+  const awards: Award[] = [{ award: 'grand', projectId: grand.projectId, title: grand.title, team: grand.team }];
+  for (const category of projectCategories) {
+    const winner = ordered.find(r => r.category === category && r.projectId !== grand.projectId);
+    if (winner) awards.push({ award: category, projectId: winner.projectId, title: winner.title, team: winner.team });
+  }
+  return awards;
+}
+
+async function finalists(tx: Tx, eventId: string) {
+  const [expo] = await tx.select({ published: s.osRounds.published }).from(s.osRounds)
+    .where(and(eq(s.osRounds.eventId, eventId), eq(s.osRounds.stage, 'expo'), eq(s.osRounds.state, 'published')))
+    .orderBy(desc(s.osRounds.publishedAt)).limit(1);
+  return expo?.published ? pickFinalists(expo.published) : null;
+}
+
 export async function createRound(tx: Tx, actor: Actor, eventId: string, input: z.infer<typeof roundInput>) {
   const scope = await eventScope(tx, eventId);
   requirePermission(actor, 'judging.manage', scope);
-  const [row] = await tx.insert(s.osRounds).values({ ...input, eventId }).returning();
+  if (eventId === DARKHAN) {
+    // The approved 100-point rubric and at least three independent valid scores per project.
+    if (input.minimumJudges < 3 || input.criteria.length !== DARKHAN_RUBRIC.length
+      || input.criteria.some((c, i) => c.weight !== DARKHAN_RUBRIC[i])) {
+      throw bad(l('Шалгуурын жин 20/25/15/25/15, шүүгч дор хаяж 3 байна.', 'Use weights 20/25/15/25/15 and at least three judges.'), 'rubric');
+    }
+    if (input.stage === 'final' && !(await finalists(tx, eventId))?.length) {
+      throw busy('expo_pending', 'EXPO шатны дүн нийтлэгдээгүй байна.', 'Publish the EXPO round before the final.');
+    }
+  }
+  const [row] = await tx.insert(s.osRounds).values({ ...input, stage: input.stage ?? 'expo', eventId }).returning();
   await record(tx, actor, scope, 'judging_round_created', row.id);
   return row;
 }
@@ -83,6 +123,9 @@ export async function assignJudge(tx: Tx, actor: Actor, eventId: string, input: 
   if (!judge || member || mentor) throw forbidden();
   const [previous] = await tx.select({ submissionId: s.osAssignments.submissionId }).from(s.osAssignments)
     .where(and(eq(s.osAssignments.roundId, round.id), eq(s.osAssignments.projectId, work.projectId))).limit(1);
+  if (eventId === DARKHAN && round.stage === 'final' && !(await finalists(tx, eventId))?.some(f => f.projectId === work.projectId)) {
+    throw busy('not_finalist', 'Энэ төсөл финалд шалгараагүй.', 'This project is not a finalist.');
+  }
   if (previous && previous.submissionId !== input.submissionId) {
     throw busy('different_submission', 'Өөр хувилбарт шүүгч томилсон байна.', 'This project already has a pinned submission in the round.');
   }
@@ -176,8 +219,10 @@ export async function transitionRound(tx: Tx, actor: Actor, eventId: string, inp
   let published: PublishedRank[] | null = null;
   if (input.state === 'published') {
     if ((eventId===DARKHAN && (!input.publicationApproved || round.minimumJudges<3)) || !can(actor, 'role.manage', scope)) throw forbidden();
-    const all = await tx.selectDistinct({ team:s.osTeams.name, projectId: s.osProjects.id }).from(s.osProjects).innerJoin(s.osTeams,eq(s.osTeams.id,s.osProjects.teamId))
-      .innerJoin(s.osSubmissions, eq(s.osSubmissions.projectId, s.osProjects.id)).where(eq(s.osProjects.eventId, eventId));
+    const chosen = eventId === DARKHAN && round.stage === 'final' ? new Set((await finalists(tx, eventId))?.map(f => f.projectId)) : null;
+    const all = (await tx.selectDistinct({ team:s.osTeams.name, projectId: s.osProjects.id, category: s.osProjects.category }).from(s.osProjects).innerJoin(s.osTeams,eq(s.osTeams.id,s.osProjects.teamId))
+      .innerJoin(s.osSubmissions, eq(s.osSubmissions.projectId, s.osProjects.id)).where(eq(s.osProjects.eventId, eventId)))
+      .filter(p => !chosen || chosen.has(p.projectId));
     const assigned = await tx.select({ assignment: s.osAssignments, snapshot: s.osSubmissions.snapshot })
       .from(s.osAssignments).innerJoin(s.osSubmissions, eq(s.osAssignments.submissionId, s.osSubmissions.id))
       .where(and(eq(s.osAssignments.roundId, round.id), notExists(memberConflict(tx, s.osAssignments.judgeId, eventId))));
@@ -197,16 +242,17 @@ export async function transitionRound(tx: Tx, actor: Actor, eventId: string, inp
       panel.push(row);
       panels.set(a.projectId, panel);
     }
-    published = rank(all.map(({ projectId,team }) => {
+    published = rank(all.map(({ projectId,team,category }) => {
       const panel = panels.get(projectId) ?? [];
       if (panel.length < round.minimumJudges || panel.some(({ assignment }) => !assignment.lockedAt || !assignment.values)) throw pending();
       const total = panel.reduce((sum, { assignment }) => sum + round.criteria.reduce(
         (value, c) => value + assignment.values![c.key] * c.weight, 0,
       ), 0);
-      return { ...(eventId===DARKHAN?{team}:{}), projectId, title: panel[0].snapshot.title, score: Math.round(total * 10 / panel.length), evaluations: panel.length };
+      return { ...(eventId===DARKHAN?{team,category:category as ProjectCategory|null}:{}), projectId, title: panel[0].snapshot.title, score: Math.round(total * 10 / panel.length), evaluations: panel.length };
     }));
   }
-  const [row] = await tx.update(s.osRounds).set({ state: input.state, published, publishedAt: published ? new Date() : null })
+  const awards = published && eventId === DARKHAN && round.stage === 'final' ? pickAwards(published) : null;
+  const [row] = await tx.update(s.osRounds).set({ state: input.state, published, awards, publishedAt: published ? new Date() : null })
     .where(roundKey(eventId, round.id)).returning();
   await record(tx, actor, scope, 'judging_round_' + input.state, round.id);
   return row;
@@ -214,10 +260,13 @@ export async function transitionRound(tx: Tx, actor: Actor, eventId: string, inp
 
 export async function publicResults(eventId: string, roundId: string) {
   const db = await getDb();
-  const [row] = await db.select({ results: s.osRounds.published, publishedAt: s.osRounds.publishedAt }).from(s.osRounds)
+  const [row] = await db.select({ results: s.osRounds.published, publishedAt: s.osRounds.publishedAt, stage: s.osRounds.stage, awards: s.osRounds.awards }).from(s.osRounds)
     .where(and(roundKey(eventId, roundId), eq(s.osRounds.state, 'published')));
   if (!row) throw notFound();
-  if(eventId===DARKHAN)return {results:row.results?.map(({team,title,rank})=>({team,title,rank}))};
+  // Public view: EXPO shows finalists only (no full ranking of children's teams); the final shows ranks and awards.
+  if(eventId===DARKHAN&&row.stage==='expo')return {stage:'expo' as const,results:pickFinalists(row.results??[]).map(({team,title,category})=>({team,title,category}))};
+  if(eventId===DARKHAN)return {stage:'final' as const,awards:(row.awards??[]).map(({award,team,title})=>({award,team,title})),
+    results:row.results?.map(({team,title,rank,category})=>({team,title,rank,category}))};
   return row;
 }
 

@@ -208,7 +208,7 @@ export const POST = handle(async (req: Request, { params }: Context) => {
   if (resource === 'ticket') return json({ ok: true, item: await withActor(user, (tx, actor) => myTicket(tx, actor, eventId, true)) });
   if (resource === 'check-in') {
     const data = await readJson(req, scanInput);
-    return json({ ok: true, ...await withActor(user, (tx, actor) => scanTicket(tx, actor, eventId, data.token)) });
+    return json({ ok: true, ...await withActor(user, (tx, actor) => scanTicket(tx, actor, eventId, data.token, data.direction)) });
   }
   throw notFound();
 });

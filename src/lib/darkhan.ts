@@ -58,6 +58,8 @@ export const operation = z.discriminatedUnion('action', [
   z.object({ action: z.literal('mentor'), teamId, mentorId: z.string().uuid().nullable() }),
   z.object({ action: z.literal('note'), teamId, note: z.string().trim().max(500) }),
   z.object({ action: z.literal('task'), title: z.string().trim().min(1).max(120) }),
+  z.object({ action: z.literal('school'), name: display }),
+  z.object({ action: z.literal('unschool'), key: z.string().trim().min(2).max(80) }),
   z.object({ action: z.literal('toggle'), id: z.string().uuid(), done: z.boolean() }),
   z.object({ action: z.literal('notice'), text: z.string().trim().max(500) }),
   z.object({
@@ -77,3 +79,6 @@ export const operation = z.discriminatedUnion('action', [
 ]);
 export type Operation = z.infer<typeof operation>;
 export type Logo = Extract<Operation, { action: 'logo' }>;
+/** Project categories (immutable ids shared with the legacy tracks). */
+export const categoryLabels = { digital: 'Дижитал ба AI', engineering: 'Шинэ бүтээл ба инженерчлэл', open: 'Нээлттэй инноваци' } as const;
+export const awardLabels = { grand: 'Тэргүүн шагнал', ...categoryLabels } as const;

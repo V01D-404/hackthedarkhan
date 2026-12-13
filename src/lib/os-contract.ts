@@ -40,8 +40,11 @@ export const reviewInput = z.object({
 export const teamInput = z.object({ name: z.string().trim().min(2).max(80), recruiting: z.boolean(), skill:z.enum(skills).optional() }).strict();
 export const invitationInput = z.object({ teamId: itemId, userId: itemId }).strict();
 export const invitationResponse = z.object({ invitationId: itemId, accept: z.boolean() }).strict();
+export const projectCategories = ['digital', 'engineering', 'open'] as const;
+export type ProjectCategory = (typeof projectCategories)[number];
 export const projectInput = z.object({
   title: z.string().trim().min(2).max(100), summary: z.string().trim().min(1).max(4000),
+  category: z.enum(projectCategories).optional(),
 }).strict();
 export type ProjectDraft = z.infer<typeof projectInput>;
 export const projectUpdate = projectInput.extend({ expectedRevision: z.number().int().min(0) }).strict();
@@ -60,6 +63,7 @@ const criterion = z.object({
 }).strict();
 export type Criterion = z.infer<typeof criterion>;
 export const roundInput = z.object({
+  stage: z.enum(['expo', 'final']).optional(),
   name: z.string().trim().min(1).max(100), minimumJudges: z.number().int().min(1).max(8),
   criteria: z.array(criterion).min(1).max(15).refine(c => c.reduce((n, x) => n + x.weight, 0) === 100
     && new Set(c.map(x => x.key)).size === c.length),
@@ -72,7 +76,11 @@ export const evaluationInput = z.object({
 export const conflictInput = z.object({ assignmentId: itemId, reason: z.string().trim().min(1).max(1000) }).strict();
 export const correctionInput = z.object({ assignmentId: itemId, reason: z.string().trim().min(1).max(1000) }).strict();
 export const roundStateInput = z.object({ publicationApproved:z.literal(true).optional(), roundId: itemId, state: z.enum(['open', 'published']) }).strict();
-export type PublishedRank = { team?: string; rank: number; projectId: string; title: string; score: number; evaluations: number };
+export type PublishedRank = { team?: string; category?: ProjectCategory | null; rank: number; projectId: string; title: string; score: number; evaluations: number };
+/** One grand prize plus one award per category. A project never receives two cash awards. */
+export type Award = { award: 'grand' | ProjectCategory; projectId: string; title: string; team?: string };
+/** Approved HTD 2027 rubric: 100 weighted points. */
+export const DARKHAN_RUBRIC = [20, 25, 15, 25, 15] as const;
 
 export const mentorProfileInput = z.object({
   bio: z.string().trim().min(1).max(1200),
@@ -92,7 +100,7 @@ export const eventPhaseInput = z.object({
   phase: z.enum(['CONCEPT', 'INTERNAL_TESTING', 'REGISTRATION_OPEN', 'REGISTRATION_CLOSED', 'EVENT_LIVE', 'EVENT_COMPLETED']),
   countdownTo: z.iso.datetime({ offset: true }).nullable(),
 }).strict();
-export const scanInput = z.object({ token: z.string().regex(/^HTD-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/) }).strict();
+export const scanInput = z.object({ token: z.string().regex(/^HTD-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/), direction: z.enum(['in', 'out']).optional() }).strict();
 export const certificateInput = z.object({ userId: itemId, revoke: z.boolean().default(false) }).strict();
 
 export const stageInput = z.object({

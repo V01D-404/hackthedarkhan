@@ -7,7 +7,8 @@ import { LOGIN_HOST, portalRoutingEnabled } from './portal-hosts';
 import { mentorGrant, mentorKey } from './darkhan-mentors';
 import { rolesFor, type Space } from './darkhan-access';
 import { settingsKey, staffQuery, stock } from './darkhan-operations';
-import { approvedEvent } from './os-enrollment';
+import { approvedEvent, approvedSchools, SCHOOL_LIMIT } from './os-enrollment';
+import { TEAM_LIMIT } from './os-projects';
 import { enrollmentEnabled } from './access-policy';
 import { approvedEnrollmentPolicies } from './enrollment';
 import { myTicket } from './os-live';
@@ -144,7 +145,7 @@ const briefings = (tx: Tx) =>
     .orderBy(desc(s.osBriefings.createdAt));
 async function operations(tx: Tx) {
   const teams = await tx
-    .select({ id: t.id, name: t.name, skill: t.skill, mentor: g.mentorId, note: g.note, booth: p.booth, project: p.id })
+    .select({ id: t.id, name: t.name, skill: t.skill, mentor: g.mentorId, note: g.note, booth: p.booth, project: p.id, category: p.category })
     .from(t)
     .leftJoin(g, eq(g.teamId, t.id))
     .leftJoin(p, eq(p.teamId, t.id))
@@ -199,12 +200,32 @@ async function operations(tx: Tx) {
       .where(eq(s.osMentorIntake.eventId, id)),
     badges: await badges(tx),
     briefings: await briefings(tx),
+    schools: await schoolRoster(tx),
+    limits: { schools: SCHOOL_LIMIT, teams: TEAM_LIMIT, mentorTeams: 2, seats: 150 },
+    attendance: await attendance(tx),
     applications: await tx
       .select({ id: app.userId, queue: app.queueNo, adult: app.adult, status: app.status, answers: app.answers })
       .from(app)
       .where(eq(app.eventId, id))
       .orderBy(app.queueNo),
   };
+}
+async function schoolRoster(tx: Tx) {
+  const list = await approvedSchools(tx, id);
+  const counts = await tx
+    .select({ key: app.schoolKey, status: app.status, n: count() })
+    .from(app)
+    .where(eq(app.eventId, id))
+    .groupBy(app.schoolKey, app.status);
+  const n = (key: string, status: string) => counts.find((c) => c.key === key && c.status === status)?.n ?? 0;
+  return list.map((x) => ({ ...x, accepted: n(x.key, 'accepted'), waiting: n(x.key, 'submitted') + n(x.key, 'waitlist') }));
+}
+async function attendance(tx: Tx) {
+  const [row] = await tx
+    .select({ tickets: count(), in: count(s.osTickets.checkedInAt), out: count(s.osTickets.checkedOutAt) })
+    .from(s.osTickets)
+    .where(eq(s.osTickets.eventId, id));
+  return { tickets: row.tickets, checkedIn: row.in, checkedOut: row.out, onSite: row.in - row.out };
 }
 export async function desk(tx: Tx, actor: Actor, role: Space, roundId?: string, coach = false) {
   if (!(await rolesFor(tx, actor)).includes(role)) throw forbidden();
@@ -253,7 +274,12 @@ export async function desk(tx: Tx, actor: Actor, role: Space, roundId?: string, 
       coach,
       receipt: application ? { queue: application.queue, status: application.status } : null,
       form: open
-        ? { revision: form.revision, policy: form.policy, policies: await approvedEnrollmentPolicies(tx) }
+        ? {
+            revision: form.revision,
+            policy: form.policy,
+            policies: await approvedEnrollmentPolicies(tx),
+            schools: (await approvedSchools(tx, id)).map((x) => x.name),
+          }
         : null,
       team:
         application?.status === 'accepted' && (await approvedEvent(tx, application.version))
@@ -275,7 +301,7 @@ export async function desk(tx: Tx, actor: Actor, role: Space, roundId?: string, 
     return { ...common, role, teams, profile } as const;
   }
   const rounds = await tx
-    .select({ id: s.osRounds.id, name: s.osRounds.name, state: s.osRounds.state })
+    .select({ id: s.osRounds.id, name: s.osRounds.name, state: s.osRounds.state, stage: s.osRounds.stage })
     .from(s.osRounds)
     .where(
       and(

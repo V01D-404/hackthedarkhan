@@ -56,14 +56,15 @@ export async function liveEvent(id: string) {
 export async function liveOperationCounts(tx: Tx, actor: Actor, id: string) {
   const context = await eventScope(tx, id);
   requirePermission(actor, 'live.manage', context);
-  const [checkedIn, submissions, scores] = await Promise.all([
+  const [checkedIn, checkedOut, submissions, scores] = await Promise.all([
     tx.select({ n: count() }).from(s.osTickets).where(and(eq(s.osTickets.eventId, id), isNotNull(s.osTickets.checkedInAt))),
+    tx.select({ n: count() }).from(s.osTickets).where(and(eq(s.osTickets.eventId, id), isNotNull(s.osTickets.checkedOutAt))),
     tx.selectDistinct({ projectId: s.osSubmissions.projectId }).from(s.osSubmissions)
       .innerJoin(s.osProjects, eq(s.osProjects.id, s.osSubmissions.projectId)).where(eq(s.osProjects.eventId, id)),
     tx.select({ n: count() }).from(s.osAssignments).innerJoin(s.osRounds, eq(s.osRounds.id, s.osAssignments.roundId))
       .where(and(eq(s.osRounds.eventId, id), isNotNull(s.osAssignments.lockedAt))),
   ]);
-  return { checkedIn: checkedIn[0].n, submittedProjects: submissions.length, finalEvaluations: scores[0].n };
+  return { checkedIn: checkedIn[0].n, checkedOut: checkedOut[0].n, onSite: checkedIn[0].n - checkedOut[0].n, submittedProjects: submissions.length, finalEvaluations: scores[0].n };
 }
 
 const appKey = (eventId: string, userId: string) => and(eq(s.osApplications.eventId, eventId), eq(s.osApplications.userId, userId));
@@ -76,23 +77,33 @@ export async function myTicket(tx: Tx, actor: Actor, id: string, create: boolean
   if (application?.status !== 'accepted' || (id===DARKHAN && (!application.verified || !await approvedEvent(tx,application.version)))) throw forbidden();
   if (create) await tx.insert(s.osTickets).values({ eventId: id, userId: actor.id, token: newTicketToken() })
     .onConflictDoNothing({ target: [s.osTickets.eventId, s.osTickets.userId] });
-  return (await tx.select({ token: s.osTickets.token, checkedInAt: s.osTickets.checkedInAt })
+  return (await tx.select({ token: s.osTickets.token, checkedInAt: s.osTickets.checkedInAt, checkedOutAt: s.osTickets.checkedOutAt })
     .from(s.osTickets).where(ticketKey(id, actor.id)))[0] ?? null;
 }
 
-export async function scanTicket(tx: Tx, actor: Actor, id: string, token: string) {
+export async function scanTicket(tx: Tx, actor: Actor, id: string, token: string, direction: 'in' | 'out' = 'in') {
   const context = await eventScope(tx, id);
   requirePermission(actor, 'checkin.scan', context);
   if ((await checkPhase(tx, id)).lifecycle !== 'EVENT_LIVE') throw invalidPhase();
-  const [ticket] = await tx.select({ verified:s.osApplications.verifiedAt,version:s.osApplications.policyVersion,userId: s.osTickets.userId, checkedInAt: s.osTickets.checkedInAt }).from(s.osTickets)
+  const [ticket] = await tx.select({ verified:s.osApplications.verifiedAt,version:s.osApplications.policyVersion,userId: s.osTickets.userId,
+    checkedInAt: s.osTickets.checkedInAt, checkedOutAt: s.osTickets.checkedOutAt }).from(s.osTickets)
     .innerJoin(s.osApplications, and(eq(s.osApplications.eventId, s.osTickets.eventId), eq(s.osApplications.userId, s.osTickets.userId)))
     .where(and(eq(s.osTickets.eventId, id), eq(s.osTickets.token, token), eq(s.osApplications.status, 'accepted')));
   if (!ticket || (id===DARKHAN && (!ticket.verified || !await approvedEvent(tx,ticket.version)))) throw notFound();
-  if (ticket.checkedInAt) return { checkedInAt: ticket.checkedInAt, changed: false };
-  const checkedInAt = new Date();
-  await tx.update(s.osTickets).set({ checkedInAt, checkedInBy: actor.id }).where(ticketKey(id, ticket.userId));
-  await tx.insert(s.osAudit).values({ ...context, actorId: actor.id, action: 'ticket_checked_in', subject: ticket.userId });
-  return { checkedInAt, changed: true };
+  // Repeat scans are idempotent: the same direction twice changes nothing and is not audited again.
+  if (direction === 'out') {
+    if (!ticket.checkedInAt) throw new HttpError(409, l('Ирц бүртгэгдээгүй тасалбар.', 'This ticket has not been checked in.'), 'not_checked_in');
+    if (ticket.checkedOutAt) return { checkedInAt: ticket.checkedInAt, checkedOutAt: ticket.checkedOutAt, changed: false, direction };
+    const checkedOutAt = new Date();
+    await tx.update(s.osTickets).set({ checkedOutAt, checkedOutBy: actor.id }).where(ticketKey(id, ticket.userId));
+    await tx.insert(s.osAudit).values({ ...context, actorId: actor.id, action: 'ticket_checked_out', subject: ticket.userId });
+    return { checkedInAt: ticket.checkedInAt, checkedOutAt, changed: true, direction };
+  }
+  if (ticket.checkedInAt && !ticket.checkedOutAt) return { checkedInAt: ticket.checkedInAt, checkedOutAt: null, changed: false, direction };
+  const checkedInAt = ticket.checkedInAt ?? new Date();
+  await tx.update(s.osTickets).set({ checkedInAt, checkedInBy: actor.id, checkedOutAt: null, checkedOutBy: null }).where(ticketKey(id, ticket.userId));
+  await tx.insert(s.osAudit).values({ ...context, actorId: actor.id, action: ticket.checkedOutAt ? 'ticket_reentered' : 'ticket_checked_in', subject: ticket.userId });
+  return { checkedInAt, checkedOutAt: null, changed: true, direction };
 }
 
 export async function myCertificate(tx: Tx, actor: Actor, id: string) {
