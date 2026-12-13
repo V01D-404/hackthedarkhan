@@ -1,6 +1,6 @@
-// Tutorial 07 · HTD MCP холболтыг ашиглах (slug "mcp"). Shows the public tutorial steps, one real public
-// tool call against the LOCAL demo server, and the organizer key screen WITHOUT creating a key (no token is ever
-// shown or logged).
+// Tutorial 10 · HTD MCP холболтыг ашиглах (slug "mcp"). Shows the public tutorial steps (/tutorials/mcp #step-N),
+// one real public tool call against the LOCAL demo server, and the organizer «AI холболт (MCP)» tab WITHOUT copying
+// an endpoint, connecting a client or creating a key (no token is ever shown or logged).
 import type { TutorialScript } from './types';
 
 const esc = (s: string) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]!);
@@ -34,7 +34,17 @@ export const mcp: TutorialScript = {
       });
       const text = await res.text();
       const json = text.startsWith('{') ? JSON.parse(text) : JSON.parse(text.split('\n').find((l) => l.startsWith('data:'))!.slice(5));
-      body = JSON.stringify(json.result?.structuredContent ?? json.result ?? json, null, 2).slice(0, 2400);
+      // The full answer is ~3 screens tall; show what a client reads first: the text summary, the live registration
+      // status and the first facts (Mongolian), so «Бүртгэл одоогоор хаалттай» is on screen.
+      const sc = json.result?.structuredContent;
+      const compact = sc
+        ? {
+            text: json.result.content?.[0]?.text,
+            registration: sc.registration,
+            facts: (sc.facts ?? []).slice(0, 3).map((f: { key: string; value: { mn: string } }) => ({ key: f.key, mn: f.value?.mn })),
+          }
+        : (json.result ?? json);
+      body = JSON.stringify(compact, null, 2).slice(0, 1800);
     });
     await ui.page.setContent(
       `<html lang="mn"><body style="margin:0;background:#171717;color:#f3e9d7;font:22px/1.45 'JetBrains Mono',monospace;padding:56px 72px">` +
@@ -62,6 +72,10 @@ export const mcp: TutorialScript = {
     await signInAs(take.user);
     await rec.goto(base + '/event?role=org&tab=mcp');
     await rec.pause(600);
+    // «AI програм холбох»: the staff endpoint to copy (hover only), then «OAuth холболтууд» and the personal key form.
+    await rec.mark('endpoint', ui.mcpStaffEndpoint());
+    await rec.moveTo(ui.button('Ажилтны хаяг (OAuth) хуулах'), { label: 'Хуулах' });
+    await rec.pause(700);
     await rec.mark('keys', ui.main());
     await rec.moveTo(ui.mcpKeyLabel(), { label: 'MCP хандалтын түлхүүр' });
     await rec.pause(500);

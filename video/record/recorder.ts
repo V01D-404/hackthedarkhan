@@ -117,6 +117,14 @@ export class Recorder {
    * uses it to correct the small offset between this clock and the video's own start.
    */
   private async sync() {
+    // Warm up the screencast first: Chromium may deliver its first frames late, or at a smaller size anchored
+    // top-left, so a sync frame painted right away can be missing from the video. An animated neutral page makes
+    // it emit frames until it runs at full size.
+    await this.page.setContent(
+      '<html><body style="margin:0;background:#f3e9d7"><div style="width:8px;height:8px;background:#e6dccb;' +
+        'animation:w .2s linear infinite alternate"></div><style>@keyframes w{to{transform:translateX(40px)}}</style></body></html>',
+    );
+    await sleep(1200);
     await this.page.setContent(`<html><body style="margin:0;background:${SYNC_COLOR}"></body></html>`);
     await this.page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
     this.syncAt = this.now();

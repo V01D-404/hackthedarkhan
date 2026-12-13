@@ -66,7 +66,9 @@ export function normaliseRecording(input: string, output: string, fps: number) {
  * Returns its time in ms, or null when it is not found.
  */
 export function findSyncFrameMs(file: string, fps: number, searchSeconds = 10): number | null {
-  const raw = ffmpeg(['-t', String(searchSeconds), '-i', file, '-vf', 'crop=16:16:iw/2-8:ih/2-8,scale=1:1:flags=area,format=rgb24', '-f', 'rawvideo', 'pipe:1'], {
+  // Sample near the top-left corner: Chromium's first screencast frames can be smaller than the video and are
+  // drawn top-left on grey, so the centre may never show the sync colour.
+  const raw = ffmpeg(['-t', String(searchSeconds), '-i', file, '-vf', 'crop=16:16:8:8,scale=1:1:flags=area,format=rgb24', '-f', 'rawvideo', 'pipe:1'], {
     capture: true,
   });
   for (let i = 0; i + 2 < raw.length; i += 3) {

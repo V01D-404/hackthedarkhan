@@ -71,6 +71,13 @@
       }
     },
     {
+      "id": "rules",
+      "zoom": {
+        "target": "label:Дүрэм, нууцлалын нөхцөлтэй танилцаж зөвшөөрлөө.",
+        "maxScale": 1.7
+      }
+    },
+    {
       "id": "review-send",
       "zoom": {
         "target": "mark:receipt",

@@ -262,7 +262,7 @@ export async function prepareTake(tutorial: string): Promise<Take> {
     case 'builder': {
       await setPhase('REGISTRATION_OPEN', false);
       const user = await createPerson('builder-' + id, 'Туршилт Builder ' + id, false);
-      return { user, others: {}, data: { name: 'Туршилт Сурагч', school: await leastUsedSchool(), skill: 'Электроник', intro: 'Би нарны гэрлээр ажилладаг жижиг төхөөрөмж хийх сонирхолтой.', plan: 'Баг хайж байна' } };
+      return { user, others: {}, data: { name: 'Туршилт Сурагч', school: await leastUsedSchool(), skill: 'Электроник', intro: 'Би нарны гэрлээр ажилладаг жижиг төхөөрөмж хийх сонирхолтой.', plan: 'Баг хайж байна', size: 'M' } };
     }
     case 'mentor': {
       await setPhase('REGISTRATION_OPEN', false);
@@ -278,12 +278,9 @@ export async function prepareTake(tutorial: string): Promise<Take> {
       const sarCaptain = await captainOf(sar.id);
       await run(async (tx) => operate(tx, await actor(user), { action: 'request', teamId: sar.id } as never));
       await run(async (tx) => invite(tx, await actor(sarCaptain), EVENT, { teamId: sar.id, userId: user.id }));
-      // A fresh mentor per take (one mentor guides at most two teams).
-      const mentor = await createPerson('mentor-' + id, 'Туршилт Ментор ' + id, true);
-      await grant(mentor, 'mentor');
-      await run(async (tx) =>
-        operate(tx, await actor(mentor), { action: 'coach', printName: mentor.name, adult: true, acceptedPolicy: true, revision: 1, expertise: ['Код'], bio: 'Туршилтын ментор: сурагчдад кодын зөвлөгөө өгнө.' } as never),
-      );
+      // A fresh mentor per take (one mentor guides at most two teams). The app may hand them waiting teams at once;
+      // assignMentor() seats another one if needed.
+      const mentor = await seatedMentor(id);
       return { user, others: { joiner, mentor }, data: { team: 'Туршилт-Шинэ ' + id, search: 'Туршилт' } };
     }
     case 'submit': {
@@ -305,7 +302,7 @@ export async function prepareTake(tutorial: string): Promise<Take> {
       // «Туршилт-Сар» starts every take without a mentor (manual unassign = held out of automatic assignment)
       // so the organizer can assign one on camera; pick a seated mentor that still has room for a team.
       await assignMentorId('Туршилт-Сар', null);
-      const free = await mentorWithRoom();
+      const free = await mentorWithRoom().catch(() => seatMentorWithRoom());
       return { user: await mustPerson('organizer' + DOMAIN), others: { ...others, mentor: free }, data: { school: 'Туршилт сургууль ' + id, search: pending.name } };
     }
     case 'judge': {
@@ -387,8 +384,36 @@ export async function assignMentor(teamName: string, mentor?: Person) {
   const [g] = await db.select().from(s.osGuidance).where(eq(s.osGuidance.teamId, t.id));
   if (g) return;
   const load = await mentorLoad();
-  const pick = mentor && (load.get(mentor.id) ?? 0) < 2 ? mentor : await mentorWithRoom();
+  let pick = mentor && (load.get(mentor.id) ?? 0) < 2 ? mentor : await mentorWithRoom().catch(() => undefined);
+  // Every seated mentor may already guide two teams: seat more synthetic mentors. The app hands a newly seated
+  // mentor waiting teams automatically, possibly this one, so re-check after each.
+  for (let i = 0; !pick && i < 4; i++) {
+    const fresh = await seatedMentor(stamp() + i);
+    const [again] = await db.select().from(s.osGuidance).where(eq(s.osGuidance.teamId, t.id));
+    if (again) return;
+    if (((await mentorLoad()).get(fresh.id) ?? 0) < 2) pick = fresh;
+  }
+  assert(pick, 'could not find or seat a mentor with room; recreate the demo database');
   await assignMentorId(teamName, pick.id);
+}
+
+/** Seat synthetic mentors until one still has room after the app's automatic assignment. */
+async function seatMentorWithRoom(): Promise<Person> {
+  for (let i = 0; i < 4; i++) {
+    const fresh = await seatedMentor(stamp() + i);
+    if (((await mentorLoad()).get(fresh.id) ?? 0) < 2) return fresh;
+  }
+  throw new Error('could not seat a mentor with room; recreate the demo database');
+}
+
+/** A new synthetic mentor with a grant and a seat (intake through the server rules; needs the open form). */
+async function seatedMentor(id: string): Promise<Person> {
+  const mentor = await createPerson('mentor-' + id, 'Туршилт Ментор ' + id, true);
+  await grant(mentor, 'mentor');
+  await run(async (tx) =>
+    operate(tx, await actor(mentor), { action: 'coach', printName: mentor.name, adult: true, acceptedPolicy: true, revision: 1, expertise: ['Код'], bio: 'Туршилтын ментор: сурагчдад кодын зөвлөгөө өгнө.' } as never),
+  );
+  return mentor;
 }
 
 /** Teams per mentor (guidance rows). */

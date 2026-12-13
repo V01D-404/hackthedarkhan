@@ -1,5 +1,225 @@
 # HACK THE DARKHAN — engineering handoff
 
+## 2026-12-13 • Feature-completion sprint (Claude Code) — branch `claude/htd-feature-completion`, not merged, not deployed
+
+- **Base:** branched from Codex's `codex/htd-final-integration` head `299a014`, which contains PR #14 head `5b18320`. No Codex commit was rewritten or force-pushed. `vercel.json` disables Git deployments for this branch. Main and the live site are untouched. No hosted database, Supabase or Vercel setting was read or changed, and no migration ran outside disposable local PostgreSQL.
+- **Registration:** still closed. `HTD_ENROLLMENT`, `publicIntakeOpen` and the institutional and safeguarding gates are unchanged. The under-18, school, quota, consent and guardian rules are the same in UI copy and in database defaults.
+
+### Completed functionality (all server-enforced; the UI only mirrors it)
+1. **Role workspaces.** Builder (`app.`), Mentor, Judge, Organizer (`org.`/`organization.`), Admin, Sponsor and Check-in each live on their own host. `login.` shows a workspace selector listing only the spaces the account actually holds (`src/server/darkhan-workspaces.ts`, `src/features/event/workspace-selector.tsx`).
+   - The session is tagged with the host's space. `rolesFor` returns only that space, `allRolesFor` returns them all, and `can()` refuses permissions from another space.
+   - On role hosts, the proxy returns 404 for legacy `/api/ops`, `/api/actions`, `/api/export` and `/api/admin`.
+2. **Builder application.**
+   - Seven steps: basics, skills, introduction, team preference, T-shirt size, rules, final review.
+   - No project category at registration.
+   - The 150-seat transactional capacity, ≤8 per school, school queue/waitlist, duplicate prevention and confirmed-seat ticket issuance are unchanged and re-tested.
+3. **Teams** (migration 0026). Every write takes the `event_settings` lock.
+   - Team discovery lists only students who opted in, and shows no contacts or schools.
+   - Join requests, captain invitations, and the captain's recruiting profile.
+   - Deterministic, skill-based recommendations that state their reasons.
+   - Organizer-suggested teams: every member must accept, and one decline cancels the suggestion.
+   - Moderated team channels:
+     - access for members, the assigned mentor and organizers
+     - report, hide and a one-hour mute
+     - no direct messages
+     - the client warns when a message looks like contact details
+4. **Mentor auto-assignment.** One deterministic planner scores expertise against team needs, minus a workload penalty, with a ≤2-team cap.
+   - The organizer previews the plan and applies it with a fingerprint; a stale plan gets 409.
+   - Manual overrides and unassignment holds are kept.
+   - The 20-mentor pool is capped by a DB trigger (`htd_rule: mentor_pool`).
+5. **Hardware** (migration 0027).
+   - Arduino inventory reservations with stock, cancellation and out-of-stock states.
+   - 3D-printer time slots with no double booking.
+   - Material pre-declaration for engineering teams.
+   - DB triggers back all of this (`out_of_stock`, `slot_taken`), and it holds under concurrency.
+6. **Submission and booths.**
+   - The official required fields go in `os_projects.details`.
+   - Booth IDs are stable and assigned automatically on first submission, only for submitted projects (1..n, no gaps from drafts). The DB refuses reassignment (`booth_fixed`).
+   - One category change is allowed, with organizer approval, before the deadline.
+   - The 16:15 freeze applies to drafts, submissions, reservations, declarations and approvals.
+7. **Judging desk** (migration 0028).
+   - Scope: each judge searches only their own assignments, by booth ID, project name or team name, on the server.
+   - Scoring:
+     - rubric points 20/25/15/25/15 with stepper, number and slider controls
+     - drafts never count, and an incomplete score is not treated as zero
+     - review, then "confirm and lock"; the lock is also enforced by a DB trigger
+     - optional feedback, visible only to its author and to organizers
+   - Conflicts:
+     - judges declare them by category; organizers record them, including judges' schools, which are never shown
+     - deterministic route planning keeps ≥3 judges per project, a panel of ≤5, no conflicts and balanced load
+   - Ranking:
+     - official tie order: student contribution → functionality → recorded decision
+     - publication is refused while a tie that matters is unresolved
+     - published rounds are immutable
+8. **Results.**
+   - EXPO and finalist selection: ≤2 per category.
+   - Awards: grand 800k + 400k per category, one cash prize per team; the grand winner's category prize goes to the next team in that category.
+   - **Live stage leaderboard** `/stage/leaderboard`. Before publication it shows progress counts only; after, finalists, awards and rankings. It never shows scores.
+   - The event-mode live host root now points there.
+9. **Organizer tasks** (migration 0029): assignee, priority 1–4, deadline, completion, soft delete. Staff see only the tasks assigned to them.
+10. **Sponsor logos.** PNG/WebP/SVG upload, re-encoded and sanitised. Organizers approve or reject with a reason and set the order; only approved logos are shown publicly.
+11. **Admin vs organizer.**
+    - Admin holds `org.read`, `event.read` and `role.manage` only; operations belong to organizers.
+    - Admin can publish rounds (`role.manage`) and has a read-only standings view.
+    - Admin-only accounts cannot use protected MCP tools.
+12. **Mobile QR check-in.**
+    - Check-in, check-out and re-entry by camera or typed code.
+    - States: invalid, not accepted, already in, already out.
+    - A minor flag on exit, live counts and recent scans.
+13. **Removed interfaces.**
+    - Removed: finance/budget tabs and CSV exports, merch stock and redemption, crew meal and merch panels, and meal distribution. Their database tables were **not** dropped.
+    - Kept: T-shirt size, allergies, guardian, safety and emergency information.
+14. **Official content** (`docs/official-rules-2027.md`, from the Drive documents `02_Удирдамж` and `03_Оролцоо ёс зүй…`; personal contacts left out).
+    - The builder Rules tab has the official rules digest; the Updates tab has the preparation checklist and bring list.
+    - `/schedule` follows the §8 run of show (07:00–22:00), still marked as a proposal.
+    - The ten role tutorials are rewritten for the new screens: builder, team, submit, mentor, check-in, judge, organizer, admin, sponsor, MCP.
+    - Public copy now says 13 March 2027 (pending official permission), 15 hours and a seven-step application.
+15. **MCP** (migration 0031).
+    - The seven read-only tools and `/api/mcp` are unchanged.
+    - New `/api/mcp/staff` uses OAuth 2.1:
+      - authorization code with S256 PKCE only
+      - RFC 9728 and RFC 8414 metadata, RFC 7591 dynamic client registration with limits and expiry, RFC 8707 resource binding, RFC 7009 revocation
+      - opaque one-hour access tokens and rotating refresh tokens; reusing a refresh token revokes the grant
+      - stored as hashes only
+    - Consent page `/oauth/authorize` requires a verified, TOTP-confirmed staff account.
+    - Staff authority is re-checked on every call. Removing a role or resetting TOTP cuts access at the next call.
+    - The organizer «AI холболт (MCP)» tab lists connections, can revoke them, and gives connection steps for Claude, ChatGPT, Inspector and Claude Code. See `docs/mcp.md`.
+16. **Tutorial production** (`video/`, its own `package.json`).
+    - A Playwright recorder with synthetic accounts.
+    - A Remotion render with cursor tracking, scene timing, zoom, SRT/VTT subtitles and audio sync.
+    - Mongolian narration scripts for seven tutorials, matched to the real screens.
+    - An ElevenLabs dry-run client; it only calls the API when given a key and a `--voice`, and it was never called.
+
+### Changed files and components (186 files; 71 added and 58 modified outside `video/`, plus deletions; see `git diff --stat 299a014..HEAD`)
+- **Migrations:** `drizzle/0026_teams_mentors.sql`, `0027_hardware_booths.sql`, `0028_judging_stage.sql`, `0029_org_ops.sql`, `0031_mcp_oauth.sql`. The two placeholders `0030_builder_access.sql` and `0032_content.sql` are `SELECT 1`, reserved and harmless. All are additive, with journal idx 26–32.
+- **Schema:** `src/server/db/{teams,hardware,judging,orgops,access,oauth,content}-schema.ts`, re-exported from `schema-model.ts`.
+- **Server:**
+  - `darkhan-teams.ts`, `team-match.ts`, `darkhan-mentor-plan.ts`, `darkhan-team-chat.ts`
+  - `darkhan-hardware.ts`
+  - `darkhan-judging.ts`, `judging-rank.ts`, `judging-conflicts.ts`
+  - `darkhan-tasks.ts`, `darkhan-sponsors.ts`
+  - `access-spaces.ts`, `darkhan-host-guard.ts`, `darkhan-workspaces.ts`, `darkhan-checkin.ts`
+  - `mcp/oauth.ts`
+- **Shared server files edited:** `os-access.ts`, `os-judging.ts`, `os-projects.ts`, `os-chat.ts`, `darkhan-access.ts`, `darkhan-mentors.ts`, `darkhan-operations.ts`, `darkhan-view.ts`, `auth/session.ts`, `mcp/auth.ts`, `mcp/server.ts`, `mcp/facts.ts`, `proxy.live.ts`.
+- **APIs:**
+  - `/api/v2/darkhan/{teams,hardware,judging,orgops,access}`, `/api/mcp/staff`, `/api/mcp/oauth/{register,token,revoke,authorize,grants}`, `/.well-known/oauth-*`
+  - pages `/oauth/authorize` and `/stage/leaderboard`
+- **UI components** in `src/features/event/`. They hold logic and use existing tokens and classes, so a restyle needs no logic changes.
+  - `workspace-selector`, `builder-application` (+ `builder-application-rules.ts`), `checkin-desk`
+  - `teams` (BuilderTeams / OrgTeams / MentorTeams / TeamChannel)
+  - `hardware` (HardwareApp / HardwareOrg / BoothBoard / ProjectSubmission / CategoryChange)
+  - `judge-desk`, `judging-admin` (JudgingPanel), `stage-board`
+  - `tasks`, `sponsor-logos`
+  - `mcp-oauth`, `mcp-oauth-consent`
+  - `official-guide` (+ plain module `src/lib/official-guide.ts`)
+  - `portal.tsx` only mounts these components.
+- **Removed UI:** `control-center.tsx` finance tab, `partners-finance.tsx`, merch, meal and finance panels and exports. `tests/e2e/walkthrough.spec.ts` now asserts that the merch button is absent.
+
+### Migration instructions for Huslen (original production database only; not the new V2 project)
+1. Take a verified backup of the original database and restore it once into a disposable copy. Run steps 2–5 there first.
+2. Run `npm run db:preflight` with the existing migration connection (`DATABASE_MIGRATION_URL`, which must differ from the runtime URL). It runs read-only. Any hash or catalog mismatch must be investigated on the restored copy. Never insert journal rows to skip a migration.
+3. Run `npm run db:migrate`. It applies 0025 (if not yet applied) through 0032 in order. Every new migration is additive (`IF NOT EXISTS`, new tables, columns and triggers, backfills from existing rows). Nothing is dropped. The finance, merch and meal tables stay.
+4. Run `npm run db:permissions`. The 18 new tables are in `ops/supabase-private.sql`: RLS on, and no anon/authenticated/service_role access.
+5. Verify:
+   - `select count(*) from drizzle.__drizzle_migrations` returns 33.
+   - Every table in `public` has `relrowsecurity`.
+   - The event-mode health check returns 200.
+6. Add the approved schools (organizer «Сургууль» tab), then grant the hosted founder roles per CLAUDE.md: emailed activation, TOTP, then explicit grants.
+7. Keep `HTD_ENROLLMENT` closed. Set `HTD_PORTAL_ROUTING=1` and `NEXT_PUBLIC_HTD_2027=1` only for the cutover deployment. Before enabling routing, add DNS and Vercel domains for `login.`, `app.`, `mentor.`, `judge.`, `checkin.`, `org.`/`organization.`, `admin.`, `sponsor.` and `live.`.
+- **No new environment variables.** OAuth and MCP use `APP_URL`. Cross-host SSO needs the existing cookie and SSO settings to be verified on the real domains.
+- **Rollback:** before cutover, leave main and the current deployment alone. After a failed cutover:
+  1. Close intake.
+  2. Roll the app back to the last verified deployment.
+  3. Keep the additive schema; it is backward-compatible with the old app, which ignores the new tables and columns.
+
+### Actual test results (Node 24, local PostgreSQL 16, Chromium; synthetic data only)
+- `npx tsc --noEmit`: 0 errors. `npm run lint`: clean. `npm run build:all`: pass. `NEXT_PUBLIC_HTD_2027=1 npm run build`: pass.
+- Full Playwright (`npx playwright test`): **143 passed, 1 skipped** (the same duplicate sweep as before). This includes `language.spec.ts`, all 10 tutorials at 390 and 1440, the unit project (32) and the walkthrough.
+- PostgreSQL suites, each on a freshly created database:
+
+| Suite | Result | What it covers |
+|---|---|---|
+| `test-darkhan` | pass | |
+| `test-darkhan-upgrade` | pass | |
+| `test-legacy-upgrade` | pass | grants + RLS on all tables after 33 migrations |
+| `test-mcp` | 21/21 | |
+| `test-oauth` | 24/24 | expiry, refresh-reuse revocation, role and TOTP removal, audience mismatch, admin-only refusal |
+| `test-orgops` | 7/7 | |
+| `test-hardware` | pass | 10 parallel teams → booths 1–10, concurrent stock and slots |
+| `test-access` | pass | 152 concurrent applications + duplicates, waitlist, school queue, check-in states |
+| `test-teams` | 8/8 | 40-team race, 20-mentor pool, concurrent apply |
+| `test-judging` | 16/16 | no scores leak at any stage phase |
+
+- After migrating a fresh database: 33 journal rows, 123/123 public tables with RLS.
+- `scripts/test-darkhan-browser.ts` against the event-mode build passed every step:
+  - closed entry points and tutorial links
+  - the 7-step application with keyboard and Back
+  - organizer tasks
+  - MCP tokens
+  - review, QR, team, mentor, stock, camera + manual scan, check-out, re-entry
+  - project → booth 1
+  - three mobile judges → publication
+  - sponsor, logo approval
+  - admin PIN → separate Judge and Org workspaces
+- Video pipeline: `npm --prefix video test` 23/23, typecheck clean, smoke render (1920×1080 and phone 1080×1920) in sync.
+- **Tutorial recording against the event-mode build** (DB `htd_video`, `--strict`): all 7 scripts (builder, mentor, team, submit, organizer, judge, mcp) recorded with 0 missing elements.
+  - Full renders, both without an audio track because no narration audio exists yet:
+    - `video/out/builder.mp4`: 1920×1080, 125 s, sync offset 29 ms, 36 subtitle cues
+    - `video/out/judge.mp4`: 960×540 preview, 84 s, sync offset −2 ms
+  - Outputs are gitignored.
+  - The other five recordings were `--pace 0.5` rehearsals and should be re-recorded at normal pace before rendering.
+- **Not verified:**
+  - Claude.ai or ChatGPT cloud connectors (they need a public HTTPS deployment)
+  - real cross-subdomain cookies and DNS
+  - real email delivery
+  - hosted Supabase or Vercel
+  - ElevenLabs audio
+  - screen-reader passes on the new desks; their 390 px layouts are covered by the browser test
+
+### Missing or partial functionality
+- **Team suggestions and invites:** notices are in-app only, with no email. Category decisions send no notification.
+- **Legacy code still present:** the `stock`/`claim` server operations and `desk().directory` in `darkhan-view.ts` are unused by the UI and harmless. Remove them after cutover.
+- **MCP OAuth:**
+  - On a workspace host, `/login` drops the `next` path, so OAuth consent may need a second "Connect" after signing in on `org.`.
+  - Client ID Metadata Documents are not supported.
+  - Open dynamic registration is capped at 200 active clients.
+- **Judge feedback** is never shown to teams. If the owner wants that, it should go through organizer moderation.
+- **Tutorial videos:** seven tutorials have recording, narration and render configs. Check-in, admin and sponsor have written tutorials only. No final narrated mp4 exists yet; that needs an ElevenLabs voice choice and API key.
+- **Demo `TOUR_STEPS`** still mentions the demo crew merch feature, which is demo-only.
+
+### Instructions for Codex (visual production)
+- Restyle these components freely. Their logic is self-contained, and `portal.tsx` only mounts them:
+  - `src/features/event/{workspace-selector,builder-application,teams,hardware,judge-desk,judging-admin,stage-board,checkin-desk,tasks,sponsor-logos,mcp-oauth,mcp-oauth-consent,official-guide}.tsx`
+- Keep the following unchanged; tests depend on them:
+  - The `name` attributes on inputs.
+  - Button labels: «Ирц бүртгэх», «Гарсныг бүртгэх», «Камераар уншуулах», «Ноорог хадгалах», «Үнэлгээ шалгах», «Батлаад түгжих», «Хадгалах», «Хуваарилах», «Холболт цуцлах», and the 7-step headings.
+  - The `#checkin-result` id.
+  - The «Албан ёсны дүрмийн товч» and «Бэлтгэлийн шалгах хуудас» headings.
+  - If you rename any of these, update `scripts/test-darkhan-browser.ts`, `video/record/selectors.ts` and `src/features/tutorials/content.ts` in the same commit.
+- **Stage board** (`stage-board.tsx`) is the intended surface for premium motion and 3D:
+  - It refreshes every 15 s and respects reduced motion.
+  - It must never show scores; only names, categories and ranks.
+- **Do not change:**
+  - public-registration gates
+  - fixed event rules
+  - the server-side permission checks in `src/server/*`
+- After a restyle, run the full suite above. The PostgreSQL scripts need a disposable local server on `127.0.0.1:55583` (see `scripts/test-darkhan.ts`).
+- **Tutorial videos:**
+  1. Restyle first.
+  2. Run `video/README.md` (seed → `next start` → `record --strict` → `render`).
+  3. Generate narration with an approved voice via `video/tts/elevenlabs.ts`.
+
+### Remaining production blockers (owner / Huslen)
+- **Approvals:** institutional permission (School No. 31 venue, date) and safeguarding approvals, which the owner must record. Registration stays closed until then.
+- **Infrastructure:**
+  - access to the original Supabase project and the original Vercel team, which were not accessible from this session
+  - a verified backup and restore
+  - `db:preflight` on the real journal
+  - production email provider and abuse controls
+- **Domains:** DNS and Vercel for all role subdomains, plus a cross-host SSO check on the real domains.
+- **MCP:** a decision on whether to expose `/api/mcp/staff` publicly. If yes, test the Claude and ChatGPT connectors against the deployed URL. No public plugin or credential has been published.
+- **Merge path:** review and merge into PR #15 → PR #14 → main, only after checking that main auto-deploys to the old production project.
+
 ## 2026-12-13 19:11 ULAT · Final integration · production hold
 
 - Started at `8b87c28` on `codex/htd-final-integration`, identical to the launch candidate. Fast-forwarded through Claude's completed `5b18320`. Engineering commit `0fe7f1b0ff3081c8658bf7b85e5ebb098df32814` is pushed. This handoff follows it. Main remained at `5c393c1`. PR #6 infrastructure and event readiness are ancestors, and explicit portal roles and legacy redirects are already incorporated. No older layout, demo-only branch or preliminary portal implementation was merged.

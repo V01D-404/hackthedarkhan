@@ -16,6 +16,12 @@ export const L = {
   next: 'Дараах',
   send: 'Хүсэлт илгээх',
   policy: 'Дүрэм, нууцлалын нөхцөлтэй танилцаж зөвшөөрлөө.',
+  guardian: 'Асран хамгаалагчийн бичгээр өгсөн зөвшөөрөл шаардлагатайг ойлгосон.',
+  ageUnder: '18 хүрээгүй',
+  skillLegend: 'Миний үндсэн ур чадвар',
+  intro: 'Өөрийн товч танилцуулга',
+  planLegend: 'Багаа хэрхэн бүрдүүлэх вэ?',
+  sizeLegend: 'Подволкны хэмжээ',
   ticketQr: 'QR код авах',
   teamArea: 'Багийн хэсэг',
   // Mentor
@@ -66,12 +72,14 @@ export const L = {
   // Judge
   judgeHome: 'Миний үнэлгээ',
   round: 'Шүүлтийн үе',
-  judgeSearch: 'Баг, төсөл эсвэл лангууны дугаар',
+  judgeSearch: 'Лангуу, төсөл эсвэл багийн нэр',
   conflict: 'Ашиг сонирхлын зөрчил мэдэгдэх',
-  note: 'Санал (заавал биш)',
+  recuse: 'Шүүхээс татгалзах',
+  note: 'Санал (заавал биш · зөвхөн зохион байгуулагчид харна)',
   saveDraft: 'Ноорог хадгалах',
-  noConflict: 'Ашиг сонирхлын зөрчилгүй',
-  finalize: 'Үнэлгээ батлах',
+  checkScore: 'Үнэлгээ шалгах',
+  noConflict: 'Энэ багтай ашиг сонирхлын зөрчилгүй',
+  finalize: 'Батлаад түгжих',
 } as const;
 
 const exact = { exact: true } as const;
@@ -104,14 +112,14 @@ export function ui(p: Page) {
     email: () => p.locator('#email'),
     password: () => p.locator('#password'),
 
-    // Builder application (4 steps)
+    // Builder application (7 steps: basics, skill, intro, team plan, T-shirt, rules, review)
     applyName: () => p.locator('[name="name"]'),
-    applySchool: () => p.locator('[name="school"]'),
-    applyAge: () => p.locator('[name="age"]'),
-    applySkill: () => p.locator('[name="skill"]'),
+    applySchool: () => p.locator('select[name="school"]'),
     applyIntro: () => p.locator('textarea[name="intro"]'),
-    applyPlan: () => p.locator('[name="plan"]'),
-    applyPolicy: () => p.locator('input[name="policy"]'),
+    /** A radio option of the step-by-step form (`Choice`): the whole clickable label around input[name][value]. */
+    choice: (name: string, value: string) => p.locator('label').filter({ has: p.locator(`input[type="radio"][name="${name}"][value="${value}"]`) }),
+    applyPolicy: () => p.locator('input[name="rules"]'),
+    applyGuardian: () => p.locator('input[name="guardian"]'),
     applyStep: () => p.locator('#apply-step'),
     ticketCode: () => p.locator('code').filter({ hasText: /^HTD-/ }),
 
@@ -140,6 +148,8 @@ export function ui(p: Page) {
     projectSubmit: () => p.locator('form button[type="submit"][value="submit"]'),
 
     // Organizer
+    /** The «Ажлын жагсаалт» count grid (Батлагдсан, Хянах хүсэлт, … Ирсэн); a plain <dl> without a label. */
+    orgStats: () => p.locator('main dl').first(),
     schoolInput: () => p.getByLabel(L.schoolName).or(p.locator('[name="name"]')),
     reviewSearch: () => p.getByLabel(L.reviewSearch).or(p.locator('input[type="search"]')),
     reviewRow: (text: string) => summary(text),
@@ -147,15 +157,22 @@ export function ui(p: Page) {
     mentorSelect: () => p.locator('select[name="mentor"]'),
     roundName: () => p.locator('[name="name"]'),
 
-    // Judge
+    // Check-in desk (volunteer)
+    checkinDirection: (v: 'in' | 'out') => p.locator('label').filter({ has: p.locator(`input[name="direction"][value="${v}"]`) }),
+    checkinCode: () => p.locator('input[name="token"]'),
+
+    // Judge desk (src/features/event/judge-desk.tsx)
     roundSelect: () => p.getByLabel(L.round),
+    judgeProgress: () => p.getByLabel('Үнэлгээний явц'),
     judgeSearch: () => p.getByLabel(L.judgeSearch).or(p.locator('input[type="search"]')),
     judgeCard: (text: string) => p.locator('article').filter({ hasText: text }),
+    /** Number field of criterion `index` (each criterion has −, number, +, and a range slider). */
     score: (card: Locator, index: number) => card.locator('input[type="number"]').nth(index),
-    judgeNote: (card: Locator) => card.locator('textarea[name="note"]'),
-    judgeConfirm: (card: Locator) => card.locator('input[name="confirm"]'),
+    judgeNote: (card: Locator) => card.getByLabel(L.note),
+    judgeConfirm: (card: Locator) => card.getByLabel(L.noConflict),
 
     // MCP (organizer tab, read only in recordings: never create a key on camera)
+    mcpStaffEndpoint: () => p.locator('#mcp-endpoint-staff'),
     mcpKeyLabel: () => p.locator('input[name="label"]'),
   };
 }

@@ -17,36 +17,60 @@ export const builder: TutorialScript = {
     await rec.pause(600);
 
     await rec.scene('sign-in');
+    // «Нэвтрэх» on /event opens the login page, which also links to «Бүртгэл үүсгэх» for a new account.
+    await rec.click(ui.signIn(), { label: L.signIn });
+    await rec.page.waitForURL(/\/login/, { timeout: 8000 }).catch(() => undefined);
     await rec.moveTo(ui.link(L.createAccount).or(ui.button(L.createAccount)), { label: L.createAccount });
     await rec.pause(500);
-    await rec.click(ui.signIn(), { label: L.signIn });
     await loginForm(take.user);
     await rec.mark('apply-step', ui.applyStep());
     await rec.pause(900);
 
+    // Each step scene ends with the cursor resting on «Дараах»; the next scene starts by pressing it, so a held
+    // frame (narration longer than the action) still shows the step the voice is talking about.
     await rec.scene('basic-details');
     await rec.type(ui.applyName(), d.name, { label: 'Нэр' });
     await rec.select(ui.applySchool(), d.school, { label: 'Сургууль' });
-    await rec.select(ui.applyAge(), '18 хүрээгүй', { label: 'Нас' });
+    await rec.click(ui.choice('age', L.ageUnder), { label: L.ageUnder });
     await rec.pause(400);
-    await rec.click(ui.button(L.next), { label: L.next });
-    await rec.pause(600);
+    await rec.moveTo(ui.button(L.next), { label: L.next });
+    await rec.pause(500);
 
     await rec.scene('skills-intro');
-    await rec.select(ui.applySkill(), d.skill, { label: 'Миний ур чадвар' });
-    await rec.type(ui.applyIntro(), d.intro, { label: 'Өөрийн товч танилцуулга', perCharMs: 30 });
     await rec.click(ui.button(L.next), { label: L.next });
-    await rec.pause(600);
+    await rec.pause(400);
+    await rec.click(ui.choice('skill', d.skill), { label: L.skillLegend });
+    await rec.click(ui.button(L.next), { label: L.next });
+    await rec.pause(500);
+    await rec.type(ui.applyIntro(), d.intro, { label: L.intro, perCharMs: 30 });
+    await rec.moveTo(ui.button(L.next), { label: L.next });
+    await rec.pause(500);
 
     await rec.scene('team-choice');
-    await rec.select(ui.applyPlan(), d.plan, { label: 'Багаа хэрхэн бүрдүүлэх вэ?' });
+    await rec.click(ui.button(L.next), { label: L.next });
+    await rec.pause(400);
+    await rec.click(ui.choice('plan', d.plan), { label: L.planLegend });
     await rec.pause(400);
     await rec.click(ui.button(L.next), { label: L.next });
-    await rec.pause(700);
+    await rec.pause(500);
+    await rec.click(ui.choice('size', d.size), { label: L.sizeLegend });
+    await rec.moveTo(ui.button(L.next), { label: L.next });
+    await rec.pause(500);
+
+    await rec.scene('rules');
+    await rec.click(ui.button(L.next), { label: L.next });
+    await rec.pause(400);
+    await rec.check(ui.applyPolicy(), { label: L.policy });
+    await rec.check(ui.applyGuardian(), { label: L.guardian });
+    await rec.moveTo(ui.button(L.next), { label: L.next });
+    await rec.pause(500);
 
     await rec.scene('review-send');
+    await rec.click(ui.button(L.next), { label: L.next });
+    await rec.pause(500);
     await rec.mark('summary', ui.main());
-    await rec.check(ui.applyPolicy(), { label: L.policy });
+    await rec.moveTo(ui.button(L.send), { label: L.send });
+    await rec.pause(700);
     await rec.waitForSave(() => rec.click(ui.button(L.send), { label: L.send }), L.send);
     await rec.mark('receipt', ui.heading(/Хүсэлтийг хүлээн авлаа/));
     await rec.moveTo(ui.heading(/Хүсэлтийг хүлээн авлаа/), { label: 'receipt' });

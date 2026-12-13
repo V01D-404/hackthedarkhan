@@ -58,7 +58,7 @@
     {
       "id": "score",
       "zoom": {
-        "target": "click",
+        "target": "click:1",
         "maxScale": 1.5
       }
     },

@@ -7,12 +7,12 @@ export const organizer: TutorialScript = {
   slug: 'organizer',
   preset: 'landscape',
   start: 'session',
-  async run({ rec, ui, base, take, signInAs }) {
+  async run({ rec, ui, base, take, bg, signInAs }) {
     const d = take.data;
     await rec.goto(base + '/event?role=org');
     await rec.scene('workspace');
     await rec.pause(700);
-    await rec.mark('stats', ui.page.getByLabel('Эвентийн нийт тоо'));
+    await rec.mark('stats', ui.orgStats());
     await rec.moveTo(ui.menu(L.orgHome), { label: L.orgHome });
     await rec.pause(400);
     await rec.moveTo(ui.menu(L.judging), { label: L.judging, durationMs: 900 });
@@ -56,13 +56,15 @@ export const organizer: TutorialScript = {
     await rec.pause(1500);
 
     await rec.scene('checkin');
+    // The scanner and the manual code field appear only while the event is live (EVENT_LIVE), set off camera.
+    await bg.setPhase('EVENT_LIVE', true);
     await signInAs(take.others.checkin);
     await rec.goto(base + '/event?role=checkin');
     await rec.pause(500);
-    await rec.moveTo(ui.page.getByRole('radio', { name: 'Ирэх' }), { label: 'Ирэх' });
-    await rec.moveTo(ui.page.locator('[name="token"]'), { label: 'Тасалбарын код' });
+    await rec.moveTo(ui.checkinDirection('in'), { label: 'Ирэх' });
+    await rec.moveTo(ui.checkinCode(), { label: 'Тасалбарын код гараар' });
     await rec.mark('scan', ui.main());
-    await rec.moveTo(ui.button('Бүртгэх'), { label: 'Бүртгэх' });
+    await rec.moveTo(ui.button('Ирц бүртгэх'), { label: 'Ирц бүртгэх' });
     await rec.pause(1200);
 
     await rec.scene('judging');

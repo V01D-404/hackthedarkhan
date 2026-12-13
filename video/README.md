@@ -1,6 +1,7 @@
 # Tutorial videos
 
-Production pipeline for the seven HTD 2027 tutorial videos (`src/features/tutorials/content.ts`): record the real
+Production pipeline for seven of the HTD 2027 tutorials in `src/features/tutorials/content.ts` (builder, mentor, team,
+submit, organizer, judge, mcp; checkin, admin and sponsor have no video yet): record the real
 app with synthetic data, add Mongolian narration, render with Remotion. Lives in its own package: nothing here is
 part of the app build, and its dependencies stay out of the root `package.json`.
 
@@ -54,10 +55,12 @@ Playwright and Chromium come from the repo root.
    `--preset phone` (390 px viewport rendered at 1080×1920) or `portrait`.
    Slugs: `builder mentor team submit organizer judge mcp`.
 
-   Takes set the event phase they need (registration open, event live, registration closed for `mcp`).
+   Takes set the event phase they need (registration open, event live, registration closed for `mcp`; the organizer
+   take switches to event live off camera before its check-in scene, because the code field only exists then).
    Background steps (an organizer admitting the builder, a second student accepting an invitation) run through
    the same server functions, off camera. Nothing is published, no MCP token is created and no invitation code
-   is shown on camera. After ~15 takes of the team/mentor tutorials, recreate the database (20 mentor seats).
+   is shown on camera. Team and organizer takes seat an extra synthetic mentor when every mentor already guides two
+   teams; after ~15 takes of the team/organizer/mentor tutorials, recreate the database (20 mentor seats).
 
 4. **Narrate** (optional; without audio the timing uses estimated reading speed):
 
