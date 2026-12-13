@@ -16,6 +16,10 @@ export const WORKSPACES = {
   'admin.hackthedarkhan.xyz': '/organizer/control',
   [ORGANIZATION_HOST]: '/organizer',
   'judge.hackthedarkhan.xyz': '/judge',
+  [ORG_COMPAT_HOST]: '/organizer',
+  'mentor.hackthedarkhan.xyz': '/event',
+  'sponsor.hackthedarkhan.xyz': '/event',
+  'checkin.hackthedarkhan.xyz': '/event',
 } as const;
 
 export type WorkspaceHost = keyof typeof WORKSPACES;
@@ -24,6 +28,10 @@ export const WORKSPACE_ROLES: Record<WorkspaceHost, readonly Role[]> = {
   'admin.hackthedarkhan.xyz': ['admin'],
   [ORGANIZATION_HOST]: ['organizer'],
   'judge.hackthedarkhan.xyz': ['judge'],
+  [ORG_COMPAT_HOST]: [],
+  'mentor.hackthedarkhan.xyz': [],
+  'sponsor.hackthedarkhan.xyz': [],
+  'checkin.hackthedarkhan.xyz': [],
 };
 /** Global admin powers do not imply membership in a different portal. */
 export function canEnterWorkspace(

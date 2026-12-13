@@ -1,0 +1,3857 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Hack the Darkhan OS",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/api/v1/health": {
+      "get": {
+        "operationId": "readHealth",
+        "responses": {
+          "200": {
+            "description": "Available",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            },
+            "headers": {
+              "x-request-id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "description": "Server-generated request identifier."
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            },
+            "headers": {
+              "x-request-id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "description": "Server-generated request identifier."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me": {
+      "get": {
+        "operationId": "readIdentity",
+        "security": [
+          {
+            "workspaceSession": []
+          },
+          {
+            "identitySession": []
+          },
+          {
+            "legacySession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current identity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "user"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "user": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "displayName",
+                        "emailVerified",
+                        "roles",
+                        "mfa"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "displayName": {
+                          "type": "string"
+                        },
+                        "emailVerified": {
+                          "type": "boolean"
+                        },
+                        "roles": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "mfa": {
+                          "type": "object",
+                          "required": [
+                            "enabled",
+                            "passed",
+                            "staffPending"
+                          ],
+                          "properties": {
+                            "enabled": {
+                              "type": "boolean"
+                            },
+                            "passed": {
+                              "type": "boolean"
+                            },
+                            "staffPending": {
+                              "type": "boolean"
+                            }
+                          },
+                          "additionalProperties": false
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            },
+            "headers": {
+              "x-request-id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "description": "Server-generated request identifier."
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "code",
+                    "message"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": false
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "object",
+                      "required": [
+                        "mn",
+                        "en"
+                      ],
+                      "properties": {
+                        "mn": {
+                          "type": "string"
+                        },
+                        "en": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            },
+            "headers": {
+              "x-request-id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "description": "Server-generated request identifier."
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "code",
+                    "message"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": false
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "object",
+                      "required": [
+                        "mn",
+                        "en"
+                      ],
+                      "properties": {
+                        "mn": {
+                          "type": "string"
+                        },
+                        "en": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            },
+            "headers": {
+              "x-request-id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "description": "Server-generated request identifier."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications": {
+      "get": {
+        "operationId": "listNotifications",
+        "security": [
+          {
+            "workspaceSession": []
+          },
+          {
+            "identitySession": []
+          },
+          {
+            "legacySession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current account inbox",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "items",
+                    "nextCursor"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "kind",
+                          "message",
+                          "createdAt",
+                          "readAt"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          },
+                          "kind": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "object",
+                            "required": [
+                              "mn",
+                              "en"
+                            ],
+                            "properties": {
+                              "mn": {
+                                "type": "string"
+                              },
+                              "en": {
+                                "type": "string"
+                              }
+                            },
+                            "additionalProperties": false
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "readAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            },
+            "headers": {
+              "x-request-id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "description": "Server-generated request identifier."
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "code",
+                    "message"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": false
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "object",
+                      "required": [
+                        "mn",
+                        "en"
+                      ],
+                      "properties": {
+                        "mn": {
+                          "type": "string"
+                        },
+                        "en": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            },
+            "headers": {
+              "x-request-id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "description": "Server-generated request identifier."
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "code",
+                    "message"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": false
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "object",
+                      "required": [
+                        "mn",
+                        "en"
+                      ],
+                      "properties": {
+                        "mn": {
+                          "type": "string"
+                        },
+                        "en": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            },
+            "headers": {
+              "x-request-id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "description": "Server-generated request identifier."
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "code",
+                    "message"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": false
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "object",
+                      "required": [
+                        "mn",
+                        "en"
+                      ],
+                      "properties": {
+                        "mn": {
+                          "type": "string"
+                        },
+                        "en": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            },
+            "headers": {
+              "x-request-id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "description": "Server-generated request identifier."
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "code",
+                    "message"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": false
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "object",
+                      "required": [
+                        "mn",
+                        "en"
+                      ],
+                      "properties": {
+                        "mn": {
+                          "type": "string"
+                        },
+                        "en": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            },
+            "headers": {
+              "x-request-id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "description": "Server-generated request identifier."
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "markNotificationRead",
+        "security": [
+          {
+            "workspaceSession": []
+          },
+          {
+            "identitySession": []
+          },
+          {
+            "legacySession": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "notificationId"
+                ],
+                "properties": {
+                  "notificationId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Read state recorded if owned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": true
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            },
+            "headers": {
+              "x-request-id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "description": "Server-generated request identifier."
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "code",
+                    "message"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": false
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "object",
+                      "required": [
+                        "mn",
+                        "en"
+                      ],
+                      "properties": {
+                        "mn": {
+                          "type": "string"
+                        },
+                        "en": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            },
+            "headers": {
+              "x-request-id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "description": "Server-generated request identifier."
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "code",
+                    "message"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": false
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "object",
+                      "required": [
+                        "mn",
+                        "en"
+                      ],
+                      "properties": {
+                        "mn": {
+                          "type": "string"
+                        },
+                        "en": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            },
+            "headers": {
+              "x-request-id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "description": "Server-generated request identifier."
+              }
+            }
+          },
+          "403": {
+            "description": "Origin rejected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "code",
+                    "message"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": false
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "object",
+                      "required": [
+                        "mn",
+                        "en"
+                      ],
+                      "properties": {
+                        "mn": {
+                          "type": "string"
+                        },
+                        "en": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            },
+            "headers": {
+              "x-request-id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "description": "Server-generated request identifier."
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "code",
+                    "message"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": false
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "object",
+                      "required": [
+                        "mn",
+                        "en"
+                      ],
+                      "properties": {
+                        "mn": {
+                          "type": "string"
+                        },
+                        "en": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            },
+            "headers": {
+              "x-request-id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "description": "Server-generated request identifier."
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "code",
+                    "message"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "const": false
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "object",
+                      "required": [
+                        "mn",
+                        "en"
+                      ],
+                      "properties": {
+                        "mn": {
+                          "type": "string"
+                        },
+                        "en": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            },
+            "headers": {
+              "x-request-id": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "description": "Server-generated request identifier."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/os/me": {
+      "get": {"operationId":"osIdentity","tags":["OS V2"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"item":{"type":"object","properties":{"id":{"type":"string"},"founder":{"type":"boolean"},"mfa":{"type":"boolean"},"grants":{"type":"array","items":{"$ref":"#/components/schemas/GrantLite"}}},"required":["id","founder","mfa","grants"]}},"required":["ok","item"]}}}},"default":{"description":"Request rejected","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSError"}}}}}}
+    },
+    "/api/v2/os/organizations": {
+      "get": {"operationId":"listOrganizations","tags":["OS V2"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[{"in":"query","name":"cursor","required":false,"schema":{"type":"string"}}],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"items":{"type":"array","items":{"$ref":"#/components/schemas/Org"}},"nextCursor":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["ok","items","nextCursor"]}}}},"default":{"description":"Request rejected","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSError"}}}}}},
+      "post": {"operationId":"createOrganization","tags":["OS V2"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[],"responses":{"201":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"item":{"$ref":"#/components/schemas/Org"}},"required":["ok","item"]}}}},"default":{"description":"Request rejected","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSError"}}}}},"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/createOrganizationRequest"}}}}}
+    },
+    "/api/v2/os/events": {
+      "get": {"operationId":"listEvents","tags":["OS V2"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[{"in":"query","name":"cursor","required":false,"schema":{"type":"string"}}],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"items":{"type":"array","items":{"$ref":"#/components/schemas/EventInfo"}},"nextCursor":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["ok","items","nextCursor"]}}}},"default":{"description":"Request rejected","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSError"}}}}}},
+      "post": {"operationId":"createEvent","tags":["OS V2"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[],"responses":{"201":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"item":{"$ref":"#/components/schemas/EventInfo"}},"required":["ok","item"]}}}},"default":{"description":"Request rejected","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSError"}}}}},"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/createEventRequest"}}}}}
+    },
+    "/api/v2/os/roles": {
+      "get": {"operationId":"listScopedRoles","tags":["OS V2"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[{"in":"query","name":"kind","required":true,"schema":{"type":"string"}},{"in":"query","name":"id","required":false,"schema":{"type":"string"}},{"in":"query","name":"cursor","required":false,"schema":{"type":"string"}}],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"items":{"type":"array","items":{"$ref":"#/components/schemas/Grant"}},"nextCursor":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["ok","items","nextCursor"]}}}},"default":{"description":"Request rejected","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSError"}}}}}},
+      "post": {"operationId":"grantScopedRole","tags":["OS V2"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"changed":{"type":"boolean"}},"required":["ok","changed"]}}}},"default":{"description":"Request rejected","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSError"}}}}},"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/grantScopedRoleRequest"}}}}},
+      "delete": {"operationId":"revokeScopedRole","tags":["OS V2"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"changed":{"type":"boolean"}},"required":["ok","changed"]}}}},"default":{"description":"Request rejected","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSError"}}}}},"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/revokeScopedRoleRequest"}}}}}
+    },
+    "/api/v2/os/audit": {
+      "get": {"operationId":"listScopedAudit","tags":["OS V2"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[{"in":"query","name":"kind","required":true,"schema":{"type":"string"}},{"in":"query","name":"id","required":false,"schema":{"type":"string"}},{"in":"query","name":"cursor","required":false,"schema":{"type":"string"}}],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"items":{"type":"array","items":{"$ref":"#/components/schemas/Audit"}},"nextCursor":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["ok","items","nextCursor"]}}}},"default":{"description":"Request rejected","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSError"}}}}}}
+    },
+    "/api/v2/events/{eventId}/enrollment": {
+      "get": {"operationId":"publicEnrollmentForm","tags":["OS V2"],"security":[],"parameters":[{"in":"path","name":"eventId","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"item":{"$ref":"#/components/schemas/Form"}},"required":["ok","item"]}}}},"default":{"description":"Request rejected","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSError"}}}}}}
+    },
+    "/api/v2/events/{eventId}/form": {
+      "get": {"operationId":"readEnrollmentForm","tags":["OS V2"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[{"in":"path","name":"eventId","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"item":{"anyOf":[{"$ref":"#/components/schemas/Form"},{"type":"null"}]}},"required":["ok","item"]}}}},"default":{"description":"Request rejected","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSError"}}}}}},
+      "put": {"operationId":"saveEnrollmentForm","tags":["OS V2"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[{"in":"path","name":"eventId","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"item":{"$ref":"#/components/schemas/Form"}},"required":["ok","item"]}}}},"default":{"description":"Request rejected","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSError"}}}}},"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/saveEnrollmentFormRequest"}}}}}
+    },
+    "/api/v2/events/{eventId}/application": {
+      "get": {"operationId":"readOwnApplication","tags":["OS V2"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[{"in":"path","name":"eventId","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"item":{"anyOf":[{"$ref":"#/components/schemas/Applicant"},{"type":"null"}]}},"required":["ok","item"]}}}},"default":{"description":"Request rejected","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSError"}}}}}},
+      "put": {"operationId":"submitEventApplication","tags":["OS V2"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[{"in":"path","name":"eventId","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"item":{"$ref":"#/components/schemas/Applicant"}},"required":["ok","item"]}}}},"default":{"description":"Request rejected","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSError"}}}}},"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/submitEventApplicationRequest"}}}}}
+    },
+    "/api/v2/events/{eventId}/applications": {
+      "get": {"operationId":"readEventApplications","tags":["OS V2"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[{"in":"path","name":"eventId","required":true,"schema":{"type":"string"}},{"in":"query","name":"cursor","required":false,"schema":{"type":"string"}},{"in":"query","name":"userId","required":false,"schema":{"type":"string"}}],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"oneOf":[{"type":"object","properties":{"ok":{"const":true},"items":{"type":"array","items":{"$ref":"#/components/schemas/ApplicantSummary"}},"nextCursor":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["ok","items","nextCursor"]},{"type":"object","properties":{"ok":{"const":true},"item":{"$ref":"#/components/schemas/Applicant"}},"required":["ok","item"]}]}}}},"default":{"description":"Request rejected","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSError"}}}}}},
+      "put": {"operationId":"reviewEventApplication","tags":["OS V2"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[{"in":"path","name":"eventId","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"item":{"$ref":"#/components/schemas/Applicant"}},"required":["ok","item"]}}}},"default":{"description":"Request rejected","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSError"}}}}},"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/reviewEventApplicationRequest"}}}}}
+    },
+    "/api/v2/events/{eventId}/teams": {
+      "get": {"operationId":"listRecruitingTeams","tags":["OS V2"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[{"in":"path","name":"eventId","required":true,"schema":{"type":"string"}},{"in":"query","name":"cursor","required":false,"schema":{"type":"string"}}],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"mine":{"anyOf":[{"$ref":"#/components/schemas/Team"},{"type":"null"}]},"items":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"}},"required":["id","name"]}},"nextCursor":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["ok","mine","items","nextCursor"]}}}},"default":{"description":"Request rejected","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSError"}}}}}},
+      "post": {"operationId":"createEventTeam","tags":["OS V2"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[{"in":"path","name":"eventId","required":true,"schema":{"type":"string"}}],"responses":{"201":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"item":{"$ref":"#/components/schemas/Team"}},"required":["ok","item"]}}}},"default":{"description":"Request rejected","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSError"}}}}},"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/createEventTeamRequest"}}}}}
+    },
+    "/api/v2/events/{eventId}/team-invitations": {
+      "get": {"operationId":"readTeamInvitations","tags":["OS V2"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[{"in":"path","name":"eventId","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"items":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"teamId":{"type":"string"},"name":{"type":"string"},"expiresAt":{"type":"string","format":"date-time"}},"required":["id","teamId","name","expiresAt"]}}},"required":["ok","items"]}}}},"default":{"description":"Request rejected","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSError"}}}}}},
+      "post": {"operationId":"inviteTeamMember","tags":["OS V2"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[{"in":"path","name":"eventId","required":true,"schema":{"type":"string"}}],"responses":{"201":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"item":{"$ref":"#/components/schemas/Invite"}},"required":["ok","item"]}}}},"default":{"description":"Request rejected","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSError"}}}}},"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/inviteTeamMemberRequest"}}}}},
+      "put": {"operationId":"answerTeamInvitation","tags":["OS V2"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[{"in":"path","name":"eventId","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"state":{"type":"string"}},"required":["ok","state"]}}}},"default":{"description":"Request rejected","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSError"}}}}},"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/answerTeamInvitationRequest"}}}}}
+    },
+    "/api/v2/events/{eventId}/project": {
+      "get": {"operationId":"readTeamProject","tags":["OS V2"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[{"in":"path","name":"eventId","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"item":{"anyOf":[{"$ref":"#/components/schemas/Project"},{"type":"null"}]}},"required":["ok","item"]}}}},"default":{"description":"Request rejected","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSError"}}}}}},
+      "put": {"operationId":"saveTeamProject","tags":["OS V2"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[{"in":"path","name":"eventId","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"item":{"$ref":"#/components/schemas/Project"}},"required":["ok","item"]}}}},"default":{"description":"Request rejected","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSError"}}}}},"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/saveTeamProjectRequest"}}}}}
+    },
+    "/api/v2/events/{eventId}/tasks": {
+      "get": {"operationId":"listProjectTasks","tags":["OS V2"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[{"in":"path","name":"eventId","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"items":{"type":"array","items":{"$ref":"#/components/schemas/Task"}}},"required":["ok","items"]}}}},"default":{"description":"Request rejected","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSError"}}}}}},
+      "put": {"operationId":"saveProjectTask","tags":["OS V2"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[{"in":"path","name":"eventId","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"item":{"$ref":"#/components/schemas/Task"}},"required":["ok","item"]}}}},"default":{"description":"Request rejected","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSError"}}}}},"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/saveProjectTaskRequest"}}}}}
+    },
+    "/api/v2/events/{eventId}/submission-controls": {
+      "put": {"operationId":"saveSubmissionControls","tags":["OS V2"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[{"in":"path","name":"eventId","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"item":{"type":"object","properties":{"enabled":{"type":"boolean"},"locked":{"type":"boolean"},"deadline":{"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]}},"required":["enabled","locked","deadline"]}},"required":["ok","item"]}}}},"default":{"description":"Request rejected","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSError"}}}}},"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/saveSubmissionControlsRequest"}}}}}
+    },
+    "/api/v2/events/{eventId}/submissions": {
+      "get": {"operationId":"listProjectSubmissions","tags":["OS V2"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[{"in":"path","name":"eventId","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"items":{"type":"array","items":{"$ref":"#/components/schemas/Submission"}}},"required":["ok","items"]}}}},"default":{"description":"Request rejected","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSError"}}}}}},
+      "post": {"operationId":"submitProjectRevision","tags":["OS V2"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[{"in":"path","name":"eventId","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"item":{"$ref":"#/components/schemas/Submission"}},"required":["ok","item"]}}}},"default":{"description":"Request rejected","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSError"}}}}},"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/submitProjectRevisionRequest"}}}}}
+    },
+    "/api/v2/events/{eventId}/rounds": {
+      "get": {"operationId":"listJudgingRounds","tags":["OS V2"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[{"in":"path","name":"eventId","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"items":{"type":"array","items":{"$ref":"#/components/schemas/Round"}}},"required":["ok","items"]}}}},"default":{"description":"Request rejected","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSError"}}}}}},
+      "post": {"operationId":"createJudgingRound","tags":["OS V2"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[{"in":"path","name":"eventId","required":true,"schema":{"type":"string"}}],"responses":{"201":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"item":{"$ref":"#/components/schemas/Round"}},"required":["ok","item"]}}}},"default":{"description":"Request rejected","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSError"}}}}},"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/createJudgingRoundRequest"}}}}},
+      "put": {"operationId":"transitionJudgingRound","tags":["OS V2"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[{"in":"path","name":"eventId","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"item":{"$ref":"#/components/schemas/Round"}},"required":["ok","item"]}}}},"default":{"description":"Request rejected","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSError"}}}}},"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/transitionJudgingRoundRequest"}}}}}
+    },
+    "/api/v2/events/{eventId}/assignments": {
+      "get": {"operationId":"listJudgingAssignments","tags":["OS V2"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[{"in":"path","name":"eventId","required":true,"schema":{"type":"string"}},{"in":"query","name":"roundId","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"items":{"type":"array","items":{"$ref":"#/components/schemas/Assignment"}}},"required":["ok","items"]}}}},"default":{"description":"Request rejected","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSError"}}}}}},
+      "post": {"operationId":"assignJudge","tags":["OS V2"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[{"in":"path","name":"eventId","required":true,"schema":{"type":"string"}}],"responses":{"201":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"item":{"type":"object","properties":{"id":{"type":"string"},"projectId":{"type":"string"},"roundId":{"type":"string"},"submissionId":{"type":"string"},"judgeId":{"type":"string"}},"required":["id","projectId","roundId","submissionId","judgeId"]}},"required":["ok","item"]}}}},"default":{"description":"Request rejected","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSError"}}}}},"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/assignJudgeRequest"}}}}}
+    },
+    "/api/v2/events/{eventId}/judge-work": {
+      "get": {"operationId":"listAssignedJudgeWork","tags":["OS V2"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[{"in":"path","name":"eventId","required":true,"schema":{"type":"string"}},{"in":"query","name":"roundId","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"items":{"type":"array","items":{"$ref":"#/components/schemas/JudgeWork"}}},"required":["ok","items"]}}}},"default":{"description":"Request rejected","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSError"}}}}}},
+      "put": {"operationId":"saveEvaluation","tags":["OS V2"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[{"in":"path","name":"eventId","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"assignmentId":{"type":"string"},"lockedAt":{"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]}},"required":["ok","assignmentId","lockedAt"]}}}},"default":{"description":"Request rejected","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSError"}}}}},"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/saveEvaluationRequest"}}}}}
+    },
+    "/api/v2/events/{eventId}/conflicts": {
+      "post": {"operationId":"recuseJudgeAssignment","tags":["OS V2"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[{"in":"path","name":"eventId","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true}},"required":["ok"]}}}},"default":{"description":"Request rejected","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSError"}}}}},"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/recuseJudgeAssignmentRequest"}}}}}
+    },
+    "/api/v2/events/{eventId}/corrections": {
+      "post": {"operationId":"reopenJudgeEvaluation","tags":["OS V2"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[{"in":"path","name":"eventId","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true}},"required":["ok"]}}}},"default":{"description":"Request rejected","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSError"}}}}},"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/reopenJudgeEvaluationRequest"}}}}}
+    },
+    "/api/v2/events/{eventId}/results": {
+      "get": {"operationId":"readPublishedRanking","tags":["OS V2"],"security":[],"parameters":[{"in":"path","name":"eventId","required":true,"schema":{"type":"string"}},{"in":"query","name":"roundId","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"results":{"type":"array","items":{"$ref":"#/components/schemas/Rank"}},"publishedAt":{"type":"string","format":"date-time"}},"required":["ok","results","publishedAt"]}}}},"default":{"description":"Request rejected","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSError"}}}}}}
+    },
+    "/api/v2/events/{eventId}/mentors": {
+      "get": {"operationId":"listMentorProfiles","tags":["OS V2"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[{"in":"path","name":"eventId","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"items":{"type":"array","items":{"type":"object","properties":{"mentorId":{"type":"string"},"bio":{"type":"string"},"displayName":{"anyOf":[{"type":"string"},{"type":"null"}]},"expertise":{"type":"array","items":{"type":"string"}}},"required":["mentorId","bio","displayName","expertise"]}}},"required":["ok","items"]}}}},"default":{"description":"Request rejected","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSError"}}}}}},
+      "put": {"operationId":"saveMentorProfile","tags":["OS V2"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[{"in":"path","name":"eventId","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"item":{"type":"object","properties":{"eventId":{"type":"string"},"mentorId":{"type":"string"},"bio":{"type":"string"},"expertise":{"type":"array","items":{"type":"string"}}},"required":["eventId","mentorId","bio","expertise"]}},"required":["ok","item"]}}}},"default":{"description":"Request rejected","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSError"}}}}},"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/saveMentorProfileRequest"}}}}}
+    },
+    "/api/v2/events/{eventId}/mentor-slots": {
+      "get": {"operationId":"listMentorAvailability","tags":["OS V2"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[{"in":"path","name":"eventId","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"items":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"mentorId":{"type":"string"},"startsAt":{"type":"string","format":"date-time"},"endsAt":{"type":"string","format":"date-time"}},"required":["id","mentorId","startsAt","endsAt"]}}},"required":["ok","items"]}}}},"default":{"description":"Request rejected","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSError"}}}}}},
+      "post": {"operationId":"createMentorSlot","tags":["OS V2"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[{"in":"path","name":"eventId","required":true,"schema":{"type":"string"}}],"responses":{"201":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"item":{"$ref":"#/components/schemas/Slot"}},"required":["ok","item"]}}}},"default":{"description":"Request rejected","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSError"}}}}},"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/createMentorSlotRequest"}}}}}
+    },
+    "/api/v2/events/{eventId}/mentor-bookings": {
+      "get": {"operationId":"listMentorBookings","tags":["OS V2"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[{"in":"path","name":"eventId","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"items":{"type":"array","items":{"$ref":"#/components/schemas/SlotDetail"}}},"required":["ok","items"]}}}},"default":{"description":"Request rejected","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSError"}}}}}},
+      "post": {"operationId":"requestMentorBooking","tags":["OS V2"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[{"in":"path","name":"eventId","required":true,"schema":{"type":"string"}}],"responses":{"201":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"item":{"$ref":"#/components/schemas/Slot"}},"required":["ok","item"]}}}},"default":{"description":"Request rejected","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSError"}}}}},"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/requestMentorBookingRequest"}}}}},
+      "put": {"operationId":"updateMentorBooking","tags":["OS V2"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[{"in":"path","name":"eventId","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"item":{"$ref":"#/components/schemas/Slot"}},"required":["ok","item"]}}}},"default":{"description":"Request rejected","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSError"}}}}},"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/updateMentorBookingRequest"}}}}}
+    },
+    "/api/v2/events/{eventId}/live": {
+      "get": {"operationId":"readPublicEventClock","tags":["OS V2"],"security":[],"parameters":[{"in":"path","name":"eventId","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"item":{"type":"object","properties":{"title":{"type":"string"},"phase":{"type":"string"},"serverNow":{"type":"string","format":"date-time"},"countdownTo":{"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]}},"required":["title","phase","serverNow","countdownTo"]}},"required":["ok","item"]}}}},"default":{"description":"Request rejected","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSError"}}}}}},
+      "put": {"operationId":"setEventPhase","tags":["OS V2"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[{"in":"path","name":"eventId","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"item":{"type":"object","properties":{"phase":{"type":"string"},"countdownTo":{"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]}},"required":["phase","countdownTo"]}},"required":["ok","item"]}}}},"default":{"description":"Request rejected","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSError"}}}}},"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/setEventPhaseRequest"}}}}}
+    },
+    "/api/v2/events/{eventId}/live-operations": {
+      "get": {"operationId":"readLiveOperations","tags":["OS V2"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[{"in":"path","name":"eventId","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"item":{"type":"object","properties":{"checkedIn":{"type":"integer"},"submittedProjects":{"type":"integer"},"finalEvaluations":{"type":"integer"}},"required":["checkedIn","submittedProjects","finalEvaluations"]}},"required":["ok","item"]}}}},"default":{"description":"Request rejected","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSError"}}}}}}
+    },
+    "/api/v2/events/{eventId}/ticket": {
+      "get": {"operationId":"readMyTicket","tags":["OS V2"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[{"in":"path","name":"eventId","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"item":{"anyOf":[{"$ref":"#/components/schemas/Ticket"},{"type":"null"}]}},"required":["ok","item"]}}}},"default":{"description":"Request rejected","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSError"}}}}}},
+      "post": {"operationId":"createMyTicket","tags":["OS V2"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[{"in":"path","name":"eventId","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"item":{"$ref":"#/components/schemas/Ticket"}},"required":["ok","item"]}}}},"default":{"description":"Request rejected","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSError"}}}}}}
+    },
+    "/api/v2/events/{eventId}/check-in": {
+      "post": {"operationId":"scanParticipantTicket","tags":["OS V2"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[{"in":"path","name":"eventId","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"checkedInAt":{"type":"string","format":"date-time"},"changed":{"type":"boolean"}},"required":["ok","checkedInAt","changed"]}}}},"default":{"description":"Request rejected","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSError"}}}}},"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/scanParticipantTicketRequest"}}}}}
+    },
+    "/api/v2/events/{eventId}/certificate": {
+      "get": {"operationId":"readMyCertificate","tags":["OS V2"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[{"in":"path","name":"eventId","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"item":{"anyOf":[{"$ref":"#/components/schemas/Certificate"},{"type":"null"}]}},"required":["ok","item"]}}}},"default":{"description":"Request rejected","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSError"}}}}}},
+      "put": {"operationId":"manageCertificate","tags":["OS V2"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[{"in":"path","name":"eventId","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"item":{"$ref":"#/components/schemas/Certificate"}},"required":["ok","item"]}}}},"default":{"description":"Request rejected","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSError"}}}}},"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/manageCertificateRequest"}}}}}
+    },
+    "/api/v2/events/{eventId}/certificate-validation": {
+      "get": {"operationId":"validateCertificate","tags":["OS V2"],"security":[],"parameters":[{"in":"path","name":"eventId","required":true,"schema":{"type":"string"}},{"in":"query","name":"code","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"valid":{"type":"boolean"},"event":{"type":"string"},"issuedAt":{"type":"string","format":"date-time"}},"required":["ok","valid","event","issuedAt"]}}}},"default":{"description":"Request rejected","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSError"}}}}}}
+    },
+    "/api/v2/chat/channels": {
+      "get": {"operationId":"listChatChannels","tags":["OS V2 Chat"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[{"name":"eventId","in":"query","required":false,"schema":{"type":"string"}},{"name":"cursor","in":"query","required":false,"schema":{"type":"string"}}],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"items":{"type":"array","items":{"$ref":"#/components/schemas/ChatChannel"}},"nextCursor":{"anyOf":[{"type":"string"},{"type":"null"}]}},"required":["ok","items","nextCursor"]}}}},"default":{"description":"Request unsuccessful","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSV2Error"}}}}}},
+      "post": {"operationId":"createChatChannel","tags":["OS V2 Chat"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[],"responses":{"201":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"item":{"$ref":"#/components/schemas/ChatChannel"}},"required":["ok","item"]}}}},"default":{"description":"Request unsuccessful","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSV2Error"}}}}},"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/createChatChannelRequest"}}}}}
+    },
+    "/api/v2/chat/messages": {
+      "get": {"operationId":"listChatMessages","tags":["OS V2 Chat"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[{"name":"channelId","in":"query","required":true,"schema":{"type":"string"}},{"name":"after","in":"query","required":false,"schema":{"type":"integer"}}],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"items":{"type":"array","items":{"$ref":"#/components/schemas/ChatMessage"}},"revision":{"type":"integer"},"lastMessageId":{"type":"integer"},"unread":{"type":"integer"},"hasMore":{"type":"boolean"}},"required":["ok","items","revision","lastMessageId","unread","hasMore"]}}}},"default":{"description":"Request unsuccessful","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSV2Error"}}}}}},
+      "post": {"operationId":"sendChatMessage","tags":["OS V2 Chat"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[],"responses":{"201":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"item":{"type":"object","properties":{"id":{"type":"integer"},"createdAt":{"type":"string","format":"date-time"}},"required":["id","createdAt"]}},"required":["ok","item"]}}}},"default":{"description":"Request unsuccessful","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSV2Error"}}}}},"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/sendChatMessageRequest"}}}}}
+    },
+    "/api/v2/chat/track-access": {
+      "put": {"operationId":"setChatTrackAccess","tags":["OS V2 Chat"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true}},"required":["ok"]}}}},"default":{"description":"Request unsuccessful","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSV2Error"}}}}},"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/setChatTrackAccessRequest"}}}}}
+    },
+    "/api/v2/chat/read": {
+      "put": {"operationId":"markChatRead","tags":["OS V2 Chat"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true}},"required":["ok"]}}}},"default":{"description":"Request unsuccessful","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSV2Error"}}}}},"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/markChatReadRequest"}}}}}
+    },
+    "/api/v2/chat/reactions": {
+      "put": {"operationId":"reactToChatMessage","tags":["OS V2 Chat"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true}},"required":["ok"]}}}},"default":{"description":"Request unsuccessful","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSV2Error"}}}}},"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/reactToChatMessageRequest"}}}}}
+    },
+    "/api/v2/chat/reports": {
+      "get": {"operationId":"readChatReports","tags":["OS V2 Chat"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[{"name":"channelId","in":"query","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"items":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"messageId":{"type":"integer"},"reporterId":{"anyOf":[{"type":"string"},{"type":"null"}]},"reason":{"type":"string"},"message":{"type":"string"},"createdAt":{"type":"string","format":"date-time"}},"required":["id","messageId","reporterId","reason","message","createdAt"]}}},"required":["ok","items"]}}}},"default":{"description":"Request unsuccessful","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSV2Error"}}}}}},
+      "post": {"operationId":"reportChatMessage","tags":["OS V2 Chat"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true}},"required":["ok"]}}}},"default":{"description":"Request unsuccessful","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSV2Error"}}}}},"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/reportChatMessageRequest"}}}}}
+    },
+    "/api/v2/chat/moderation": {
+      "put": {"operationId":"moderateChatChannel","tags":["OS V2 Chat"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true}},"required":["ok"]}}}},"default":{"description":"Request unsuccessful","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSV2Error"}}}}},"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/moderateChatChannelRequest"}}}}}
+    },
+    "/api/v2/chat/presence": {
+      "get": {"operationId":"readChatPresence","tags":["OS V2 Chat"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[{"name":"channelId","in":"query","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"items":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"name":{"anyOf":[{"type":"string"},{"type":"null"}]},"typing":{"type":"boolean"}},"required":["id","name","typing"]}}},"required":["ok","items"]}}}},"default":{"description":"Request unsuccessful","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSV2Error"}}}}}},
+      "put": {"operationId":"updateChatPresence","tags":["OS V2 Chat"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true}},"required":["ok"]}}}},"default":{"description":"Request unsuccessful","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSV2Error"}}}}},"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/updateChatPresenceRequest"}}}}}
+    },
+    "/api/v1/notifications/stream": {
+      "get": {
+        "operationId": "streamPersonalNotifications",
+        "tags": ["Notifications"],
+        "security": [{"legacySession":[]},{"identitySession":[]},{"workspaceSession":[]}],
+        "responses": {
+          "200": {"description": "Same-origin SSE. Refetch the authenticated inbox on changed. Close the source on closed. Each event carries an empty JSON object.", "content": {"text/event-stream": {"schema": {"type": "string"}, "example": "event: changed\ndata: {}\n\n"}}},
+          "401": {"description": "Session required", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OSError"}}}},
+          "403": {"description": "Cross-origin request denied", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OSError"}}}},
+          "429": {"description": "Connection limit reached", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OSError"}}}}
+        }
+      }
+    },
+    "/api/v2/events/{eventId}/stream/{feed}": {
+      "get": {
+        "operationId": "streamEventFeed",
+        "tags": ["OS V2"],
+        "security": [{},{"legacySession":[]},{"identitySession":[]},{"workspaceSession":[]}],
+        "description": "The stage feed is public for visible events. The results feed is public and emits only after publication. The live-operations feed requires event live.manage. Mentor booking access matches the mentor-bookings resource.",
+        "parameters": [
+          {"name": "eventId", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "feed", "in": "path", "required": true, "schema": {"enum": ["stage", "live-operations", "mentor-bookings", "results"]}},
+          {"name": "roundId", "in": "query", "required": false, "description": "Required for the results feed", "schema": {"type": "string"}}
+        ],
+        "responses": {
+          "200": {"description": "SSE changed and closed carry empty objects. The results feed emits results-published with eventId, roundId and ISO publishedAt.", "content": {"text/event-stream": {"schema": {"type": "string"}, "example": "event: changed\ndata: {}\n\n"}}},
+          "default": {"description": "Validation, permission, publication or rate limit error", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OSError"}}}}
+        }
+      }
+    },
+    "/api/v2/chat/attachments/{messageId}": {
+      "parameters": [
+        {"name": "messageId", "in": "path", "required": true, "schema": {"type": "integer", "minimum": 1}},
+        {"name": "channelId", "in": "query", "required": true, "schema": {"type": "string"}}
+      ],
+      "get": {
+        "operationId": "downloadChatAttachment",
+        "tags": ["OS V2 Chat"],
+        "security": [{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],
+        "description": "Current channel readers only. Hidden messages and inaccessible channels return 404.",
+        "responses": {
+          "200": {"description": "Private, uncached PNG", "content": {"image/png": {"schema": {"type": "string", "format": "binary"}}}},
+          "default": {"description": "Authorization, missing attachment or rate limit error", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OSError"}}}}
+        }
+      },
+      "post": {
+        "operationId": "uploadChatAttachment",
+        "tags": ["OS V2 Chat"],
+        "security": [{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],
+        "description": "Attach one non-animated PNG to the caller’s own visible message. Same-origin required. Input and normalized image are limited to 524288 bytes and 1024 pixels per side.",
+        "requestBody": {"required": true, "content": {"image/png": {"schema": {"type": "string", "format": "binary"}}}},
+        "responses": {
+          "201": {"description": "Attachment created", "content": {"application/json": {"schema": {"type":"object","properties":{"ok":{"const":true},"item":{"type":"object","properties":{"messageId":{"type":"integer"}},"required":["messageId"]}},"required":["ok","item"]}}}},
+          "default": {"description": "Permission, lookup, conflict, size, format or rate limit error", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OSError"}}}}
+        }
+      }
+    },
+    "/api/v2/chat/stream": {
+      "get": {"operationId":"watchChatRevisions","tags":["OS V2 Chat"],"security":[{"workspaceSession":[]},{"identitySession":[]},{"legacySession":[]}],"parameters":[{"name":"channelId","in":"query","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"Server-sent revision and close events","content":{"text/event-stream":{"schema":{"type":"string"}}}},"default":{"description":"Request unsuccessful","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSV2Error"}}}}}}
+    },
+    "/api/v2/events/{eventId}/stage": {
+      "get": {"operationId":"readPublicStage","tags":["OS V2"],"security":[],"parameters":[{"name":"eventId","in":"path","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"item":{"type":"object","properties":{"title":{"type":"string"},"phase":{"type":"string"},"countdownTo":{"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]},"items":{"type":"array","items":{"$ref":"#/components/schemas/StageItem"}},"serverNow":{"type":"string","format":"date-time"}},"required":["title","phase","countdownTo","items","serverNow"]}},"required":["ok","item"]}}}},"default":{"description":"Request unsuccessful","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSV2Error"}}}}}}
+    },
+    "/api/v2/events/{eventId}/stage-items": {
+      "get": {"operationId":"listManagedStageItems","tags":["OS V2"],"security":[{"legacySession":[]},{"identitySession":[]},{"workspaceSession":[]}],"parameters":[{"name":"eventId","in":"path","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"items":{"type":"array","items":{"$ref":"#/components/schemas/ManagedStageItem"}}},"required":["ok","items"]}}}},"default":{"description":"Request unsuccessful","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSV2Error"}}}}}},
+      "put": {"operationId":"updateStageItem","tags":["OS V2"],"security":[{"legacySession":[]},{"identitySession":[]},{"workspaceSession":[]}],"parameters":[{"name":"eventId","in":"path","required":true,"schema":{"type":"string"}}],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"item":{"$ref":"#/components/schemas/ManagedStageItem"}},"required":["ok","item"]}}}},"default":{"description":"Request unsuccessful","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSV2Error"}}}}},"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/updateStageItemRequest"}}}}}
+    },
+    "/api/v2/status": {
+      "get": {"operationId":"readPublicStatus","tags":["OS V2"],"security":[],"parameters":[],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"database":{"type":"string"},"checkedAt":{"type":"string","format":"date-time"},"incidents":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"component":{"type":"string"},"title":{"type":"string"},"state":{"type":"string"},"publishedAt":{"anyOf":[{"type":"string","format":"date-time"},{"type":"null"}]},"updatedAt":{"type":"string","format":"date-time"},"updates":{"type":"array","items":{"type":"object","properties":{"state":{"type":"string"},"update":{"type":"string"},"createdAt":{"type":"string","format":"date-time"}},"required":["state","update","createdAt"]}}},"required":["id","component","title","state","publishedAt","updatedAt","updates"]}}},"required":["ok","database","checkedAt","incidents"]}}}},"503":{"description":"Database unavailable","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":false},"database":{"const":"unavailable"},"checkedAt":{"type":"string","format":"date-time"},"incidents":{"type":"array","items":{"$ref":"#/components/schemas/StatusIncident"}}},"required":["ok","database","checkedAt","incidents"]}}}},"default":{"description":"Request unsuccessful","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSV2Error"}}}}}},
+      "put": {"operationId":"updateStatusIncident","tags":["OS V2"],"security":[{"legacySession":[]},{"identitySession":[]},{"workspaceSession":[]}],"parameters":[],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"item":{"$ref":"#/components/schemas/StatusIncident"}},"required":["ok","item"]}}}},"default":{"description":"Request unsuccessful","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSV2Error"}}}}},"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/updateStatusIncidentRequest"}}}}}
+    },
+    "/api/v2/notification-preferences": {
+      "get": {"operationId":"readNotificationPreferences","tags":["OS V2"],"security":[{"legacySession":[]},{"identitySession":[]},{"workspaceSession":[]}],"parameters":[],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"email":{"type":"boolean"}},"required":["ok","email"]}}}},"default":{"description":"Request unsuccessful","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSV2Error"}}}}}},
+      "put": {"operationId":"saveNotificationPreferences","tags":["OS V2"],"security":[{"legacySession":[]},{"identitySession":[]},{"workspaceSession":[]}],"parameters":[],"responses":{"200":{"description":"Success","content":{"application/json":{"schema":{"type":"object","properties":{"ok":{"const":true},"email":{"type":"boolean"}},"required":["ok","email"]}}}},"default":{"description":"Request unsuccessful","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OSV2Error"}}}}},"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/saveNotificationPreferencesRequest"}}}}}
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "workspaceSession": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "__Host-htd_workspace"
+      },
+      "identitySession": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "__Host-htd_identity"
+      },
+      "legacySession": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "htd_session"
+      }
+    },
+    "schemas": {
+      "OSError": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "const": false
+          },
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "object",
+            "properties": {
+              "mn": {
+                "type": "string"
+              },
+              "en": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "mn",
+              "en"
+            ]
+          }
+        },
+        "required": [
+          "ok",
+          "code",
+          "message"
+        ]
+      },
+      "Org": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "createdAt"
+        ]
+      },
+      "EventInfo": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "phase": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "capacity": {
+            "type": "integer"
+          },
+          "organizationId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "phase",
+          "createdAt",
+          "capacity",
+          "organizationId"
+        ]
+      },
+      "Grant": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "userId": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "organizationId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "eventId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "grantedBy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "userId",
+          "role",
+          "createdAt",
+          "organizationId",
+          "eventId",
+          "grantedBy"
+        ]
+      },
+      "GrantLite": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "organizationId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "eventId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "role",
+          "active",
+          "organizationId",
+          "eventId"
+        ]
+      },
+      "Audit": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "actorId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "organizationId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "eventId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "action",
+          "subject",
+          "createdAt",
+          "actorId",
+          "organizationId",
+          "eventId",
+          "detail",
+          "role"
+        ]
+      },
+      "Question": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "required"
+        ]
+      },
+      "Form": {
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string"
+          },
+          "policyVersion": {
+            "type": "string"
+          },
+          "policy": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "open": {
+            "type": "boolean"
+          },
+          "questions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Question"
+            }
+          }
+        },
+        "required": [
+          "eventId",
+          "policyVersion",
+          "policy",
+          "revision",
+          "open",
+          "questions"
+        ]
+      },
+      "Applicant": {
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string"
+          },
+          "userId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "policyVersion": {
+            "type": "string"
+          },
+          "acceptedPolicy": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "answers": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "questions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Question"
+            }
+          }
+        },
+        "required": [
+          "eventId",
+          "userId",
+          "status",
+          "policyVersion",
+          "acceptedPolicy",
+          "createdAt",
+          "updatedAt",
+          "revision",
+          "answers",
+          "questions"
+        ]
+      },
+      "ApplicantSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "revision": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "createdAt",
+          "updatedAt",
+          "revision"
+        ]
+      },
+      "Team": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "eventId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "recruiting": {
+            "type": "boolean"
+          },
+          "captainId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "eventId",
+          "name",
+          "createdAt",
+          "recruiting",
+          "captainId"
+        ]
+      },
+      "Invite": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "eventId": {
+            "type": "string"
+          },
+          "teamId": {
+            "type": "string"
+          },
+          "userId": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "eventId",
+          "teamId",
+          "userId",
+          "state",
+          "expiresAt",
+          "createdAt"
+        ]
+      },
+      "Project": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "eventId": {
+            "type": "string"
+          },
+          "teamId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "revision": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "eventId",
+          "teamId",
+          "title",
+          "summary",
+          "updatedAt",
+          "revision"
+        ]
+      },
+      "Task": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "complete": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "projectId",
+          "title",
+          "kind",
+          "updatedAt",
+          "complete"
+        ]
+      },
+      "Snapshot": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "summary"
+        ]
+      },
+      "Submission": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "submittedBy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "snapshot": {
+            "$ref": "#/components/schemas/Snapshot"
+          }
+        },
+        "required": [
+          "id",
+          "projectId",
+          "createdAt",
+          "revision",
+          "submittedBy",
+          "snapshot"
+        ]
+      },
+      "Criterion": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "weight": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "weight"
+        ]
+      },
+      "Rank": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "rank": {
+            "type": "integer"
+          },
+          "score": {
+            "type": "integer"
+          },
+          "evaluations": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "projectId",
+          "title",
+          "rank",
+          "score",
+          "evaluations"
+        ]
+      },
+      "Round": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "eventId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "minimumJudges": {
+            "type": "integer"
+          },
+          "criteria": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Criterion"
+            }
+          },
+          "published": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Rank"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "publishedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "eventId",
+          "name",
+          "state",
+          "createdAt",
+          "minimumJudges",
+          "criteria",
+          "published",
+          "publishedAt"
+        ]
+      },
+      "Assignment": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string"
+          },
+          "judgeId": {
+            "type": "string"
+          },
+          "submissionId": {
+            "type": "string"
+          },
+          "recused": {
+            "type": "boolean"
+          },
+          "lockedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "projectId",
+          "judgeId",
+          "submissionId",
+          "recused",
+          "lockedAt"
+        ]
+      },
+      "JudgeWork": {
+        "type": "object",
+        "properties": {
+          "assignmentId": {
+            "type": "string"
+          },
+          "roundId": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "criteria": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Criterion"
+            }
+          },
+          "submission": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Snapshot"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "values": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "recusal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lockedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "assignmentId",
+          "roundId",
+          "state",
+          "projectId",
+          "note",
+          "criteria",
+          "submission",
+          "values",
+          "recusal",
+          "lockedAt"
+        ]
+      },
+      "Slot": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "mentorId": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "teamId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "requestedBy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "mentorId",
+          "state",
+          "startsAt",
+          "endsAt",
+          "teamId",
+          "requestedBy"
+        ]
+      },
+      "SlotDetail": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "mentorId": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "teamId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "requestedBy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "topic": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "feedback": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "mentorId",
+          "state",
+          "startsAt",
+          "endsAt",
+          "teamId",
+          "requestedBy"
+        ]
+      },
+      "Ticket": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
+          },
+          "checkedInAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "token",
+          "checkedInAt"
+        ]
+      },
+      "Certificate": {
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string"
+          },
+          "userId": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "issuedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "revokedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "eventId",
+          "userId",
+          "code",
+          "issuedAt",
+          "revokedAt"
+        ]
+      },
+      "createOrganizationRequest": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 70,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          }
+        },
+        "required": [
+          "slug",
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "createEventRequest": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 70,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "organizationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "capacity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "organizationId",
+          "capacity"
+        ],
+        "additionalProperties": false
+      },
+      "grantScopedRoleRequest": {
+        "type": "object",
+        "properties": {
+          "scope": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "platform"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "organization"
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "event"
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "userId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "founder",
+              "super_admin",
+              "admin",
+              "organizer",
+              "judge",
+              "mentor",
+              "participant",
+              "moderator",
+              "volunteer",
+              "sponsor"
+            ]
+          }
+        },
+        "required": [
+          "scope",
+          "userId",
+          "role"
+        ],
+        "additionalProperties": false
+      },
+      "revokeScopedRoleRequest": {
+        "type": "object",
+        "properties": {
+          "scope": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "platform"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "organization"
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "event"
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "userId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "founder",
+              "super_admin",
+              "admin",
+              "organizer",
+              "judge",
+              "mentor",
+              "participant",
+              "moderator",
+              "volunteer",
+              "sponsor"
+            ]
+          }
+        },
+        "required": [
+          "scope",
+          "userId",
+          "role"
+        ],
+        "additionalProperties": false
+      },
+      "saveEnrollmentFormRequest": {
+        "type": "object",
+        "properties": {
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "questions": {
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_-]{0,39}$"
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "required": {
+                  "type": "boolean"
+                },
+                "options": {
+                  "minItems": 2,
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "label",
+                "required"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "policyVersion": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "policy": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8000
+          },
+          "open": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "expectedRevision",
+          "questions",
+          "policyVersion",
+          "policy",
+          "open"
+        ],
+        "additionalProperties": false
+      },
+      "submitEventApplicationRequest": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "acceptedPolicy": {
+            "type": "boolean",
+            "const": true
+          },
+          "adult": {
+            "type": "boolean",
+            "const": true
+          },
+          "answers": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]{0,39}$"
+            },
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        },
+        "required": [
+          "revision",
+          "acceptedPolicy",
+          "adult",
+          "answers"
+        ],
+        "additionalProperties": false
+      },
+      "reviewEventApplicationRequest": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "accepted",
+              "waitlist",
+              "rejected"
+            ]
+          }
+        },
+        "required": [
+          "userId",
+          "status"
+        ],
+        "additionalProperties": false
+      },
+      "createEventTeamRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 80
+          },
+          "recruiting": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "recruiting"
+        ],
+        "additionalProperties": false
+      },
+      "inviteTeamMemberRequest": {
+        "type": "object",
+        "properties": {
+          "teamId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "userId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "teamId",
+          "userId"
+        ],
+        "additionalProperties": false
+      },
+      "answerTeamInvitationRequest": {
+        "type": "object",
+        "properties": {
+          "invitationId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "accept": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "invitationId",
+          "accept"
+        ],
+        "additionalProperties": false
+      },
+      "saveTeamProjectRequest": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 100
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "title",
+          "summary",
+          "expectedRevision"
+        ],
+        "additionalProperties": false
+      },
+      "saveProjectTaskRequest": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "task",
+              "milestone"
+            ]
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "taskId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "title",
+          "kind",
+          "complete"
+        ],
+        "additionalProperties": false
+      },
+      "saveSubmissionControlsRequest": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "locked": {
+            "type": "boolean"
+          },
+          "deadline": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "enabled",
+          "locked",
+          "deadline"
+        ],
+        "additionalProperties": false
+      },
+      "submitProjectRevisionRequest": {
+        "type": "object",
+        "properties": {
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "expectedRevision"
+        ],
+        "additionalProperties": false
+      },
+      "createJudgingRoundRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "minimumJudges": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8
+          },
+          "criteria": {
+            "minItems": 1,
+            "maxItems": 15,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]{0,39}$"
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "weight": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
+                }
+              },
+              "required": [
+                "key",
+                "label",
+                "weight"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "name",
+          "minimumJudges",
+          "criteria"
+        ],
+        "additionalProperties": false
+      },
+      "transitionJudgingRoundRequest": {
+        "type": "object",
+        "properties": {
+          "roundId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "published"
+            ]
+          }
+        },
+        "required": [
+          "roundId",
+          "state"
+        ],
+        "additionalProperties": false
+      },
+      "assignJudgeRequest": {
+        "type": "object",
+        "properties": {
+          "roundId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "submissionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "judgeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "roundId",
+          "submissionId",
+          "judgeId"
+        ],
+        "additionalProperties": false
+      },
+      "saveEvaluationRequest": {
+        "type": "object",
+        "properties": {
+          "assignmentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "values": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10
+            }
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 4000
+          },
+          "finalize": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "assignmentId",
+          "values",
+          "note",
+          "finalize"
+        ],
+        "additionalProperties": false
+      },
+      "recuseJudgeAssignmentRequest": {
+        "type": "object",
+        "properties": {
+          "assignmentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "assignmentId",
+          "reason"
+        ],
+        "additionalProperties": false
+      },
+      "reopenJudgeEvaluationRequest": {
+        "type": "object",
+        "properties": {
+          "assignmentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "assignmentId",
+          "reason"
+        ],
+        "additionalProperties": false
+      },
+      "saveMentorProfileRequest": {
+        "type": "object",
+        "properties": {
+          "bio": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1200
+          },
+          "expertise": {
+            "minItems": 1,
+            "maxItems": 12,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            }
+          }
+        },
+        "required": [
+          "bio",
+          "expertise"
+        ],
+        "additionalProperties": false
+      },
+      "createMentorSlotRequest": {
+        "type": "object",
+        "properties": {
+          "startsAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          }
+        },
+        "required": [
+          "startsAt",
+          "endsAt"
+        ],
+        "additionalProperties": false
+      },
+      "requestMentorBookingRequest": {
+        "type": "object",
+        "properties": {
+          "slotId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "mentorId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "topic": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "slotId",
+          "mentorId",
+          "topic"
+        ],
+        "additionalProperties": false
+      },
+      "updateMentorBookingRequest": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "slotId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "action": {
+                "type": "string",
+                "enum": [
+                  "confirm",
+                  "cancel"
+                ]
+              }
+            },
+            "required": [
+              "slotId",
+              "action"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "slotId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "action": {
+                "type": "string",
+                "const": "complete"
+              },
+              "note": {
+                "type": "string",
+                "maxLength": 2000
+              }
+            },
+            "required": [
+              "slotId",
+              "action",
+              "note"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "slotId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "action": {
+                "type": "string",
+                "const": "feedback"
+              },
+              "feedback": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1200
+              }
+            },
+            "required": [
+              "slotId",
+              "action",
+              "feedback"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "setEventPhaseRequest": {
+        "type": "object",
+        "properties": {
+          "phase": {
+            "type": "string",
+            "enum": [
+              "CONCEPT",
+              "INTERNAL_TESTING",
+              "REGISTRATION_OPEN",
+              "REGISTRATION_CLOSED",
+              "EVENT_LIVE",
+              "EVENT_COMPLETED"
+            ]
+          },
+          "countdownTo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "phase",
+          "countdownTo"
+        ],
+        "additionalProperties": false
+      },
+      "scanParticipantTicketRequest": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "pattern": "^HTD-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "additionalProperties": false
+      },
+      "manageCertificateRequest": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "revoke": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "userId"
+        ],
+        "additionalProperties": false
+      },
+      "ChatChannel": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "eventId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "teamId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "slug",
+          "name",
+          "eventId",
+          "teamId",
+          "revision",
+          "createdAt"
+        ]
+      },
+      "ChatMessage": {
+        "type": "object",
+        "properties": {
+          "hasAttachment": {"type": "boolean"},
+          "id": {
+            "type": "integer"
+          },
+          "authorId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "displayName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "replyTo": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mentions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reactions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "reaction": {
+                  "type": "string"
+                },
+                "count": {
+                  "type": "integer"
+                },
+                "reacted": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "reaction",
+                "count",
+                "reacted"
+              ]
+            }
+          }
+        },
+        "required": [
+          "hasAttachment",
+          "id",
+          "authorId",
+          "displayName",
+          "text",
+          "replyTo",
+          "mentions",
+          "createdAt",
+          "reactions"
+        ]
+      },
+      "createChatChannelRequest": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "slug": {
+                "type": "string",
+                "const": "global"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "kind": {
+                "type": "string",
+                "const": "global"
+              }
+            },
+            "required": [
+              "slug",
+              "name",
+              "kind"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "slug": {
+                "type": "string",
+                "minLength": 3,
+                "maxLength": 70,
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "eventId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "kind": {
+                "type": "string",
+                "const": "event"
+              }
+            },
+            "required": [
+              "slug",
+              "name",
+              "eventId",
+              "kind"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "slug": {
+                "type": "string",
+                "minLength": 3,
+                "maxLength": 70,
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "eventId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "kind": {
+                "type": "string",
+                "const": "track"
+              }
+            },
+            "required": [
+              "slug",
+              "name",
+              "eventId",
+              "kind"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "slug": {
+                "type": "string",
+                "minLength": 3,
+                "maxLength": 70,
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "eventId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "kind": {
+                "type": "string",
+                "const": "announcement"
+              }
+            },
+            "required": [
+              "slug",
+              "name",
+              "eventId",
+              "kind"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "slug": {
+                "type": "string",
+                "minLength": 3,
+                "maxLength": 70,
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "eventId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "kind": {
+                "type": "string",
+                "const": "team"
+              },
+              "teamId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              }
+            },
+            "required": [
+              "slug",
+              "name",
+              "eventId",
+              "kind",
+              "teamId"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "sendChatMessageRequest": {
+        "type": "object",
+        "properties": {
+          "channelId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "replyTo": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 2147483647
+          },
+          "mentions": {
+            "default": [],
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        },
+        "required": [
+          "channelId",
+          "text"
+        ],
+        "additionalProperties": false
+      },
+      "setChatTrackAccessRequest": {
+        "type": "object",
+        "properties": {
+          "channelId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "userId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "allow": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "channelId",
+          "userId",
+          "allow"
+        ],
+        "additionalProperties": false
+      },
+      "markChatReadRequest": {
+        "type": "object",
+        "properties": {
+          "channelId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "through": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          }
+        },
+        "required": [
+          "channelId",
+          "through"
+        ],
+        "additionalProperties": false
+      },
+      "reactToChatMessageRequest": {
+        "type": "object",
+        "properties": {
+          "channelId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "messageId": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 2147483647
+          },
+          "reaction": {
+            "type": "string",
+            "enum": [
+              "like",
+              "celebrate",
+              "thanks"
+            ]
+          },
+          "active": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "channelId",
+          "messageId",
+          "reaction",
+          "active"
+        ],
+        "additionalProperties": false
+      },
+      "reportChatMessageRequest": {
+        "type": "object",
+        "properties": {
+          "channelId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "messageId": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 2147483647
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "spam",
+              "harassment",
+              "unsafe",
+              "other"
+            ]
+          }
+        },
+        "required": [
+          "channelId",
+          "messageId",
+          "reason"
+        ],
+        "additionalProperties": false
+      },
+      "moderateChatChannelRequest": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "channelId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "action": {
+                "type": "string",
+                "const": "hide"
+              },
+              "messageId": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 2147483647
+              }
+            },
+            "required": [
+              "channelId",
+              "action",
+              "messageId"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "channelId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "action": {
+                "type": "string",
+                "const": "dismiss"
+              },
+              "reportId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              }
+            },
+            "required": [
+              "channelId",
+              "action",
+              "reportId"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "channelId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "action": {
+                "type": "string",
+                "const": "mute"
+              },
+              "userId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "minutes": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10080
+              }
+            },
+            "required": [
+              "channelId",
+              "action",
+              "userId",
+              "minutes"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "updateChatPresenceRequest": {
+        "type": "object",
+        "properties": {
+          "channelId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "typing": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "channelId",
+          "typing"
+        ],
+        "additionalProperties": false
+      },
+      "StageItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "startsAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "detail",
+          "kind",
+          "state",
+          "startsAt"
+        ]
+      },
+      "ManagedStageItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "startsAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "eventId": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "detail",
+          "kind",
+          "state",
+          "startsAt",
+          "eventId",
+          "updatedAt"
+        ]
+      },
+      "StatusIncident": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "component": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "publishedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "component",
+          "title",
+          "state",
+          "publishedAt",
+          "updatedAt"
+        ]
+      },
+      "updateStageItemRequest": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "presentation",
+              "announcement"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "detail": {
+            "type": "string",
+            "maxLength": 1200
+          },
+          "startsAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "scheduled",
+              "live",
+              "complete",
+              "hidden"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "title",
+          "detail",
+          "startsAt",
+          "state"
+        ],
+        "additionalProperties": false
+      },
+      "updateStatusIncidentRequest": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "component": {
+            "type": "string",
+            "enum": [
+              "workspace",
+              "enrollment",
+              "chat",
+              "notifications"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "update": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1200
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "investigating",
+              "identified",
+              "monitoring",
+              "resolved"
+            ]
+          },
+          "publish": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "component",
+          "title",
+          "update",
+          "state",
+          "publish"
+        ],
+        "additionalProperties": false
+      },
+      "saveNotificationPreferencesRequest": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "additionalProperties": false
+      }
+    }
+  }
+}

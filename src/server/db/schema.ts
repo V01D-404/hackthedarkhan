@@ -153,6 +153,8 @@ export const eventSettings = pgTable(
     judgingApproved: boolean('judging_approved').notNull().default(false),
     publicSignupApproved: boolean('public_signup_approved').notNull().default(false),
     schedulePublished: boolean('schedule_published').notNull().default(false),
+    skillOrder:jsonb('mentor_skill_order').$type<number[]>(),
+    schoolLimit: integer("school_limit"), lastApplication: integer("last_application").notNull().default(0), lastBooth: integer("last_booth").notNull().default(0),
     capacity: integer('capacity').notNull().default(80), // provisional planning benchmark
     maxTeamSize: integer('max_team_size').notNull().default(4),
     submissionsLocked: boolean('submissions_locked').notNull().default(false),
