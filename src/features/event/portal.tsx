@@ -1,17 +1,23 @@
 'use client';
 import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import { DARKHAN, plans, skills, sizes, learner, display, stations, categoryLabels, type Operation } from '@/lib/darkhan';
+import { DARKHAN, skills, sizes, display, categoryLabels, type Operation } from '@/lib/darkhan';
 import type { Desk } from '@/server/darkhan-view';
 import { QrCode } from '@/features/ticket/ticket-card';
-import { CameraScanner } from '@/features/checkin/camera-scanner';
+import { BuilderApplication } from './builder-application';
+import { CheckinDesk } from './checkin-desk';
 import { Issue } from './invite';
 import { McpTokens } from './mcp-tokens';
+import { BuilderTeams, MentorTeams, OrgTeams } from './teams';
+import { MyTasks, TaskBoard } from './tasks';
+import { LogoBoard, SponsorLogos } from './sponsor-logos';
+import { BoothBoard, HardwareApp, HardwareOrg, ProjectSubmission } from './hardware';
+import { JudgeDesk } from './judge-desk';
+import { JudgingPanel } from './judging-admin';
+import { rubricLabels } from '@/lib/darkhan-judging';
+import { OfficialRules, PreparationGuide } from './official-guide';
 import { sound } from '@/components/motion/sound';
-import { Identity, Places, Steps, TabIcon } from './visuals';
-import { ScoreStrip } from './score-strip';
-import { Upload } from 'lucide-react';
-import Image from 'next/image';
+import { Identity, TabIcon } from './visuals';
 import Link from 'next/link';
 
 const base = '/api/v2/events/' + DARKHAN + '/';
@@ -51,11 +57,12 @@ const tabs = {
     schools: 'Сургууль',
     teams: 'Баг, ментор',
     stock: 'Тоног төхөөрөмж',
+    booths: 'EXPO лангуу',
     judge: 'Шүүлт',
     logos: 'Түншүүд',
     mcp: 'AI холболт (MCP)',
   },
-  admin: { briefings: 'Түншийн мэдээ', home: 'Хэрэглэгчийн эрх', results: 'Дүн нийтлэх' },
+  admin: { home: 'Хэрэглэгчийн эрх', results: 'Дүн нийтлэх' },
   mentor: { home: 'Миний багууд' },
   judge: { home: 'Миний үнэлгээ' },
   checkin: { home: 'Ирц бүртгэх' },
@@ -75,14 +82,14 @@ function useActions() {
   const [message, set] = useState('');
   const [busy, lock] = useState(false);
   const router = useRouter();
-  async function run(job: () => Promise<string | void>, to?: string, cue: () => 'saved' | 'repeat' = () => 'saved') {
+  async function run(job: () => Promise<string | void>, to?: string) {
     if (busy) return;
     lock(true);
     set('');
     try {
       const text = await job();
       set(text || 'Хадгаллаа.');
-      sound(cue());
+      sound('saved');
       if (to) router.push(to);
       router.refresh();
     } catch (e) {
@@ -151,8 +158,11 @@ export function Portal({ data: d, title, tab }: { data: Desk; title: string; tab
           )}
           {key === 'profile' ? (
             <Badge d={d} a={a} />
-          ) : d.role === 'sponsor' || (key === 'briefings' && (d.role === 'org' || d.role === 'admin')) ? (
-            <Briefings d={d} a={a} />
+          ) : d.role === 'sponsor' || (key === 'briefings' && d.role === 'org') ? (
+            <>
+              <Briefings d={d} a={a} />
+              {d.role === 'sponsor' && <SponsorLogos logos={d.logos} a={a} />}
+            </>
           ) : (
             <>
               {d.role === 'app' && <Participant d={d} tab={key} a={a} />}
@@ -161,6 +171,7 @@ export function Portal({ data: d, title, tab }: { data: Desk; title: string; tab
               {d.role === 'judge' && <Judge d={d} a={a} />}
               {d.role === 'org' && <Organizer d={d} tab={key} a={a} />}
               {d.role === 'admin' && <Admin d={d} tab={key} a={a} />}
+              {'myTasks' in d && key === 'home' && <MyTasks tasks={d.myTasks} a={a} />}
             </>
           )}
         </fieldset>
@@ -227,7 +238,7 @@ function Badge({ d, a }: { d: Desk; a: Actions }) {
     </form>
   );
 }
-function Briefings({ d, a }: { d: Data<'sponsor' | 'org' | 'admin'>; a: Actions }) {
+function Briefings({ d, a }: { d: Data<'sponsor' | 'org'>; a: Actions }) {
   return (
     <>
       {d.role !== 'sponsor' && (
@@ -269,176 +280,7 @@ function Briefings({ d, a }: { d: Data<'sponsor' | 'org' | 'admin'>; a: Actions 
   );
 }
 function Apply({ form, a }: { form: NonNullable<Data<'app'>['form']>; a: Actions }) {
-  const [step, go] = useState(0);
-  const [answers, save] = useState<Record<string, string>>({});
-
-  const move = (n: number) => {
-    a.set('');
-    sound(n > step ? 'next' : 'back');
-    go(n);
-    requestAnimationFrame(() => document.getElementById('apply-step')?.focus());
-  };
-  const labels = ['Үндсэн мэдээлэл', 'Ур чадвар ба миний танилцуулга', 'Багийн сонголт', 'Нягтлах'];
-  const { age, discord, ...profile } = answers;
-  return (
-    <>
-      <Steps step={step} labels={labels} />
-      <form
-        className="desk-entry"
-        key={step}
-        onSubmit={submit((f) => {
-          if (step === 3) {
-            if (learner.safeParse(profile).success)
-              void a.send('application', {
-                answers: profile,
-                discord,
-                adult: age === '18 ба түүнээс дээш',
-                acceptedPolicy: true,
-                revision: form.revision,
-              });
-            else a.set('Мэдээллээ дахин шалгана уу.');
-            return;
-          }
-          if (step === 0 && value(f, 'age') !== '18 хүрээгүй') {
-            a.set(
-              'Builder-ээр зөвхөн 18 нас хүрээгүй ерөнхий боловсролын сургуулийн сурагч бүртгүүлнэ. Насанд хүрсэн бол менторын хүсэлт гаргана уу.',
-            );
-            return;
-          }
-          if (
-            step === 0 &&
-            (!display.safeParse(value(f, 'name')).success || !display.safeParse(value(f, 'school')).success)
-          ) {
-            a.set('Нэр, сургуульдаа холбоо барих мэдээлэл оруулахгүйгээр 2–80 тэмдэгт бичнэ үү.');
-            return;
-          }
-          if (step === 1 && value(f, 'intro').length < 10) {
-            a.set('Танилцуулгаа 10-аас доошгүй тэмдэгтээр бичнэ үү.');
-            return;
-          }
-          move(step + 1);
-        })}
-        onChange={(e) => {
-          const el: EventTarget = e.target;
-          if (
-            !(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement) ||
-            el.name === 'policy'
-          )
-            return;
-          save((prev) => {
-            const next = { ...prev, [el.name]: el.value };
-            if (!el.value) delete next[el.name];
-            return next;
-          });
-        }}
-      >
-        {step === 0 && (
-          <>
-            <label>
-              Нэр
-              <input
-                name="name"
-                autoComplete="given-name"
-                defaultValue={answers.name}
-                minLength={2}
-                maxLength={80}
-                required
-              />
-            </label>
-            {form.schools.length ? (
-              <label>
-                Сургууль
-                <select name="school" defaultValue={answers.school ?? ''} required>
-                  <option value="">Батлагдсан жагсаалтаас сонгоно уу</option>
-                  <Options items={form.schools} />
-                </select>
-              </label>
-            ) : (
-              <label>
-                Сургууль
-                <input name="school" defaultValue={answers.school} minLength={2} maxLength={80} required />
-              </label>
-            )}
-            <p>
-              Darkhan-Uul аймгийн ерөнхий боловсролын сургуулийн 18 нас хүрээгүй сурагч оролцоно. Нэг сургуулиас хамгийн
-              ихдээ 8 сурагчийн эрх батлагдана; дараагийнх нь хүлээлгийн жагсаалтад орно.
-            </p>
-            <label>
-              Нас
-              <select name="age" defaultValue={age} required>
-                <option value="">Сонгоно уу</option>
-                <Options items={['18 хүрээгүй', '18 ба түүнээс дээш']} />
-              </select>
-            </label>
-            <ProfileFields size={answers.size} discord={discord} />
-          </>
-        )}
-        {step === 1 && (
-          <>
-            <label>
-              Миний ур чадвар
-              <select name="skill" defaultValue={answers.skill} required>
-                <option value="">Сонгоно уу</option>
-                <Options items={skills} />
-              </select>
-            </label>
-            <label>
-              Өөрийн товч танилцуулга
-              <textarea
-                required
-                minLength={10}
-                maxLength={300}
-                name="intro"
-                defaultValue={answers.intro}
-                placeholder="Та юу бүтээх сонирхолтой вэ?"
-              />
-            </label>
-            <p>10–300 тэмдэгт. Утас, цахим хаяг бүү бичээрэй. Танилцуулгыг зөвхөн зохион байгуулагч хянана.</p>
-          </>
-        )}
-        {step === 2 && (
-          <label>
-            Багаа хэрхэн бүрдүүлэх вэ?
-            <select required name="plan" defaultValue={answers.plan}>
-              <option value="">Сонгоно уу</option>
-              <Options items={plans} />
-            </select>
-          </label>
-        )}
-        {step === 3 && (
-          <>
-            <p>
-              {answers.name} · {answers.school} · {age} · {answers.size}
-            </p>
-            <strong>
-              {answers.skill} · {answers.plan}
-            </strong>
-            <p>{answers.intro}</p>
-            <p className="notice">
-              18 хүрээгүй оролцогчийн асран хамгаалагчийн бичгээр өгсөн зөвшөөрлийг сургуулиар дамжуулан шалгана.
-            </p>
-            <p className="whitespace-pre-line">{form.policy}</p>
-            {form.policies.map((p) => (
-              <details key={p.kind}>
-                <summary>{p.titleMn}</summary>
-                {p.bodyMn}
-              </details>
-            ))}
-            <label>
-              <input type="checkbox" required name="policy" onChange={(e) => e.stopPropagation()} /> Дүрэм, нууцлалын
-              нөхцөлтэй танилцаж зөвшөөрлөө.
-            </label>
-          </>
-        )}
-        {step > 0 && (
-          <button type="button" onClick={() => move(step - 1)}>
-            Буцах
-          </button>
-        )}
-        <button type="submit">{step === 3 ? 'Хүсэлт илгээх' : 'Дараах'}</button>
-      </form>
-    </>
-  );
+  return <BuilderApplication form={form} onMessage={a.set} onSubmit={(payload) => void a.send('application', payload)} />;
 }
 function Intake({ d, a }: { d: Data<'app'>; a: Actions }) {
   const selected = d.coach || !!d.interest || d.invited;
@@ -527,14 +369,12 @@ function Intake({ d, a }: { d: Data<'app'>; a: Actions }) {
   );
 }
 function Participant({ d, tab, a }: { d: Data<'app'>; tab: string; a: Actions }) {
-  const [q, search] = useState('');
   const team = d.team,
     mine = team?.mine,
     project = mine?.project;
   if (tab === 'updates')
     return (
       <>
-        <p>Зөөврийн компьютер, цэнэглэгч, усны саваа авчраарай. Биед эвтэйхэн хувцас өмсөөрэй.</p>
         {!d.notice && <p>Одоогоор шинэ мэдээ алга.</p>}
         <article className="notice">
           <h3>Дархан · 3 сарын 13</h3>
@@ -549,23 +389,13 @@ function Participant({ d, tab, a }: { d: Data<'app'>; tab: string; a: Actions })
             Дархан-Уулын цаг агаар
           </a>
         </article>
+        <PreparationGuide />
       </>
     );
   if (tab === 'rules')
     return (
       <>
-        <h2>Товч удирдамж</h2>
-        <ul>
-          <li>18 нас хүрээгүй, ерөнхий боловсролын сургуулийн сурагч. Нэг сургуулиас хамгийн ихдээ 8 сурагч.</li>
-          <li>1–4 хүнтэй баг, нийт 40 хүртэл баг. Нэг сурагч нэг идэвхтэй багт, нэг төсөл илгээнэ.</li>
-          <li>Гурван чиглэл: {Object.values(categoryLabels).join(', ')}.</li>
-          <li>Лангуу бүрт EXPO үнэлгээ, дараа нь чиглэл бүрээс 2 хүртэлх финалч тайзан дээр 5 минут илтгэж, 3 минут асуултад хариулна.</li>
-        </ul>
-        <p>1–4 хүнтэй баг бүрдүүлнэ. Үндсэн ажлаа арга хэмжээний үеэр хийнэ.</p>
-        <p>
-          Төслөө хугацаанд нь илгээж, авсан дугаартай лангуундаа танилцуулна. Шүүгчид зарласан шалгуурын дагуу бие даан
-          үнэлнэ.
-        </p>
+        <OfficialRules />
         {d.policies.map((p) => (
           <details key={p.kind}>
             <summary>
@@ -574,11 +404,6 @@ function Participant({ d, tab, a }: { d: Data<'app'>; tab: string; a: Actions })
             {p.bodyMn}
           </details>
         ))}
-        <p>AI ашиглаж болно. AI болон өмнө бэлтгэсэн материалаа төсөлдөө тодорхой дурдана уу.</p>
-        <p>
-          Бие биеэ хүндэлж, дарамт шахалт гаргахгүй. Тамхи, вэйп хэрэглэхгүй. Тоног төхөөрөмжийг зөвхөн ажилтны хяналтад
-          ашиглана.
-        </p>
       </>
     );
   if (tab === 'home')
@@ -661,29 +486,7 @@ function Participant({ d, tab, a }: { d: Data<'app'>; tab: string; a: Actions })
             <button type="submit">Баг үүсгэх</button>
           </form>
         </details>
-        <label>
-          Баг хайх
-          <input type="search" onChange={(e) => search(e.target.value)} />
-        </label>
-        <p className="text-muted">Ур чадвар, сул орон тоогоор эрэмбэлэв.</p>
-        {!!team.teams?.length && !team.teams.some(t => t.name.toLowerCase().includes(q.toLowerCase())) && (
-          <p className="notice">Ийм нэртэй баг олдсонгүй. Нэрийн эхний үсгээр хайгаарай.</p>
-        )}
-        {!team.teams?.length && <p>Нээлттэй баг алга.</p>}
-        {team.teams
-          ?.filter((i) => i.name.toLowerCase().includes(q.toLowerCase()))
-          .map((i) => (
-            <article key={i.id} className="desk-team">
-              <div>
-                <h3>{i.name}</h3>
-                {i.skill || 'Бүх ур чадвар'} {i.match && <strong>✓ Тохирно</strong>}
-              </div>
-              <Places left={i.left} />
-              <button disabled={i.requested} onClick={() => a.op({ action: 'request', teamId: i.id })}>
-                {i.requested ? 'Хүсэлт илгээсэн' : 'Нэгдэх хүсэлт'}
-              </button>
-            </article>
-          ))}
+        <BuilderTeams />
       </>
     );
   if (!mine)
@@ -704,22 +507,10 @@ function Participant({ d, tab, a }: { d: Data<'app'>; tab: string; a: Actions })
             <button onClick={() => a.op({ action: 'respond', id: r.id, accept: false })}>Татгалзах</button>
           </article>
         ))}
+        <BuilderTeams />
       </>
     );
-  if (tab === 'stock')
-    return d.build ? (
-      mine.stock.map((i) => (
-        <article key={i.kind}>
-          <h3>{stations[i.kind]}</h3>
-          <p>Үлдэгдэл · {i.left}</p>
-          <button disabled={i.mine || !i.left} onClick={() => a.op({ action: 'claim', kind: i.kind })}>
-            {i.mine ? 'Баг захиалсан' : i.left ? 'Багтаа захиалах' : 'Дууссан'}
-          </button>
-        </article>
-      ))
-    ) : (
-      <p className="notice">Бүтээх үеэр нээгдэнэ.</p>
-    );
+  if (tab === 'stock') return <HardwareApp a={a} />;
   if (tab === 'booth')
     return project?.booth ? (
       <article className="notice">
@@ -731,85 +522,10 @@ function Participant({ d, tab, a }: { d: Data<'app'>; tab: string; a: Actions })
       <p>Төсөл илгээсний дараа дугаар гарна.</p>
     );
   if (!d.submit) return <p className="notice">Төсөл хүлээн авах цонх хаалттай.</p>;
-  return (
-    <form
-      onSubmit={submit((f) => {
-        const title = value(f, 'title'),
-          summary = value(f, 'summary');
-        if (!display.safeParse(title).success || /@|(?:\d[ -]*){8}/.test(summary))
-          return a.set('Нэр, тайлбарт холбоо барих мэдээлэл бүү бичээрэй.');
-        a.run(async () => {
-          const category = value(f, 'category');
-          if (!(category in categoryLabels)) throw new Error('Төслийн чиглэлээ сонгоно уу.');
-          const draft = await request('project', { title, summary, category, expectedRevision: project?.revision ?? 0 });
-          await request('submissions', { expectedRevision: draft.item.revision }, 'POST');
-        }, '?role=app&tab=booth');
-      })}
-    >
-      <label>
-        Төслийн нэр
-        <input required name="title" defaultValue={project?.title} minLength={2} maxLength={80} />
-      </label>
-      <label>
-        Чиглэл
-        <select required name="category" defaultValue={project?.category ?? ''}>
-          <option value="">Сонгоно уу</option>
-          {Object.entries(categoryLabels).map(([id, label]) => (
-            <option key={id} value={id}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        Төслийн тайлбар, үр дүн, AI ба өмнөх материалын хэрэглээ
-        <textarea required name="summary" defaultValue={project?.summary} maxLength={4000} />
-      </label>
-      <p>
-        Нэг баг нэг төсөл илгээнэ. Өмнө бэлтгэсэн санаа, судалгаа болон AI-н хэрэглээг тайлбартаа тодорхой бичнэ үү.
-        Шүүгч томилогдсоны дараа өөрчлөх боломжгүй.
-      </p>
-      <button type="submit">
-        <Upload className="inline size-5" /> Төсөл илгээх
-      </button>
-    </form>
-  );
+  return <ProjectSubmission project={project} a={a} />;
 }
-function Checkin({ d, a }: { d: Data<'checkin'>; a: Actions }) {
-  const [direction, turn] = useState<'in' | 'out'>('in');
-  const scan = (token: string) => {
-    let repeated = false;
-    return a.run(async () => {
-      const res = await request('check-in', { token: token.toUpperCase(), direction }, 'POST');
-      repeated = !res.changed;
-      if (direction === 'out') return res.changed ? 'Гарсныг бүртгэлээ.' : 'Гарсныг өмнө бүртгэсэн.';
-      return res.changed ? 'Ирц бүртгэлээ.' : 'Ирц өмнө бүртгэгдсэн.';
-    }, undefined, () => repeated ? 'repeat' : 'saved');
-  };
-  return d.live ? (
-    <>
-      <div role="radiogroup" aria-label="Бүртгэлийн төрөл" className="flex flex-wrap gap-2">
-        {(['in', 'out'] as const).map((v) => (
-          <button key={v} type="button" role="radio" aria-checked={direction === v} className={direction === v ? 'primary' : undefined} onClick={() => turn(v)}>
-            {v === 'in' ? 'Ирэх' : 'Гарах'}
-          </button>
-        ))}
-      </div>
-      {direction === 'out' && (
-        <p className="notice">18 нас хүрээгүй оролцогчийг баталсан журмын дагуу хүлээлгэн өгсний дараа гарсныг бүртгэнэ.</p>
-      )}
-      <CameraScanner onCode={scan} />
-      <form onSubmit={submit((f) => scan(value(f, 'token')))}>
-        <label>
-          Тасалбарын код
-          <input required autoComplete="off" name="token" placeholder="HTD-XXXX-XXXX-XXXX" />
-        </label>
-        <button type="submit">Бүртгэх</button>
-      </form>
-    </>
-  ) : (
-    <p>Ирц авах үе эхлээгүй.</p>
-  );
+function Checkin({ d }: { d: Data<'checkin'>; a?: Actions }) {
+  return <CheckinDesk live={d.live} />;
 }
 function Mentor({ d, a }: { d: Data<'mentor'>; a: Actions }) {
   return (
@@ -828,6 +544,7 @@ function Mentor({ d, a }: { d: Data<'mentor'>; a: Actions }) {
           <button type="submit">Хадгалах</button>
         </form>
       ))}
+      <MentorTeams />
       <details>
         <summary>Миний мэргэшил</summary>
         <form onSubmit={submit((f) => a.send('mentors', { bio: value(f, 'bio'), expertise: f.getAll('skills') }))}>
@@ -847,97 +564,8 @@ function Mentor({ d, a }: { d: Data<'mentor'>; a: Actions }) {
   );
 }
 function Judge({ d, a }: { d: Data<'judge'>; a: Actions }) {
-  const [q, search] = useState('');
-  const matches = d.work.filter(w => [w.team, w.submission?.title, w.booth && booth(w.booth)].join(' ').toLowerCase().includes(q.trim()));
-  return (
-    <>
-      <p>
-        {d.work.length
-          ? 'Үнэлэх төсөл · ' + d.work.filter((w) => !w.lockedAt && !w.recusal).length
-          : 'Танд төсөл хуваарилаагүй.'}
-      </p>
-      <label>
-        Баг, төсөл эсвэл лангууны дугаар
-        <input type="search" onChange={(e) => search(e.target.value.toLowerCase())} />
-      </label>
-
-      {!!d.work.length && !matches.length && (
-        <p className="notice">Тохирох төсөл олдсонгүй.</p>
-      )}
-      {matches.map((w) => (
-          <article key={w.assignmentId}>
-            <h2>
-              {w.booth && booth(w.booth)} · {w.team}
-            </h2>
-            {!w.submission ? (
-              <p>Татгалзсан</p>
-            ) : (
-              <>
-                <h3>{w.submission.title}</h3>
-                <p className="whitespace-pre-wrap">{w.submission.summary}</p>
-                {w.lockedAt ? (
-                  <p>Үнэлгээ баталгаажсан</p>
-                ) : w.state !== 'open' ? (
-                  <p>Шүүлт хаалттай</p>
-                ) : (
-                  <>
-                    <details>
-                      <summary>Ашиг сонирхлын зөрчил мэдэгдэх</summary>
-                      <form
-                        onSubmit={submit((f) =>
-                          a.send('conflicts', { assignmentId: w.assignmentId, reason: value(f, 'reason') }, 'POST'),
-                        )}
-                      >
-                        <label>
-                          Шалтгаан
-                          <input name="reason" required />
-                        </label>
-                        <button type="submit">Шүүхээс татгалзах</button>
-                      </form>
-                    </details>
-                    <form
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        const f = new FormData(e.currentTarget);
-                        const finalize = (e.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'final';
-                        const values = Object.fromEntries(
-                          w.criteria
-                            .filter((c) => value(f, 'score-' + c.key) !== '')
-                            .map((c) => [c.key, Number(value(f, 'score-' + c.key))]),
-                        );
-                        if (finalize && (Object.keys(values).length !== w.criteria.length || !f.has('confirm')))
-                          return a.set('Бүх оноог оруулж, ашиг сонирхлын зөрчилгүйгээ батална уу.');
-                        a.send('judge-work', {
-                          assignmentId: w.assignmentId,
-                          values,
-                          note: value(f, 'note'),
-                          finalize,
-                        });
-                      }}
-                    >
-                      <ScoreStrip criteria={w.criteria} values={w.values} />
-                      <label>
-                        Санал (заавал биш)
-                        <textarea name="note" defaultValue={w.note ?? ''} />
-                      </label>
-                      <label>
-                        <input type="checkbox" name="confirm" /> Ашиг сонирхлын зөрчилгүй
-                      </label>
-                      <button type="submit" className="secondary">
-                        Ноорог хадгалах
-                      </button>
-                      <button type="submit" value="final">
-                        Үнэлгээ батлах
-                      </button>
-                    </form>
-                  </>
-                )}
-              </>
-            )}
-          </article>
-        ))}
-    </>
-  );
+  // Judge desk (package `judging`): search, steppers, drafts, review → confirm, conflict categories.
+  return <JudgeDesk d={d} a={a} />;
 }
 function Organizer({ d, a, tab }: { d: Data<'org'>; a: Actions; tab: string }) {
   const [q, search] = useState('');
@@ -1110,89 +738,12 @@ function Organizer({ d, a, tab }: { d: Data<'org'>; a: Actions; tab: string }) {
           </form>
         ))}
         {!d.roster.length && <p>Баг бүртгэгдээгүй.</p>}
+        <OrgTeams />
       </>
     );
-  if (tab === 'stock')
-    return d.stock.map((i) => (
-      <form
-        key={i.kind}
-        onSubmit={submit((f) => a.op({ action: 'stock', kind: i.kind, total: Number(f.get('total')) }))}
-      >
-        <label>
-          {stations[i.kind]} · Нийт
-          <input name="total" type="number" min={i.total - i.left} max={150} defaultValue={i.total} required />
-        </label>
-        <p>
-          Үлдэгдэл {i.left} ·{' '}
-          {d.roster
-            .filter((t) => t.claims.includes(i.kind))
-            .map((t) => t.name)
-            .join(', ')}
-        </p>
-        <button type="submit">Хадгалах</button>
-      </form>
-    ));
-  if (tab === 'logos')
-    return (
-      <>
-        <form
-          onSubmit={submit((f) =>
-            a.run(async () => {
-              const file = f.get('image') as File;
-              const res = await fetch('/api/v2/logos/new', {
-                method: 'POST',
-                body: file,
-                headers: { 'content-type': file.type, 'x-logo-alt': encodeURIComponent(value(f, 'alt')) },
-              });
-              if (!res.ok) throw new Error((await res.json()).message.mn);
-              return 'Зураг орлоо. Нийтлэхийн өмнө доор шалгана уу.';
-            }),
-          )}
-        >
-          <label>
-            Лого · PNG, 512 КБ хүртэл, 1024 × 1024 хүртэл
-            <input type="file" name="image" required accept="image/png" />
-          </label>
-          <label>
-            Түншийн нэр
-            <input name="alt" required />
-          </label>
-          <button type="submit">Зураг нэмэх</button>
-        </form>
-        {d.logos.map((s) => (
-          <form
-            key={s.asset}
-            onSubmit={submit((f) =>
-              a.op({
-                ...s,
-                approved: f.has('approved'),
-                alt: value(f, 'alt'),
-                link: value(f, 'link'),
-                position: Number(f.get('position')),
-              }),
-            )}
-          >
-            <Image unoptimized width={120} height={80} src={'/api/v2/logos/' + s.asset} alt={s.alt} />
-            <label>
-              Тайлбар
-              <input name="alt" required defaultValue={s.alt} />
-            </label>
-            <label>
-              Холбоос
-              <input type="url" name="link" placeholder="https://" defaultValue={s.link} />
-            </label>
-            <label>
-              Дараалал
-              <input type="number" min={0} max={99} name="position" defaultValue={s.position} />
-            </label>
-            <label>
-              <input type="checkbox" name="approved" defaultChecked={s.approved} /> Зөвшөөрөлтэй, нүүр хуудсанд нийтлэх
-            </label>
-            <button type="submit">Хадгалах</button>
-          </form>
-        ))}
-      </>
-    );
+  if (tab === 'stock') return <HardwareOrg a={a} />;
+  if (tab === 'booths') return <BoothBoard a={a} />;
+  if (tab === 'logos') return <LogoBoard logos={d.logos} a={a} />;
   if (tab === 'judge')
     return (
       <>
@@ -1237,14 +788,14 @@ function Organizer({ d, a, tab }: { d: Data<'org'>; a: Actions; tab: string }) {
               Төсөл бүрт дор хаяж 3 хараат бус хүчинтэй үнэлгээ · Баталсан жин 20/25/15/25/15, нийт 100 оноо · Ашиг
               сонирхлын зөрчилтэй үнэлгээ тооцогдохгүй.
             </p>
-            {['Асуудал', 'Шийдэл', 'Шинэлэг байдал', 'Хэрэгжилт', 'Танилцуулга'].map((name, i) => (
+            {rubricLabels.map((name, i) => (
               <div className="grid grid-cols-[1fr_6rem] gap-2" key={i}>
                 <label>
                   Шалгуур
                   <input required name={'label' + i} defaultValue={name} />
                 </label>
                 <label>
-                  Жин %
+                  Дээд оноо
                   <input
                     type="number"
                     readOnly
@@ -1304,6 +855,7 @@ function Organizer({ d, a, tab }: { d: Data<'org'>; a: Actions; tab: string }) {
                 )}
               </form>
             ))}
+        {d.round && <JudgingPanel key={d.round.id} roundId={d.round.id} mode="org" />}
       </>
     );
   const accepted = d.applications.filter((r) => r.status === 'accepted').length;
@@ -1326,23 +878,7 @@ function Organizer({ d, a, tab }: { d: Data<'org'>; a: Actions; tab: string }) {
           </div>
         ))}
       </dl>
-      <form onSubmit={submit((f) => a.op({ action: 'task', title: value(f, 'title') }))}>
-        <label>
-          Шинэ ажил
-          <input required name="title" maxLength={120} />
-        </label>
-        <button type="submit">Нэмэх</button>
-      </form>
-      {d.tasks.map((t) => (
-        <label key={t.id} className={t.done ? 'line-through' : ''}>
-          <input
-            type="checkbox"
-            checked={t.done}
-            onChange={() => a.op({ action: 'toggle', id: t.id, done: !t.done })}
-          />{' '}
-          {t.title}
-        </label>
-      ))}
+      <TaskBoard tasks={d.tasks} staff={d.taskStaff} me={d.me} a={a} />
       <form onSubmit={submit((f) => a.op({ action: 'notice', text: value(f, 'text') }))}>
         <label>
           Самбарын мэдээ
@@ -1392,10 +928,14 @@ function Admin({ d, a, tab }: { d: Data<'admin'>; a: Actions; tab: string }) {
   const [q, search] = useState('');
   if (tab === 'results')
     return d.round?.state === 'published' ? (
-      <a className="btn btn-dark" href={'/results/' + d.round.id}>
-        Дүн харуулах
-      </a>
+      <>
+        <a className="btn btn-dark" href={'/results/' + d.round.id}>
+          Дүн харуулах
+        </a>{' '}
+        <a className="btn" href="/stage/leaderboard">Тайзны дэлгэц</a>
+      </>
     ) : d.round?.state === 'open' ? (
+      <>
       <form
         onSubmit={submit(() =>
           a.send('rounds', { roundId: d.round.id, state: 'published', publicationApproved: true }),
@@ -1409,6 +949,8 @@ function Admin({ d, a, tab }: { d: Data<'admin'>; a: Actions; tab: string }) {
         </label>
         <button type="submit">Дүн нийтлэх</button>
       </form>
+      <JudgingPanel key={d.round.id} roundId={d.round.id} mode="admin" />
+      </>
     ) : (
       <p>Шүүлт нээгдээгүй.</p>
     );

@@ -47,7 +47,7 @@ export const WORKSPACES: Workspace[] = [
     roles: ['crew', 'organizer', 'admin'],
     links: [
       { href: '/crew/check-in', label: l('QR check-in', 'QR check-in'), icon: QrCode },
-      { href: '/crew/resources', label: l('Нөөц, хоол, бэлэг', 'Equipment, meals, merch'), icon: Package },
+      { href: '/crew/resources', label: l('Тоног төхөөрөмж', 'Equipment'), icon: Package },
       ...(LIVE ? [{ href: '/crew/help', label: l('Тусламжийн хүсэлт', 'Help requests'), icon: LifeBuoy }, { href: '/crew/ops', label: l('Миний үүрэг', 'My duties'), icon: ShieldAlert }] : []),
     ],
   },

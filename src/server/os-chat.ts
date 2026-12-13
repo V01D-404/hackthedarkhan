@@ -5,6 +5,7 @@ import type { chatChannelInput, chatMessageInput, chatModerationInput, chatReact
 import { EVENT_ID, schema as s, type Tx } from './db/client';
 import { bad, forbidden, HttpError, notFound } from './http';
 import { can, resolveScope, type Actor, type ResolvedScope } from './os-access';
+import { supervises, teamMentor } from './darkhan-team-chat';
 
 const channels = s.osChatChannels;
 const messages = s.osChatMessages;
@@ -20,6 +21,7 @@ async function hasEnrollment(tx: Tx, userId: string, eventId: string | null) {
 }
 
 async function isMember(tx: Tx, channel: Pick<Channel, 'kind' | 'eventId' | 'teamId' | 'id'>, userId: string) {
+  if (channel.kind === 'team' && await teamMentor(tx, channel, userId)) return true;
   if (!await hasEnrollment(tx, userId, channel.eventId)) return false;
   if (channel.kind === 'team') {
     return !!(await tx.select({ id: s.osTeamMembers.userId }).from(s.osTeamMembers).where(and(
@@ -41,6 +43,7 @@ async function channelScope(tx: Tx, channel: Channel) {
 
 async function mayRead(tx: Tx, actor: Actor, channel: Channel, scope: ResolvedScope) {
   if (channel.kind !== 'team' && can(actor, 'community.moderate', scope)) return true;
+  if (supervises(actor, channel, scope)) return true;
   return isMember(tx, channel, actor.id);
 }
 
@@ -50,7 +53,7 @@ export async function chatAccess(tx: Tx, actor: Actor, channelId: string, mode: 
   if (!channel) throw notFound();
   const scope = await channelScope(tx, channel);
   if (mode === 'moderation') {
-    if (!can(actor, 'community.moderate', scope)) throw notFound();
+    if (!can(actor, 'community.moderate', scope) && !supervises(actor, channel, scope)) throw notFound();
   } else if (!await mayRead(tx, actor, channel, scope)) throw notFound();
   return { channel, scope };
 }

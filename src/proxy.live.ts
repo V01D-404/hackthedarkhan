@@ -69,6 +69,11 @@ export function proxy(request: NextRequest) {
     if (pathname === '/register' || pathname.startsWith('/register/')) {
       return new NextResponse(null, { status: 404, headers: { 'cache-control': 'no-store' } });
     }
+    // Event role hosts serve only their own space. The legacy platform APIs authorize by global account roles,
+    // not by the host's space, so they never answer there.
+    if (eventMode && /^\/api\/(?:ops\/(?!public(?:\/|$))|actions(?:\/|$)|export\/|admin\/)/.test(pathname)) {
+      return new NextResponse(null, { status: 404, headers: { 'cache-control': 'no-store' } });
+    }
     if (safeMethod && host === 'admin.hackthedarkhan.xyz' && pathname === '/admin') return redirect(host, WORKSPACES[host]);
     if (safeMethod && pathname === '/login') return redirect(host, '/api/sso/start');
     // Avoid rendering a private workspace frame for a browser without a session.
@@ -83,7 +88,8 @@ export function proxy(request: NextRequest) {
     }
   }
   if (safeMethod && pathname === '/') {
-    if (host === LIVE_HOST) return redirect(host, eventMode ? '/results' : '/stage');
+    // `/results` has no index page; the event's live host opens the stage leaderboard.
+    if (host === LIVE_HOST) return redirect(host, eventMode ? '/stage/leaderboard' : '/stage');
     if (host === LOGIN_HOST) return redirect(host, '/login');
     if (workspaceHost(host)) return redirect(host, eventMode ? '/event' : WORKSPACES[host]);
   }

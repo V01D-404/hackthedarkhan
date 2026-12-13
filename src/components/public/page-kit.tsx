@@ -76,9 +76,9 @@ export function NextPage({ href, label, kicker }: { href: string; label: string;
 // ---------------- The day as a ribbon ----------------
 export const KIND_BG: Record<ScheduleItem['kind'], string> = { ops: 'bg-cobalt', build: 'bg-orange', break: 'bg-line-strong', stage: 'bg-charcoal' };
 export const mins = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3));
-export const DAY_START = mins('07:30');
-export const DAY_END = mins('20:30');
-const MILESTONES = ['08:00', '09:00', '12:00', '16:00', '18:30', '20:00'];
+export const DAY_START = mins('07:00');
+export const DAY_END = mins('22:00');
+const MILESTONES = ['07:00', '08:00', '12:00', '16:30', '19:15', '21:00'];
 /** Minutes until the next item starts (the last one runs to the end of the day). */
 export const duration = (i: number) => (i < SCHEDULE.length - 1 ? mins(SCHEDULE[i + 1].time) : DAY_END) - mins(SCHEDULE[i].time);
 

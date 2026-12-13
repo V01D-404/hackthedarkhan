@@ -1,0 +1,76 @@
+{
+  "tutorial": "mentor",
+  "preset": "landscape",
+  "fps": 30,
+  "intro": {
+    "minMs": 3500
+  },
+  "outro": {
+    "minMs": 4500
+  },
+  "subtitles": {
+    "burnIn": true,
+    "maxLineChars": 42,
+    "maxLines": 2
+  },
+  "narration": {
+    "leadMs": 350,
+    "tailMs": 500,
+    "charsPerSecond": 14
+  },
+  "defaults": {
+    "hold": "end",
+    "maxSpeed": 1.5,
+    "zoomInMs": 700,
+    "zoomOutMs": 600,
+    "easing": "inOut"
+  },
+  "scenes": [
+    {
+      "id": "choose-mentor",
+      "zoom": {
+        "target": "click",
+        "maxScale": 1.8
+      }
+    },
+    {
+      "id": "fill-form",
+      "zoom": {
+        "target": "label:Миний туршлага",
+        "maxScale": 1.6
+      }
+    },
+    {
+      "id": "confirm-send",
+      "zoom": {
+        "target": "click:1",
+        "maxScale": 1.7
+      }
+    },
+    {
+      "id": "wait-review",
+      "zoom": {
+        "target": "mark:notice",
+        "start": "scene",
+        "maxScale": 1.8
+      }
+    },
+    {
+      "id": "two-step",
+      "zoom": {
+        "target": "mark:two-step",
+        "maxScale": 1.8
+      }
+    },
+    {
+      "id": "invite-code",
+      "zoom": {
+        "target": "mark:code",
+        "maxScale": 1.8
+      }
+    },
+    {
+      "id": "my-teams"
+    }
+  ]
+}

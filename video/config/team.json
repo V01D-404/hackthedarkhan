@@ -1,0 +1,73 @@
+{
+  "tutorial": "team",
+  "preset": "landscape",
+  "fps": 30,
+  "intro": {
+    "minMs": 3500
+  },
+  "outro": {
+    "minMs": 4500
+  },
+  "subtitles": {
+    "burnIn": true,
+    "maxLineChars": 42,
+    "maxLines": 2
+  },
+  "narration": {
+    "leadMs": 350,
+    "tailMs": 500,
+    "charsPerSecond": 14
+  },
+  "defaults": {
+    "hold": "end",
+    "maxSpeed": 1.5,
+    "zoomInMs": 700,
+    "zoomOutMs": 600,
+    "easing": "inOut"
+  },
+  "scenes": [
+    {
+      "id": "open-team",
+      "zoom": {
+        "target": "click",
+        "maxScale": 1.6
+      }
+    },
+    {
+      "id": "find-team",
+      "zoom": {
+        "target": "mark:teams",
+        "maxScale": 1.7
+      }
+    },
+    {
+      "id": "invitation",
+      "zoom": {
+        "target": "mark:invite",
+        "maxScale": 1.8
+      }
+    },
+    {
+      "id": "create-team",
+      "zoom": {
+        "target": "mark:team",
+        "maxScale": 1.6
+      }
+    },
+    {
+      "id": "answer-requests",
+      "zoom": {
+        "target": "mark:request",
+        "maxScale": 1.8
+      }
+    },
+    {
+      "id": "mentor",
+      "zoom": {
+        "target": "mark:mentor",
+        "start": "scene",
+        "maxScale": 1.8
+      }
+    }
+  ]
+}

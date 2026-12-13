@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { Pool } from 'pg';
+import { readMigrationFiles } from 'drizzle-orm/migrator';
 
 async function main() {
   assert.equal(process.env.DATABASE_URL, 'postgres://agent@127.0.0.1:55583/postgres');
@@ -36,7 +37,7 @@ async function main() {
   assert.equal(before.school_limit, null);
 
   for (let i = 0; i < 2; i++) await migrate(drizzle(pool), { migrationsFolder: 'drizzle' });
-  assert.equal((await pool.query('select count(*) from drizzle.__drizzle_migrations')).rows[0].count, '26');
+  assert.equal((await pool.query('select count(*) from drizzle.__drizzle_migrations')).rows[0].count, String(readMigrationFiles({ migrationsFolder: 'drizzle' }).length));
   const after = (await pool.query(`select school_limit, team_limit, capacity from event_settings where event_id='darkhan-os-2027'`)).rows[0];
   assert.deepEqual(after, { school_limit: 8, team_limit: 40, capacity: 150 });
   const apps = (await pool.query(`select user_id, status, adult, school_key from os_applications order by user_id`)).rows;

@@ -124,6 +124,7 @@ export const osTeamInvites = pgTable('os_team_invites', {
 export const osProjects = pgTable('os_projects', {
   booth: integer("booth"),
   category: text('category').$type<'digital' | 'engineering' | 'open'>(),
+  details: jsonb('details').$type<import('@/lib/darkhan-hardware').ProjectDetails>(), // official §9 fields (0027)
   id: id(), eventId: text('event_id').notNull(), teamId: text('team_id').notNull(),
   title: text('title').notNull(), summary: text('summary').notNull(),
   revision: integer('revision').notNull().default(0),
@@ -155,6 +156,7 @@ export const osRounds = pgTable('os_rounds', {
   criteria: jsonb('criteria').$type<import('@/lib/os-contract').Criterion[]>().notNull(),
   state: text('state').$type<'draft' | 'open' | 'published'>().notNull().default('draft'),
   stage: text('stage').$type<'expo' | 'final'>().notNull().default('expo'),
+  scoreScale: text('score_scale').$type<'ten' | 'points'>().notNull().default('ten'), // 0028_judging_stage
   awards: jsonb('awards').$type<import('@/lib/os-contract').Award[]>(),
   published: jsonb('published').$type<import('@/lib/os-contract').PublishedRank[]>(),
   publishedAt: ts('published_at'), createdAt: createdAt(),
@@ -389,10 +391,23 @@ export const osClaims = pgTable('os_claims', {
 }, t => [primaryKey({ columns: [t.eventId,t.kind,t.teamId] })]);
 export const osChecklist = pgTable('os_checklist', {
   id: id(), eventId: eventKey(), title: text('title').notNull(), done: boolean('done').notNull().default(false),
+  // Organizer task board (0029_org_ops).
+  description: text('description').notNull().default(''), priority: integer('priority').notNull().default(4),
+  assigneeId: text('assignee_id').references(() => users.id, { onDelete: 'set null' }),
+  dueAt: ts('due_at'), dueTime: boolean('due_time').notNull().default(false),
+  completedAt: ts('completed_at'), completedBy: text('completed_by').references(() => users.id, { onDelete: 'set null' }),
+  createdBy: text('created_by').references(() => users.id, { onDelete: 'set null' }), createdAt: createdAt(),
+  updatedAt: ts('updated_at').notNull().defaultNow(),
+  deletedAt: ts('deleted_at'), deletedBy: text('deleted_by').references(() => users.id, { onDelete: 'set null' }),
 });
 export const osLogos = pgTable('os_logos', {
   image:bytea('image').notNull(),
   eventId: eventKey(), asset: text('asset').notNull(), details: jsonb('details').$type<import('@/lib/darkhan').Logo>().notNull(),
+  // Sponsor-logo review (0029_org_ops). Only status 'approved' is ever public.
+  status: text('status').$type<'pending' | 'approved' | 'rejected'>().notNull().default('pending'),
+  position: integer('position').notNull().default(0), reason: text('reason').notNull().default(''),
+  ownerId: text('owner_id').references(() => users.id, { onDelete: 'set null' }), createdAt: createdAt(),
+  reviewedBy: text('reviewed_by').references(() => users.id, { onDelete: 'set null' }), reviewedAt: ts('reviewed_at'),
 }, t => [primaryKey({ columns: [t.eventId,t.asset] })]);
 
 export const osSchools=pgTable('os_schools',{

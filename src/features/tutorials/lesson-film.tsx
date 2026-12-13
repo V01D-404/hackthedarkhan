@@ -5,7 +5,9 @@ import type { Tutorial } from './content';
 
 export function LessonFilm({ tutorial }: { tutorial: Tutorial }) {
   const { t } = useLang();
-  const file = '/media/tutorials/' + tutorial.slug;
+  if (tutorial.slug === 'admin' || tutorial.slug === 'sponsor') return null;
+  // One continuous lesson covers the scanner, EXPO and scoring.
+  const file = '/media/tutorials/' + (tutorial.slug === 'checkin' ? 'judge' : tutorial.slug);
   return (
     <section aria-labelledby="lesson-film" className="border-b border-charcoal bg-charcoal text-cream">
       <div className="mx-auto grid max-w-[1440px] items-center gap-6 px-4 py-8 md:px-8 lg:grid-cols-[1fr_2fr] xl:px-12">

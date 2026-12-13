@@ -81,30 +81,12 @@ export function Identity({ role, title }: { role: Space; title: string }) {
   );
 }
 
-export function Steps({ step, labels }: { step: number; labels: string[] }) {
-  return (
-    <div className="desk-steps">
-      <ol aria-label="Бүртгэлийн явц">
-        {labels.map((item, i) => (
-          <li key={item} aria-current={step === i ? 'step' : undefined} data-done={i < step}>
-            <span className="eyebrow">{String(i + 1).padStart(2, '0')}</span>
-            <span>{item}</span>
-          </li>
-        ))}
-      </ol>
-      <h2 id="apply-step" tabIndex={-1}>
-        {labels[step]}
-      </h2>
-    </div>
-  );
-}
-
-export function Places({ left }: { left: number }) {
+export function Places({ left, max }: { left: number; max: number }) {
   return (
     <span className="desk-places">
       <span aria-hidden>
-        {[0, 1, 2, 3].map((n) => (
-          <i key={n} data-taken={n < 4 - left} />
+        {Array.from({ length: max }, (_, n) => (
+          <i key={n} data-taken={n < max - left} />
         ))}
       </span>
       {left} сул байр

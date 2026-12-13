@@ -14,6 +14,8 @@ import { approvedEnrollmentPolicies } from './enrollment';
 import { myTicket } from './os-live';
 import { incomingInvites, myTeam, readProject } from './os-projects';
 import { judgeWork, assignments } from './os-judging';
+import { listTasks, myTasks, taskStaff } from './darkhan-tasks';
+import { logoQueue, ownLogos } from './darkhan-sponsors';
 
 const app = s.osApplications,
   t = s.osTeams,
@@ -179,14 +181,8 @@ async function operations(tx: Tx) {
     mentors,
     judges: await people(tx, 'judge'),
     stock: await stock(tx),
-    logos: (await tx.select({ details: s.osLogos.details }).from(s.osLogos).where(eq(s.osLogos.eventId, id))).map(
-      (l) => l.details,
-    ),
-    tasks: await tx
-      .select()
-      .from(s.osChecklist)
-      .where(eq(s.osChecklist.eventId, id))
-      .orderBy(s.osChecklist.done, s.osChecklist.id),
+    logos: await logoQueue(tx),
+    tasks: await listTasks(tx),
     mentorApplicants: await tx
       .select({
         name: s.osBadges.printName,
@@ -249,7 +245,8 @@ export async function desk(tx: Tx, actor: Actor, role: Space, roundId?: string, 
     })
     .from(s.osBadges)
     .where(and(eq(s.osBadges.eventId, id), eq(s.osBadges.userId, actor.id)));
-  if (role === 'sponsor') return { role, badge, briefings: await briefings(tx), notice: '', stats: await sponsorStats(tx) } as const;
+  if (role === 'sponsor')
+    return { role, badge, briefings: await briefings(tx), notice: '', stats: await sponsorStats(tx), logos: await ownLogos(tx, actor) } as const;
   const common = {
     badge,
     phase: cfg.lifecycle,
@@ -258,7 +255,7 @@ export async function desk(tx: Tx, actor: Actor, role: Space, roundId?: string, 
     submit: build && cfg.submissionsApproved,
     notice: cfg.stageMessage,
   };
-  if (role === 'checkin') return { ...common, role } as const;
+  if (role === 'checkin') return { ...common, role, myTasks: await myTasks(tx, actor) } as const;
   if (role === 'app') {
     const [interest] = await tx.select().from(s.osMentorIntake).where(mentorKey(actor.id));
     const [application] = await tx
@@ -306,7 +303,7 @@ export async function desk(tx: Tx, actor: Actor, role: Space, roundId?: string, 
       .select()
       .from(s.osMentors)
       .where(and(eq(s.osMentors.eventId, id), eq(s.osMentors.mentorId, actor.id)));
-    return { ...common, role, teams, profile } as const;
+    return { ...common, role, teams, profile, myTasks: await myTasks(tx, actor) } as const;
   }
   const rounds = await tx
     .select({ id: s.osRounds.id, name: s.osRounds.name, state: s.osRounds.state, stage: s.osRounds.stage })
@@ -328,7 +325,14 @@ export async function desk(tx: Tx, actor: Actor, role: Space, roundId?: string, 
     .orderBy(desc(s.osRounds.createdAt));
   const round = rounds.find((r) => r.id === roundId) ?? rounds[0];
   if (role === 'judge')
-    return { ...common, role, round, rounds, work: round ? await judgeWork(tx, actor, id, round.id) : [] } as const;
+    return {
+      ...common,
+      role,
+      round,
+      rounds,
+      work: round ? await judgeWork(tx, actor, id, round.id) : [],
+      myTasks: await myTasks(tx, actor),
+    } as const;
   if (role === 'org')
     return {
       ...common,
@@ -337,6 +341,8 @@ export async function desk(tx: Tx, actor: Actor, role: Space, roundId?: string, 
       round,
       assignments: round ? await assignments(tx, actor, id, round.id) : [],
       ...(await operations(tx)),
+      me: actor.id,
+      taskStaff: await taskStaff(tx, actor),
     } as const;
   const approvals = await tx
     .select({ id: s.osStaffRoster.userId, role: s.osStaffRoster.role })
@@ -357,7 +363,6 @@ export async function desk(tx: Tx, actor: Actor, role: Space, roundId?: string, 
     role,
     rounds,
     round,
-    briefings: await briefings(tx),
     accounts: accounts.map((a) => ({
       id: a.id,
       name: label(a.name, a.id),

@@ -9,7 +9,10 @@ import { EVENT_ID, getDb, schema } from '@/server/db/client';
 import { currentUser } from '@/server/auth/session';
 import { withActor } from '@/server/os-management';
 import { LOGIN_HOST, PUBLIC_HOST, WWW_HOST, workspaceHost, portalRoutingEnabled } from '@/server/portal-hosts';
-import { rolesFor, hostFor, spaces, type Space } from '@/server/darkhan-access';
+import { allRolesFor, hostFor, spaces, type Space } from '@/server/darkhan-access';
+import { spaceForHost } from '@/server/access-spaces';
+import { workspaceChoices, workspaceHref } from '@/server/darkhan-workspaces';
+import { WorkspaceSelector } from '@/features/event/workspace-selector';
 import { desk } from '@/server/darkhan-view';
 import { CodeEntry } from '@/features/event/invite';
 import { Portal } from '@/features/event/portal';
@@ -104,15 +107,17 @@ export default async function Event({
       </main>
     );
   }
-  const roles = await withActor(user, rolesFor);
-
-  const role =
-    roles.find((r) => (workspace ? hostFor(r) === host : r === query.role)) ??
-    (roles.length === 1 ? roles[0] : undefined);
-  const href = (r: Space) =>
-    routed
-      ? 'https://' + hostFor(r) + '/api/sso/start' + (r === 'app' && choice === 'mentor' ? '?apply=mentor' : '')
-      : '/event?role=' + r;
+  // Entitled spaces, computed on the server whatever host this is (the selector and the switch links);
+  // the data below still comes only from this host's own space (rolesFor / desk / can).
+  const { roles, choices } = await withActor(user, async (tx, a) => ({
+    roles: await allRolesFor(tx, a),
+    choices: await workspaceChoices(tx, a, { routed, mentorIntent: choice === 'mentor' }),
+  }));
+  const hostSpace = workspace ? spaceForHost(host) : null;
+  const role = workspace
+    ? roles.find((r) => r === hostSpace)
+    : (roles.find((r) => r === query.role) ?? (roles.length === 1 ? roles[0] : undefined));
+  const href = (r: Space) => workspaceHref(r, routed, choice === 'mentor');
   if (!workspace && routed && role) redirect(href(role));
   if (workspace && (!role || hostFor(role) !== host)) notFound();
   if (role === 'checkin' && query.role !== 'checkin') redirect('/event?role=checkin');
@@ -138,9 +143,11 @@ export default async function Event({
       {data && role ? (
         <Portal data={data} title={spaces[role]} tab={query.tab} />
       ) : (
-        <h1>
-          {roles.length ? 'Ажлын хэсгээ сонгоно уу' : 'Хувийн тохиргоонд хоёр алхамт баталгаажуулалтаа идэвхжүүлнэ үү.'}
-        </h1>
+        <WorkspaceSelector
+          choices={{ ...choices, mfaPending: choices.mfaPending || user.mfa.staffPending }}
+          accountHref={routed ? 'https://' + LOGIN_HOST + '/account' : '/account'}
+          applyHref={'/tutorials/' + choice}
+        />
       )}
     </main>
   );

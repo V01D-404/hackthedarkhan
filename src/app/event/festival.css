@@ -300,33 +300,6 @@
 .desk-main dl.grid:is(.grid-cols-2, .grid-cols-3) > div:nth-child(n + 5) {
   border-top: 1px solid var(--color-line);
 }
-.desk-steps ol {
-  margin: 2rem 0;
-  display: flex;
-  gap: 0.5rem;
-}
-.desk-steps li {
-  flex: 1;
-  display: grid;
-  align-content: start;
-  gap: 0.4rem;
-  border-top: 0.3rem solid var(--color-line);
-  padding-top: 0.6rem;
-  color: var(--color-muted);
-  font-size: 0.875rem;
-  line-height: 1.25;
-  font-weight: 600;
-}
-.desk-steps li[data-done='true'] {
-  border-color: var(--color-charcoal);
-}
-.desk-steps li[aria-current] {
-  border-color: var(--color-orange);
-  color: var(--color-orange-ink);
-}
-.desk-steps h2 {
-  scroll-margin: 4rem;
-}
 .desk-entry {
   padding: 0;
   border: 0;
@@ -362,20 +335,6 @@
   background: var(--color-cobalt-soft);
   border-color: var(--color-cobalt);
 }
-.desk-team {
-  display: grid;
-  align-items: center;
-  grid-template-columns: 1fr auto auto;
-  gap: 1.75rem;
-}
-.desk-team h3 {
-  font-size: 2rem;
-  margin: 0 0 0.35rem;
-}
-.desk-team strong {
-  color: var(--color-success);
-  font-size: 0.875rem;
-}
 .desk-places {
   font-size: 0.875rem;
   font-weight: 600;
@@ -405,67 +364,6 @@
 [data-role='mentor'] .desk-main form:has([name='note']) h2 {
   border-left: 0.45rem solid var(--color-cobalt);
   padding-left: 1rem;
-}
-.desk-total {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  background: var(--color-charcoal);
-  color: var(--color-paper);
-  padding: 0.875rem 1rem;
-  font-weight: 650;
-}
-.desk-total small {
-  color: var(--color-on-dark-muted);
-  display: block;
-}
-.desk-total strong {
-  font: 850 2.4rem/1 var(--font-display);
-}
-.desk-total strong span {
-  color: var(--color-orange);
-  font-size: 1.6rem;
-}
-.desk-score {
-  border-bottom: 1px solid var(--color-line);
-  padding: 0.875rem 0 1rem;
-}
-.desk-score label {
-  display: flex;
-  gap: 0.5rem;
-  align-items: center;
-  justify-content: space-between;
-  margin: 0 0 0.65rem;
-}
-.desk-score b {
-  font-family: var(--font-mono);
-  color: var(--color-cobalt);
-}
-.desk-score input[type='number'] {
-  width: 5rem;
-  flex-shrink: 0;
-  min-height: 2.75rem;
-  padding: 0.5rem;
-  margin-top: 0;
-  text-align: center;
-}
-.desk-score [role='group'] {
-  display: grid;
-  grid-template-columns: repeat(11, 1fr);
-  gap: 0.3rem;
-}
-.desk-score button {
-  margin: 0;
-  padding: 0;
-  border-color: var(--color-line-strong);
-  font-variant-numeric: tabular-nums;
-}
-.desk-score button[aria-pressed='true'],
-.desk-score button[aria-pressed='true']:hover {
-  background: var(--color-cobalt);
-  color: var(--color-paper);
-  border-color: var(--color-cobalt);
 }
 @media (max-width: 63.99rem) {
   .desk-grid {
@@ -533,34 +431,9 @@
   .desk-main > fieldset {
     padding: 0.95rem;
   }
-  .desk-steps li span:last-child {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-  .desk-steps ol {
-    margin: 1.25rem 0;
-  }
   .desk-main nav a[href*='apply='] {
     font-size: 0.875rem;
     padding: 0.25rem;
-  }
-  .desk-team {
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 0.5rem;
-  }
-  .desk-team button {
-    grid-column: 1/-1;
-    margin-right: 0;
-  }
-  .desk-score [role='group'] {
-    gap: 0.25rem;
-    grid-template-columns: repeat(6, 1fr);
-  }
-  .desk-score button:last-child {
-    grid-column: span 2;
   }
   .entry-shell {
     width: calc(100% - 2rem);
@@ -585,14 +458,6 @@
   .entry-body .btn {
     width: 100%;
   }
-}
-.desk-total {
-  position: sticky;
-  z-index: 2;
-  top: 0;
-}
-.desk-score :is(button, input) {
-  scroll-margin-block: 6rem;
 }
 [data-role='admin'] .desk-main details[open] {
   padding-inline: 1rem;
@@ -628,6 +493,17 @@
   height: 0.375rem;
   width: 100%;
   accent-color: var(--color-orange);
+  appearance: none;
+  background: var(--color-cream);
+}
+.desk-main nav progress::-webkit-progress-bar {
+  background: var(--color-cream);
+}
+.desk-main nav progress::-webkit-progress-value {
+  background: var(--color-orange);
+}
+.desk-main nav progress::-moz-progress-bar {
+  background: var(--color-orange);
 }
 .desk-main nav [aria-current='step'] {
   background: var(--color-charcoal);
@@ -678,4 +554,106 @@
 .desk > section[aria-labelledby='workspace-title'] li a span:first-child {
   font-size: 2rem;
   line-height: 1.1;
+}
+
+/* Team recommendations follow server order. Keep explanations next to the request. */
+.team-finder {
+  margin-top: 1.5rem;
+  container-type: inline-size;
+}
+.finder-tabs {
+  display: flex;
+  border-bottom: 2px solid var(--color-charcoal);
+}
+.finder-tabs button {
+  margin: 0;
+  border: 0;
+  border-radius: 0.25rem 0.25rem 0 0;
+  padding-inline: clamp(0.5rem, 2cqi, 1.5rem);
+}
+.finder-tabs button[aria-pressed='true'] {
+  background: var(--color-charcoal);
+  color: var(--color-paper);
+}
+.finder-tabs span {
+  font-variant-numeric: tabular-nums;
+  margin-left: 0.25rem;
+  color: var(--color-cobalt-ink);
+}
+.finder-tabs :is([aria-pressed='true'], button:hover) span {
+  color: var(--color-orange);
+}
+.finder-meta,
+.finder-results {
+  font-size: 0.9rem;
+}
+.finder-results {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
+}
+.team-finder .finder-results article {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin: 0;
+  border: 1px solid var(--color-line-strong);
+  padding: clamp(0.875rem, 2.5cqi, 1.5rem);
+  border-radius: 0.25rem;
+}
+.team-finder .finder-results article[data-recommended='true'] {
+  border-top: 4px solid var(--color-cobalt);
+}
+.finder-title,
+.finder-pending {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.finder-title h3 {
+  margin: 0.25rem 0 0;
+  font-size: 2.25rem;
+}
+.finder-title .desk-places {
+  flex: none;
+}
+.finder-reasons {
+  padding: 0.875rem 1rem;
+  background: var(--color-cobalt-soft);
+  color: var(--color-cobalt-ink);
+}
+.desk-main [aria-labelledby='team-tools'] .finder-reasons h4 {
+  font: 750 1.125rem/1.2 var(--font-display);
+  margin-bottom: 0.25rem;
+}
+.finder-reasons ul {
+  list-style: disc;
+  padding-left: 1.15rem;
+}
+.finder-results dl {
+  margin-bottom: auto;
+}
+.finder-results dl div {
+  display: grid;
+  grid-template-columns: 7rem 1fr;
+  padding-block: 0.25rem;
+}
+.finder-results dd {
+  font-weight: 650;
+}
+.finder-results button {
+  margin: 0;
+}
+.finder-results .primary {
+  display: flex;
+  justify-content: space-between;
+  font-size: 1rem;
+}
+.finder-pending {
+  flex-wrap: wrap;
+  color: var(--color-success);
+}
+.finder-pending button {
+  color: var(--color-charcoal);
 }

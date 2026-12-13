@@ -1,5 +1,6 @@
 import {balance} from './darkhan-mentors';
 import { DARKHAN,display } from '@/lib/darkhan';
+import { contactInDetails, missingDetails } from '@/lib/darkhan-hardware';
 import { and, asc, count, desc, eq, gt, isNotNull } from 'drizzle-orm';
 import type { z } from 'zod';
 import { l } from '@/lib/i18n/core';
@@ -10,6 +11,14 @@ import { bad, forbidden, HttpError, notFound } from './http';
 import { requirePermission, resolveScope, type Actor } from './os-access';
 
 const conflict = (code: string, mn: string, en: string) => new HttpError(409, l(mn, en), code);
+
+/** HTD 2027 draft rules: no contact details in §9 fields; a submitted category changes only via an approved request. */
+function projectGuard(current: typeof s.osProjects.$inferSelect | null, input: z.infer<typeof projectUpdate>) {
+  if (contactInDetails(input.details)) throw bad(l('Төслийн мэдээлэлд имэйл, утасны дугаар бүү бичээрэй.', 'Do not put emails or phone numbers in the project.'), 'contact_details');
+  if (current?.booth && current.category && input.category !== undefined && input.category !== current.category) {
+    throw conflict('category_locked', 'Илгээсэн төслийн чиглэлийг зөвхөн зохион байгуулагчийн зөвшөөрлөөр нэг удаа солино.', 'A submitted category changes only once, with organizer approval.');
+  }
+}
 
 async function eventScope(tx: Tx, id: string) {
   if (id === EVENT_ID) throw notFound();
@@ -167,6 +176,7 @@ export async function saveProject(tx: Tx, actor: Actor, eventId: string, input: 
     }
   }
   if(eventId===DARKHAN && (!display.safeParse(input.title).success || /@|(?:\d[ -]*){8}/.test(input.summary)))throw forbidden();
+  if (eventId === DARKHAN) projectGuard(current, input);
   const { expectedRevision, ...draft } = input;
   if ((current?.revision ?? 0) !== expectedRevision) throw conflict('stale_revision', 'Төслийг дахин ачаална уу.', 'Reload the project.');
   const values = { ...draft, revision: expectedRevision + 1, updatedAt: new Date() };
@@ -202,6 +212,9 @@ export async function submitProject(tx: Tx, actor: Actor, eventId: string, revis
   if (eventId === DARKHAN && !current.category) {
     throw bad(l('Төслийн чиглэлээ сонгоно уу.', 'Choose the project category.'), 'category_required');
   }
+  if (eventId === DARKHAN && missingDetails(current.details).length) {
+    throw bad(l('Илгээхийн өмнө албан ёсны бүх талбарыг бөглөж, код эсвэл зураг/тэмдэглэлийн холбоос оруулна уу.', 'Fill in every official field and add a code or photo/notes link before submitting.'), 'details_required');
+  }
   if(eventId===DARKHAN && current.booth){
     const [pinned]=await tx.select({id:s.osAssignments.id}).from(s.osAssignments).where(eq(s.osAssignments.projectId,current.id)).limit(1);
     if(pinned)throw conflict('pinned','Шүүгч томилсон тул төслийг өөрчлөх боломжгүй.','Project assigned for judging.');
@@ -212,7 +225,7 @@ export async function submitProject(tx: Tx, actor: Actor, eventId: string, revis
     await tx.update(s.osProjects).set({booth}).where(eq(s.osProjects.id,current.id));
   }
   const [row] = await tx.insert(s.osSubmissions).values({
-    projectId: current.id, revision, snapshot: { title: current.title, summary: current.summary, ...(current.category ? { category: current.category } : {}) }, submittedBy: actor.id,
+    projectId: current.id, revision, snapshot: { title: current.title, summary: current.summary, ...(current.category ? { category: current.category } : {}), ...(current.details ? { details: current.details } : {}) }, submittedBy: actor.id,
   }).returning();
   await tx.insert(s.osAudit).values({ ...scope, actorId: actor.id, action: 'project_submitted', subject: row.id });
   return row;

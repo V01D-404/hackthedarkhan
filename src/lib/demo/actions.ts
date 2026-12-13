@@ -28,7 +28,6 @@ export const A = {
   restoreSuggestions: () => mk('restoreSuggestions', {}, T.restoreSuggestions),
   checkIn: (token: string) => mk('checkIn', { token }, (s) => T.checkIn(s, token)),
   checkOut: (applicantId: string) => mk('checkOut', { applicantId }, (s) => T.checkOut(s, applicantId)),
-  setFulfillment: (applicantId: string, field: 'merch' | 'lunch' | 'dinner', value: boolean) => mk('setFulfillment', { applicantId, field, value }, (s) => T.setFulfillment(s, applicantId, field, value)),
   lendEquipment: (itemId: string, teamId: string) => mk('lendEquipment', { itemId, teamId }, (s) => T.lendEquipment(s, itemId, teamId)),
   returnEquipment: (loanId: string, condition: Condition) => mk('returnEquipment', { loanId, condition }, (s) => T.returnEquipment(s, loanId, condition)),
   saveDraft: (draft: ProjectDraft) => mk('saveDraft', { draft }, (s) => T.saveDraft(s, draft)),

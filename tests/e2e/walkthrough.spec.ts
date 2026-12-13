@@ -68,7 +68,8 @@ test('5-minute tour: apply → team → QR → submit → judge → organizer', 
   await expect(page.getByText('Зөвшөөрсөн', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'QR уншуулах (симуляц)' }).click();
   await expect(page.getByText('Давхар оролт', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Merch олгох' }).click();
+  // Merch redemption was removed (orgops); the desk keeps check-in and check-out.
+  await expect(page.getByRole('button', { name: 'Merch олгох' })).toHaveCount(0);
   await shot(page, '05-checkin');
 
   // 5 — submit (non-software, no repo) + deadline lock

@@ -180,7 +180,7 @@ export async function operationsSummary() {
     const [tasks] = await tx
       .select({ total: count(), done: sql<number>`count(*) filter (where ${s.osChecklist.done})` })
       .from(s.osChecklist)
-      .where(eq(s.osChecklist.eventId, DARKHAN));
+      .where(and(eq(s.osChecklist.eventId, DARKHAN), isNull(s.osChecklist.deletedAt)));
     const teams = n(await tx.select({ n: count() }).from(s.osTeams).where(and(eq(s.osTeams.eventId, DARKHAN), isNotNull(s.osTeams.captainId))));
     const booths = n(
       await tx.select({ n: count() }).from(s.osProjects).where(and(eq(s.osProjects.eventId, DARKHAN), isNotNull(s.osProjects.booth))),

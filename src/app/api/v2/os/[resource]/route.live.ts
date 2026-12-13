@@ -4,6 +4,7 @@ import { requireUser } from '@/server/auth/session';
 import { bad, handle, json, notFound, readJson } from '@/server/http';
 import { changeGrant, createEvent, createOrganization, listAudit, listEvents, listGrants, listOrganizations, withActor } from '@/server/os-management';
 import { rateLimit } from '@/server/rate-limit';
+import { requireSpace } from '@/server/darkhan-host-guard';
 
 export const dynamic = 'force-dynamic';
 type Context = { params: Promise<{ resource: string }> };
@@ -28,6 +29,7 @@ export const GET = handle(async (req: Request, { params }: Context) => {
   if (resource === 'organizations') return page(await withActor(user, (tx, actor) => listOrganizations(tx, actor, cursor.data)));
   if (resource === 'events') return page(await withActor(user, (tx, actor) => listEvents(tx, actor, cursor.data)));
   if (resource === 'roles' || resource === 'audit') {
+    requireSpace(user.space, ['admin']);
     const kind = query.get('kind');
     const scope = scopeInput.safeParse(kind === 'platform' ? { kind } : { kind, id: query.get('id') });
     if (!scope.success) throw invalid();
@@ -41,6 +43,7 @@ export const GET = handle(async (req: Request, { params }: Context) => {
 export const POST = handle(async (req: Request, { params }: Context) => {
   const { resource } = await params;
   const user = await requireUser();
+  requireSpace(user.space, ['admin']);
   await rateLimit('os-write:' + user.id, 60, 60);
   if (resource === 'organizations') {
     const data = await readJson(req, managementInput.strict());
@@ -60,6 +63,7 @@ export const POST = handle(async (req: Request, { params }: Context) => {
 export const DELETE = handle(async (req: Request, { params }: Context) => {
   if ((await params).resource !== 'roles') throw notFound();
   const user = await requireUser();
+  requireSpace(user.space, ['admin']);
   await rateLimit('os-write:' + user.id, 60, 60);
   const data = await readJson(req, roleInput);
   return json({ ok: true, ...await withActor(user, (tx, actor) => changeGrant(tx, actor, data, 'revoke'), data.userId) });

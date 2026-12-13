@@ -155,13 +155,13 @@ function SettingsPanel() {
   return (
     <Panel id="settings" title={t('Эвентийн тохиргоо', 'Event settings')} eyebrow={t('Түр тоо · батлагдаагүй', 'Provisional · not confirmed')}>
       <form
-        key={`${extra?.capacity}-${extra?.merchTotal}-${extra?.submissionDeadline}`}
+        key={`${extra?.capacity}-${extra?.submissionDeadline}`}
         className="grid gap-4 sm:grid-cols-2"
         onSubmit={(e) => {
           e.preventDefault();
           const f = new FormData(e.currentTarget);
           const deadline = String(f.get('deadline') ?? '');
-          void act(A.updateSettings({ capacity: Number(f.get('capacity')), trackCapacity: { digital: Number(f.get('digital')), engineering: Number(f.get('engineering')), open: Number(f.get('open')) }, merchTotal: Number(f.get('merch')), submissionDeadline: deadline ? new Date(deadline).toISOString() : null }));
+          void act(A.updateSettings({ capacity: Number(f.get('capacity')), trackCapacity: { digital: Number(f.get('digital')), engineering: Number(f.get('engineering')), open: Number(f.get('open')) }, submissionDeadline: deadline ? new Date(deadline).toISOString() : null }));
         }}
       >
         <div>
@@ -169,12 +169,6 @@ function SettingsPanel() {
             {t('Багтаамж', 'Capacity')}
           </label>
           <input id="set-capacity" name="capacity" type="number" min={1} max={500} defaultValue={extra?.capacity ?? 80} className="input mt-1" />
-        </div>
-        <div>
-          <label htmlFor="set-merch" className="field-label text-sm">
-            {t('Merch иж бүрдэл', 'Merch kits')}
-          </label>
-          <input id="set-merch" name="merch" type="number" min={0} max={2000} defaultValue={extra?.merchTotal ?? 0} className="input mt-1" />
         </div>
         {([{ id: 'digital', label: 'Дижитал ба хиймэл оюун' }, { id: 'engineering', label: 'Шинэ бүтээл ба инженерчлэл' }, { id: 'open', label: 'Нээлттэй инновац' }] as const).map(({ id, label }) => {
           const track = extra?.trackSeats.find((row) => row.id === id);

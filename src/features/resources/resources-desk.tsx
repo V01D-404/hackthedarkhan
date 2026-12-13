@@ -1,13 +1,13 @@
 'use client';
 
-import { PackageOpen, ShieldAlert, Utensils } from 'lucide-react';
+import { PackageOpen, ShieldAlert } from 'lucide-react';
 import { useState } from 'react';
 import { PageHeader } from '@/components/layout/platform-shell';
-import { Button, cx, DemoTag, EmptyState, Metric, Panel, ProgressBar, StatusTag } from '@/components/ui/primitives';
+import { Button, cx, DemoTag, EmptyState, Panel, ProgressBar, StatusTag } from '@/components/ui/primitives';
 import { StoreGate } from '@/components/ui/store-gate';
 import { useToast } from '@/components/ui/toast';
 import { CONDITIONS } from '@/lib/demo/config';
-import { byId, equipmentStock, opsCounts } from '@/lib/demo/selectors';
+import { byId, equipmentStock } from '@/lib/demo/selectors';
 import { useDemo } from '@/lib/demo/store';
 import { LIVE } from '@/lib/app-mode';
 import { A } from '@/lib/demo/actions';
@@ -22,7 +22,7 @@ export function ResourcesDesk() {
       <PageHeader
         eyebrow={t('Crew · Нөөц', 'Crew · Resources')}
         status={<DemoTag />}
-        title={t('Тоног төхөөрөмж, хоол, merch', 'Equipment, meals, merch')}
+        title={t('Тоног төхөөрөмж', 'Equipment')}
         lede={t(
           'Arduino, мэдрэгч зэрэг зээлийн бүртгэл (танхимын зээлийн акт батлагдаагүй — жишээ тоо). Нөөц дуусвал олголт автоматаар зогсоно.',
           'Loan records for Arduino kits, sensors and more (the venue loan agreement is not approved — example numbers). Lending stops automatically when stock runs out.',
@@ -48,8 +48,6 @@ function Desk() {
   const [conditions, setConditions] = useState<Record<string, Condition>>({});
   const active = state.loans.filter((x) => !x.returnedAt);
   const returned = state.loans.filter((x) => x.returnedAt).slice(0, 4);
-  const onSite = state.applicants.filter((a) => a.checkIn.checkedInAt && !a.checkIn.checkedOutAt);
-  const c = opsCounts(state);
   const selected = stock.find((s) => s.id === item);
 
   return (
@@ -187,37 +185,6 @@ function Desk() {
             </Button>
             {selected?.available === 0 && <p className="text-xs font-semibold text-danger">{t('Нөөц дууссан — олгох боломжгүй.', 'Out of stock — cannot lend.')}</p>}
           </div>
-        </Panel>
-
-        <Panel id="meals" title={t('Хоол олголт', 'Meals')} eyebrow={t('Танхимд байгаа', 'On site')} actions={<Utensils className="size-4 text-muted" aria-hidden />}>
-          <div className="grid grid-cols-3 gap-3 border-b border-line pb-4">
-            <Metric label={t('Өдөр', 'Lunch')} value={c.lunch} />
-            <Metric label={t('Орой', 'Dinner')} value={c.dinner} />
-            <Metric label="Merch" value={c.merch} />
-          </div>
-          {onSite.length === 0 ? (
-            <p className="pt-4 text-sm text-muted">{t('Танхимд байгаа оролцогч алга.', 'Nobody is on site.')}</p>
-          ) : (
-            <ul className="scroll-region mt-2 max-h-80 divide-y divide-line overflow-auto" aria-label={t('Хоол олголтын жагсаалт', 'Meal list')}>
-              {onSite.map((a) => (
-                <li key={a.id} className="flex items-center gap-2 py-2">
-                  <span className="flex-1 text-sm font-semibold">{a.displayName}</span>
-                  {(['lunch', 'dinner'] as const).map((m) => (
-                    <button
-                      key={m}
-                      type="button"
-                      aria-pressed={a.checkIn[m]}
-                      onClick={() => act(A.setFulfillment(a.id, m, !a.checkIn[m]))}
-                      className={cx('btn btn-sm min-w-16 px-2 text-xs', a.checkIn[m] ? 'btn-dark' : 'btn-outline')}
-                    >
-                      {m === 'lunch' ? t('Өдөр', 'Lunch') : t('Орой', 'Dinner')}
-                      {a.checkIn[m] && ' ✓'}
-                    </button>
-                  ))}
-                </li>
-              ))}
-            </ul>
-          )}
         </Panel>
       </div>
     </div>

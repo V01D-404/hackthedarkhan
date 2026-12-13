@@ -88,8 +88,12 @@ async function main() {
   }
   const fit = async (p: Page) =>
     assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'page overflow');
-  const click = async (p: Page, text: string) =>
-    p.getByText(text, { exact: true }).filter({ visible: true }).first().click();
+  // Prefer a real button with that name: workspace titles can repeat an action label (e.g. «Ирц бүртгэх»).
+  const click = async (p: Page, text: string) => {
+    const button = p.getByRole('button', { name: text, exact: true }).filter({ visible: true });
+    if (await button.count()) return button.first().click();
+    return p.getByText(text, { exact: true }).filter({ visible: true }).first().click();
+  };
   const save = async (p: Page, name: string) => {
     const response = p.waitForResponse((r) => r.request().method() !== 'GET' && r.url().includes('/api/v2/'));
     await click(p, name);
@@ -130,26 +134,37 @@ async function main() {
     await p.locator('[name=name]').fill('Сурагч');
     await p.locator('[name=school]').selectOption('Сургууль');
     // Adults are refused as builders before anything is sent.
-    await p.locator('[name=age]').selectOption('18 ба түүнээс дээш');
+    // Seven steps: basics → skill → intro → team → T-shirt → rules → review (no category at registration).
+    await p.getByRole('radio', { name: '18 ба түүнээс дээш', exact: true }).check();
     await p.getByText('Дараах', { exact: true }).press('Enter');
     await expect(p.getByRole('status').first()).toContainText('18 нас хүрээгүй');
-    await p.locator('[name=age]').selectOption('18 хүрээгүй');
-    await p.locator('[name=size]').selectOption('M');
-    await p.locator('[name=discord]').fill('fixture.handle');
-    await expect(p.getByText('Discord-д нэгдэх')).toHaveAttribute('href', 'https://discord.gg/Eb2s3yFuVZ');
+    await p.getByRole('radio', { name: '18 хүрээгүй', exact: true }).check();
     await p.getByText('Дараах', { exact: true }).press('Enter');
-    await p.locator('[name=skill]').selectOption('Код');
+    await p.getByRole('radio', { name: 'Код', exact: true }).check();
+    await click(p, 'Дараах');
     const intro = 'Би роботын код бичдэг.';
     await p.locator('textarea').fill(intro);
     await fit(p);
     await click(p, 'Дараах');
-    await p.locator('[name=plan]').selectOption({ index: 2 });
+    await p.locator('[name=plan]').nth(2).check();
     await click(p, 'Буцах');
     await expect(p.locator('textarea')).toHaveValue(intro);
-    await expect(p.locator('[name=skill]')).toHaveValue('Код');
+    await click(p, 'Буцах');
+    await expect(p.getByRole('radio', { name: 'Код', exact: true })).toBeChecked();
     await click(p, 'Дараах');
     await click(p, 'Дараах');
-    await p.locator('input[type=checkbox]').check();
+    await expect(p.locator('[name=plan]').nth(2)).toBeChecked();
+    await click(p, 'Дараах');
+    await p.getByRole('radio', { name: 'M', exact: true }).check();
+    await p.locator('[name=discord]').fill('fixture.handle');
+    await expect(p.getByText('Discord-д нэгдэх')).toHaveAttribute('href', 'https://discord.gg/Eb2s3yFuVZ');
+    await fit(p);
+    await click(p, 'Дараах');
+    await p.locator('[name=rules]').check();
+    await p.locator('[name=guardian]').check();
+    await click(p, 'Дараах');
+    await expect(p.locator('#apply-step')).toContainText('7/7');
+    await fit(p);
     await save(p, 'Хүсэлт илгээх');
     await expect(p.getByText(/Хүсэлтийг хүлээн авлаа/)).toBeVisible();
     const app = (await db.select().from(s.osApplications))[0];
@@ -158,9 +173,11 @@ async function main() {
     console.log('public → login → application, keyboard, Back, skill and bio saved');
     assert(!JSON.stringify(app.answers).includes('fixture.handle'));
     await click(p, 'Дүрэм');
+    await expect(p.locator('main')).toContainText('Албан ёсны дүрмийн товч');
     await expect(p.locator('main')).toContainText('AI ашиглаж болно');
     await click(p, 'Юу авчрах вэ?');
     await expect(p.locator('main')).toContainText('Дархан · 3 сарын 13');
+    await expect(p.locator('main')).toContainText('Бэлтгэлийн шалгах хуудас');
     await fit(p);
     await click(p, 'Миний мэдээлэл');
     await expect(p.locator('[name=discord]')).toHaveValue('fixture.handle');
@@ -220,7 +237,34 @@ async function main() {
     await click(p, 'Багийн хэсэг');
     await p.locator('summary').first().click();
     await p.locator('[name=name]').fill('Нар');
+    await p.locator('[name=open]').check();
+    await p.locator('[name=skill]').selectOption('Код');
     await save(p, 'Баг үүсгэх');
+    // A second accepted student uses the real discovery view and request endpoints.
+    const [student] = await db.insert(s.users).values({ email: 'seeker@fixture.test', emailVerifiedAt: new Date(), passwordHash }).returning();
+    users.push(student);
+    await db.insert(s.userRoles).values({ userId: student.id, role: 'applicant' });
+    await db.insert(s.userProfiles).values({ userId: student.id, displayName: 'Сурагч 2' });
+    await db.insert(s.osApplications).values({
+      eventId: id, queueNo: 2, userId: student.id, answers: app.answers, questions: app.questions,
+      revision: app.revision, policyVersion: app.policyVersion, acceptedPolicy: app.acceptedPolicy,
+      status: 'accepted', adult: false, verifiedAt: new Date(),
+    });
+    const guest = await open(users.length - 1);
+    await click(guest, 'Багийн хэсэг');
+    const card = guest.getByRole('article', { name: 'Нар', exact: true });
+    await expect(card).toContainText('Код чадвартай гишүүн хайж байна');
+    await expect(card).toContainText('3 сул байр');
+    await fit(guest);
+    await guest.getByRole('searchbox').fill('Таарахгүй');
+    await expect(card).toHaveCount(0);
+    await click(guest, 'Бүх багийг харах');
+    await guest.getByRole('searchbox').fill('Нар');
+    await save(guest, 'Нэгдэх хүсэлт');
+    await expect(card).toContainText('Хүсэлт илгээсэн');
+    await save(guest, 'Хүсэлт цуцлах');
+    await expect(card.getByRole('button', { name: 'Нэгдэх хүсэлт' })).toBeVisible();
+    console.log('recommendation, reason, seats, search reset, join request and cancellation passed');
     await click(org, 'Баг, ментор');
     await expect(org.locator('[name=mentor]')).toHaveValue(users[3].id);
     await save(org, 'Хуваарилах');
@@ -228,8 +272,8 @@ async function main() {
     await mentor.locator('[name=note]').fill('Туршилт');
     await save(mentor, 'Хадгалах');
     await click(org, 'Тоног төхөөрөмж');
-    await org.locator('[name=total]').first().fill('1');
-    await save(org, 'Хадгалах');
+    await org.locator('[name=name]').first().fill('Arduino иж бүрдэл');
+    await save(org, 'Нэмэх');
     await click(org, 'Ажлын жагсаалт');
     await save(org, 'Бүртгэл хаах');
     await save(org, 'Эхлүүлэх');
@@ -251,21 +295,31 @@ async function main() {
       await QRCode.toDataURL(token, { width: 480 }),
     );
     await save(scan, 'Камераар уншуулах');
+    await expect(scan.locator('#checkin-result')).toContainText('Ирц бүртгэгдлээ');
     await scan.locator('[name=token]').fill(token);
-    await save(scan, 'Бүртгэх');
-    await expect(scan.getByRole('status').first()).toContainText('өмнө');
+    await save(scan, 'Ирц бүртгэх');
+    await expect(scan.locator('#checkin-result')).toContainText('өмнө');
     await scan.getByRole('radio', { name: 'Гарах' }).click();
     await scan.locator('[name=token]').fill(token);
-    await save(scan, 'Бүртгэх');
-    await expect(scan.getByRole('status').first()).toContainText('Гарсныг бүртгэлээ');
+    await save(scan, 'Гарсныг бүртгэх');
+    await expect(scan.locator('#checkin-result')).toContainText('Гарсныг бүртгэлээ');
+    await expect(scan.locator('#checkin-result')).toContainText('Насанд хүрээгүй');
     await scan.getByRole('radio', { name: 'Ирэх' }).click();
+    await scan.locator('[name=token]').fill(token);
+    await save(scan, 'Ирц бүртгэх');
+    await expect(scan.locator('#checkin-result')).toContainText('Дахин орлоо');
+    await expect(scan.getByText('Миний сүүлийн уншуулалт')).toBeVisible();
+    await fit(scan);
     await click(p, 'Тоног төхөөрөмж');
     await save(p, 'Багтаа захиалах');
     await p.locator('nav a').getByText('Төсөл илгээх').click();
     await p.locator('[name=title]').fill('Нарны гэрэл');
     await p.locator('[name=summary]').fill('Туршилтын гэрэл');
     await p.locator('[name=category]').selectOption('engineering');
-    await p.locator('form button[type=submit]').click();
+    for (const field of ['problem', 'solution', 'evidence', 'contributions', 'mentorHelp', 'prior', 'ai', 'sources', 'future'])
+      await p.locator(`[name=${field}]`).fill('Туршилт');
+    await p.locator('[name=codeUrl]').fill('https://example.org/fixture');
+    await p.getByRole('button', { name: 'Төсөл илгээх' }).click();
     await expect(p.getByText('booth-1')).toBeVisible();
     await fit(p);
     console.log('review, QR, team, mentor, stock, scan twice, project → booth-1');
@@ -279,8 +333,9 @@ async function main() {
       const j = await open(3 + i);
       await j.locator('input[type=search]').fill(i === 1 ? '1' : i === 2 ? 'booth-1' : 'Нарны гэрэл');
       for (const field of await j.locator('input[type=number]').all()) await field.fill('8');
+      await click(j, 'Үнэлгээ шалгах'); // review summary (package `judging`), then confirm locks the evaluation
       await j.locator('input[type=checkbox]').check();
-      await save(j, 'Үнэлгээ батлах');
+      await save(j, 'Батлаад түгжих');
       await fit(j);
     }
     const admin = await open(7);
@@ -312,11 +367,11 @@ async function main() {
     const png = await sharp({ create: { width: 50, height: 50, channels: 3, background: 'red' } })
       .png()
       .toBuffer();
+    await click(org, 'Түншийн өмнөөс лого оруулах');
     await org.locator('input[type=file]').setInputFiles({ name: 'fixture.png', mimeType: 'image/png', buffer: png });
     await org.locator('[name=alt]').first().fill('Туршилт');
-    await save(org, 'Зураг нэмэх');
-    await org.locator('[name=approved]').check();
-    await save(org, 'Хадгалах');
+    await save(org, 'Лого илгээх');
+    await save(org, 'Батлах, нийтлэх');
     await p.goto(origin);
     await expect(p.locator('img[src^="/api/v2/logos/"]').first()).toBeAttached();
     console.log('organizer logo published', errors);

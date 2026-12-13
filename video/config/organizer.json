@@ -1,0 +1,77 @@
+{
+  "tutorial": "organizer",
+  "preset": "landscape",
+  "fps": 30,
+  "intro": {
+    "minMs": 3500
+  },
+  "outro": {
+    "minMs": 4500
+  },
+  "subtitles": {
+    "burnIn": true,
+    "maxLineChars": 42,
+    "maxLines": 2
+  },
+  "narration": {
+    "leadMs": 350,
+    "tailMs": 500,
+    "charsPerSecond": 14
+  },
+  "defaults": {
+    "hold": "end",
+    "maxSpeed": 1.5,
+    "zoomInMs": 700,
+    "zoomOutMs": 600,
+    "easing": "inOut"
+  },
+  "scenes": [
+    {
+      "id": "workspace",
+      "zoom": {
+        "target": "mark:stats",
+        "maxScale": 1.6
+      }
+    },
+    {
+      "id": "schools"
+    },
+    {
+      "id": "review",
+      "zoom": {
+        "target": "click",
+        "maxScale": 1.6
+      }
+    },
+    {
+      "id": "mentor-invites",
+      "zoom": {
+        "target": "mark:mentors",
+        "maxScale": 1.8
+      }
+    },
+    {
+      "id": "assign-mentor",
+      "zoom": {
+        "target": "label:Ментор",
+        "maxScale": 1.8
+      }
+    },
+    {
+      "id": "phases",
+      "zoom": {
+        "target": "mark:phase",
+        "maxScale": 1.8
+      }
+    },
+    {
+      "id": "checkin"
+    },
+    {
+      "id": "judging"
+    },
+    {
+      "id": "publish"
+    }
+  ]
+}
