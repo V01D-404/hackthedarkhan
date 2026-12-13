@@ -238,7 +238,9 @@ async function main() {
 
   // Partial ≠ zero: an extra judge leaves a partial draft on P8; publication waits, exclusion removes it (not zero).
   const p8 = P[7];
-  const extra = judges.slice(0, 5).find((j) => !live.some((r) => r.projectId === p8.project && r.judgeId === j.id) && !forbidden.has(j.id + p8.project))!;
+  const p8Conflicts = new Set((await db.select().from(s.osJudgeConflicts).where(eq(s.osJudgeConflicts.teamId, p8.team))).map((c) => c.judgeId));
+  const p8Rows = await db.select().from(s.osAssignments).where(and(eq(s.osAssignments.roundId, expo.id), eq(s.osAssignments.projectId, p8.project)));
+  const extra = judges.slice(0, 5).find((j) => !p8Rows.some((r) => r.judgeId === j.id) && !forbidden.has(j.id + p8.project) && !p8Conflicts.has(j.id))!;
   const extraRow = await run((tx) => assignJudge(tx, organizer, id, { roundId: expo.id, judgeId: extra.id, submissionId: p8.submission }));
   await run((tx) => score(tx, extra, id, { assignmentId: extraRow.id, values: { c0: 5 }, note: '', finalize: false }));
   const publishExpo = () => run((tx) => transitionRound(tx, owner, id, { roundId: expo.id, state: 'published', publicationApproved: true }));
@@ -296,7 +298,11 @@ async function main() {
   await run((tx) => transitionRound(tx, organizer, id, { roundId: final.id, state: 'open' }));
   const finalPlan = await run((tx) => previewRoute(tx, organizer, final.id));
   assert.deepEqual(finalPlan.proposals.map((p) => p.projectId).sort(), [0, 1, 2, 4, 5, 6].map((i) => P[i].project).sort());
-  await run((tx) => applyRoute(tx, organizer, { action: 'route', roundId: final.id, signature: finalPlan.signature }));
+  // Two organizers apply the same preview at once: the event lock serialises them and the second plan is stale.
+  const racing = await Promise.allSettled([0, 1].map(() => run((tx) => applyRoute(tx, organizer, { action: 'route', roundId: final.id, signature: finalPlan.signature }))));
+  assert.equal(racing.filter((r) => r.status === 'fulfilled').length, 1);
+  assert(racing.some((r) => r.status === 'rejected' && (r.reason as { code?: string }).code === 'plan_changed'));
+  assert.equal((await db.select().from(s.osAssignments).where(eq(s.osAssignments.roundId, final.id))).length, 18);
   const finalBoard = await stageBoard();
   assert(finalBoard.phase === 'finalists' && finalBoard.progress?.stage === 'final' && finalBoard.progress.completed === 0);
   const finalVectors: Record<number, number[]> = {

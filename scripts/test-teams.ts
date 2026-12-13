@@ -471,7 +471,8 @@ async function main() {
     db.execute(sql`insert into os_guidance(event_id,team_id,mentor_id) values (${id},${anyTeam},${mentors[21].id})`),
     dbRule(/htd_rule: mentor_pool/),
   );
-  const busy = [...loads.entries()].find(([, n]) => n === 2)![0];
+  // A different mentor that still guides two teams (anyTeam's old mentor now has one).
+  const busy = [...loads.entries()].find(([m, n]) => n === 2 && m !== final[anyTeam])![0];
   await assert.rejects(
     db.execute(sql`insert into os_guidance(event_id,team_id,mentor_id) values (${id},${anyTeam},${busy})`),
     dbRule(/htd_rule: mentor_limit/),
