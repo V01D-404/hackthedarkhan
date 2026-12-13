@@ -84,6 +84,17 @@ export async function publicForm(id: string) {
   });
 }
 
+/** Public pages and the API must agree, including the approval and school gates. */
+export async function publicIntakeOpen(id: string) {
+  try {
+    await publicForm(id);
+    return true;
+  } catch (error) {
+    if (error instanceof HttpError && error.status === 404) return false;
+    throw error;
+  }
+}
+
 export async function updateForm(tx: Tx, actor: Actor, id: string, input: z.infer<typeof formInput>) {
   const scope = await eventForEnrollment(tx, id);
   requirePermission(actor, 'enrollment.manage', scope);

@@ -1,6 +1,11 @@
 import { headers } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
-import { portal } from '@/lib/darkhan';
+import { DARKHAN, portal } from '@/lib/darkhan';
+import { eq } from 'drizzle-orm';
+import { publicIntakeOpen } from '@/server/os-enrollment';
+import { accountCreationEnabled, hosted } from '@/server/access-policy';
+import { emailTransport } from '@/server/email';
+import { EVENT_ID, getDb, schema } from '@/server/db/client';
 import { currentUser } from '@/server/auth/session';
 import { withActor } from '@/server/os-management';
 import { LOGIN_HOST, PUBLIC_HOST, WWW_HOST, workspaceHost, portalRoutingEnabled } from '@/server/portal-hosts';
@@ -29,7 +34,13 @@ export default async function Event({
   const next = encodeURIComponent('/event?apply=' + choice);
   const user = await currentUser();
   if (!user && workspace) redirect('/api/sso/start');
-  if (!user || !user.emailVerified)
+  if (!user || !user.emailVerified) {
+    const intakeOpen = await publicIntakeOpen(DARKHAN);
+    const [settings] = intakeOpen && !user
+      ? await (await getDb()).select({ approved: schema.eventSettings.publicSignupApproved })
+          .from(schema.eventSettings).where(eq(schema.eventSettings.eventId, EVENT_ID))
+      : [];
+    const signup = intakeOpen && accountCreationEnabled(settings?.approved) && (!hosted() || emailTransport() !== 'none');
     return (
       <main id="main" className="event mx-auto max-w-xl px-5 py-20">
         <p className="eyebrow">HACK THE DARKHAN 2027</p>
@@ -42,11 +53,16 @@ export default async function Event({
             Mentor · Ментор
           </a>
         </nav>
-        <p>
+        {!intakeOpen && (
+          <p className="notice" role="status">
+            Бүртгэл одоогоор хаалттай. <a className="underline" href={'/tutorials/' + choice}>Заавар үзэх</a>
+          </p>
+        )}
+        {intakeOpen && <p>
           {choice === 'mentor'
             ? 'Ур чадвар, зөвлөх туршлагаа танилцуулна уу. Менторын эрхийг зөвхөн баталгаажсан ажилтан авна.'
             : 'Өөрийгөө танилцуулж, багийн сонголтоо хийнэ үү.'}
-        </p>
+        </p>}
         <p>Шүүгч, зохион байгуулагч бол урилга авсан хаягаараа нэвтэрч хоёр алхамт баталгаажуулалтаа хийнэ үү.</p>
         <CodeEntry />
         <p><a className="underline" href={legacyReference}>Өмнөх хүсэлтийн лавлах кодтой бол</a></p>
@@ -62,13 +78,14 @@ export default async function Event({
             <a className="btn btn-primary" href={'/login?next=' + next}>
               Нэвтрэх
             </a>{' '}
-            <a className="btn btn-outline" href={'/register?next=' + next}>
+            {signup && <a className="btn btn-outline" href={'/register?next=' + next}>
               Бүртгэл үүсгэх
-            </a>
+            </a>}
           </>
         )}
       </main>
     );
+  }
   const roles = await withActor(user, rolesFor);
 
   const role =

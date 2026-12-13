@@ -50,7 +50,6 @@ async function main() {
   for (const [i, role] of (['organizer', 'volunteer', 'mentor', 'judge', 'judge', 'judge'] as const).entries()) {
     await db.insert(s.scopedRoleGrants).values({ role, userId: users[i + 1].id, eventId: id });
   }
-  await db.update(s.eventSettings).set({ lifecycle: 'REGISTRATION_OPEN' }).where(eq(s.eventSettings.eventId, id));
   await db
     .insert(s.osForms)
     .values({ eventId: id, questions: [], revision: 1, policyVersion: 'TEST', policy: 'Туршилт', open: true });
@@ -109,6 +108,17 @@ async function main() {
       )
       .toBeTruthy();
     const p = await open(0);
+    for (const role of ['builder', 'mentor']) {
+      await p.goto(origin + '/event?apply=' + role);
+      await expect(p.locator('.notice[role=status]')).toContainText('Бүртгэл одоогоор хаалттай');
+      await expect(p.locator('a[href^="/register"]')).toHaveCount(0);
+      await p.locator('a[href="/tutorials/' + role + '"]').click();
+      await expect(p.locator('ol > li[id^="step-"]').first()).toBeVisible();
+      await fit(p);
+    }
+    assert.equal((await p.request.post(origin + '/api/event-interest', { data: {} })).status(), 403);
+    console.log('closed entry points, role tutorial links and legacy write refusal passed');
+    await db.update(s.eventSettings).set({ lifecycle: 'REGISTRATION_OPEN' }).where(eq(s.eventSettings.eventId, id));
     await p.goto(origin + '/apply');
     await expect(p).toHaveURL(origin + '/event');
     await p.goto(origin);
@@ -177,6 +187,29 @@ async function main() {
     await volunteer(authorized);
     await expect(authorized.locator('main')).toContainText('Миний багууд');
     const org = await open(1);
+    await click(org, 'AI холболт (MCP)');
+    await org.locator('input[name=label]').fill('Туршилт');
+    await save(org, 'Түлхүүр үүсгэх');
+    const credential = org.getByLabel('MCP token', { exact: true });
+    const bearer = await credential.inputValue();
+    assert(bearer.startsWith('htdmcp_'));
+    await click(org, 'Нуух');
+    await expect(credential).toHaveCount(0);
+    const summary = async () => {
+      const response = await fetch(origin + '/api/mcp', {
+        method: 'POST',
+        headers: { authorization: 'Bearer ' + bearer, 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'get_operations_summary', arguments: {} } }),
+      });
+      assert.equal(response.status, 200);
+      const { result } = await response.json();
+      assert(result && !JSON.stringify(result).includes(bearer));
+      return result;
+    };
+    assert.equal((await summary()).structuredContent.phase, 'REGISTRATION_OPEN');
+    await save(org, 'Цуцлах · Revoke');
+    assert.equal((await summary()).isError, true);
+    console.log('organizer MCP issue, hide, authenticated HTTP summary and revocation passed');
     await click(org, 'Хүсэлт');
     await org.locator('summary').filter({ hasText: 'Сурагч' }).first().click();
     await org.locator('input[type=checkbox]').check();
@@ -309,7 +342,7 @@ async function main() {
   } catch (e) {
     for (const ctx of browser.contexts())
       for (const pg of ctx.pages())
-        console.log(new URL(pg.url()).pathname, (await pg.locator('body').innerText()).slice(-360));
+        console.log('Page at failure:', new URL(pg.url()).pathname);
     throw e;
   } finally {
     await browser.close();
