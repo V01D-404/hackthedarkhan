@@ -55,6 +55,7 @@ async function main() {
     .insert(s.osForms)
     .values({ eventId: id, questions: [], revision: 1, policyVersion: 'TEST', policy: 'Туршилт', open: true });
   await db.insert(s.scopedRoleGrants).values({ role: 'sponsor', userId: users[8].id, eventId: id });
+  await db.insert(s.osSchools).values({ eventId: id, key: 'сургууль', name: 'Сургууль' });
   const server = spawn(
     process.execPath,
     ['node_modules/next/dist/bin/next', 'start', '-H', '127.0.0.1', '-p', '3338'],
@@ -117,8 +118,12 @@ async function main() {
     await p.locator('#password').fill(password);
     await p.locator('#password').press('Enter');
     await p.locator('[name=name]').fill('Сурагч');
-    await p.locator('[name=school]').fill('Сургууль');
-    await p.locator('[name=age]').selectOption({ index: 1 });
+    await p.locator('[name=school]').selectOption('Сургууль');
+    // Adults are refused as builders before anything is sent.
+    await p.locator('[name=age]').selectOption('18 ба түүнээс дээш');
+    await p.getByText('Дараах', { exact: true }).press('Enter');
+    await expect(p.getByRole('status').first()).toContainText('18 нас хүрээгүй');
+    await p.locator('[name=age]').selectOption('18 хүрээгүй');
     await p.locator('[name=size]').selectOption('M');
     await p.locator('[name=discord]').fill('fixture.handle');
     await expect(p.getByText('Discord-д нэгдэх')).toHaveAttribute('href', 'https://discord.gg/Eb2s3yFuVZ');
@@ -216,11 +221,17 @@ async function main() {
     await scan.locator('[name=token]').fill(token);
     await save(scan, 'Бүртгэх');
     await expect(scan.getByRole('status').first()).toContainText('өмнө');
+    await scan.getByRole('radio', { name: 'Гарах' }).click();
+    await scan.locator('[name=token]').fill(token);
+    await save(scan, 'Бүртгэх');
+    await expect(scan.getByRole('status').first()).toContainText('Гарсныг бүртгэлээ');
+    await scan.getByRole('radio', { name: 'Ирэх' }).click();
     await click(p, 'Тоног төхөөрөмж');
     await save(p, 'Багтаа захиалах');
     await p.locator('nav a').getByText('Төсөл илгээх').click();
     await p.locator('[name=title]').fill('Нарны гэрэл');
     await p.locator('[name=summary]').fill('Туршилтын гэрэл');
+    await p.locator('[name=category]').selectOption('engineering');
     await p.locator('form button[type=submit]').click();
     await expect(p.getByText('booth-1')).toBeVisible();
     await fit(p);

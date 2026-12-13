@@ -1,7 +1,7 @@
 'use client';
 import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import { DARKHAN, plans, skills, sizes, learner, display, stations, type Operation } from '@/lib/darkhan';
+import { DARKHAN, plans, skills, sizes, learner, display, stations, categoryLabels, type Operation } from '@/lib/darkhan';
 import type { Desk } from '@/server/darkhan-view';
 import { QrCode } from '@/features/ticket/ticket-card';
 import { CameraScanner } from '@/features/checkin/camera-scanner';
@@ -43,6 +43,7 @@ const tabs = {
     badges: 'Подволк, энгэрийн үнэмлэх',
     briefings: 'Түншийн мэдээ',
     review: 'Хүсэлт',
+    schools: 'Сургууль',
     teams: 'Баг, ментор',
     stock: 'Тоног төхөөрөмж',
     judge: 'Шүүлт',
@@ -128,7 +129,7 @@ export function Portal({ data: d, title, tab }: { data: Desk; title: string; tab
               >
                 {d.rounds.map((r) => (
                   <option key={r.id} value={r.id}>
-                    {r.name}
+                    {r.stage === 'final' ? 'Финал' : 'EXPO'} · {r.name}
                   </option>
                 ))}
               </select>
@@ -269,6 +270,12 @@ function Apply({ form, a }: { form: NonNullable<Data<'app'>['form']>; a: Actions
             else a.set('Мэдээллээ дахин шалгана уу.');
             return;
           }
+          if (step === 0 && value(f, 'age') !== '18 хүрээгүй') {
+            a.set(
+              'Builder-ээр зөвхөн 18 нас хүрээгүй ерөнхий боловсролын сургуулийн сурагч бүртгүүлнэ. Насанд хүрсэн бол менторын хүсэлт гаргана уу.',
+            );
+            return;
+          }
           if (
             step === 0 &&
             (!display.safeParse(value(f, 'name')).success || !display.safeParse(value(f, 'school')).success)
@@ -309,10 +316,24 @@ function Apply({ form, a }: { form: NonNullable<Data<'app'>['form']>; a: Actions
                 required
               />
             </label>
-            <label>
-              Сургууль
-              <input name="school" defaultValue={answers.school} minLength={2} maxLength={80} required />
-            </label>
+            {form.schools.length ? (
+              <label>
+                Сургууль
+                <select name="school" defaultValue={answers.school ?? ''} required>
+                  <option value="">Батлагдсан жагсаалтаас сонгоно уу</option>
+                  <Options items={form.schools} />
+                </select>
+              </label>
+            ) : (
+              <label>
+                Сургууль
+                <input name="school" defaultValue={answers.school} minLength={2} maxLength={80} required />
+              </label>
+            )}
+            <p>
+              Darkhan-Uul аймгийн ерөнхий боловсролын сургуулийн 18 нас хүрээгүй сурагч оролцоно. Нэг сургуулиас хамгийн
+              ихдээ 8 сурагчийн эрх батлагдана; дараагийнх нь хүлээлгийн жагсаалтад орно.
+            </p>
             <label>
               Нас
               <select name="age" defaultValue={age} required>
@@ -505,6 +526,12 @@ function Participant({ d, tab, a }: { d: Data<'app'>; tab: string; a: Actions })
     return (
       <>
         <h2>Товч удирдамж</h2>
+        <ul>
+          <li>18 нас хүрээгүй, ерөнхий боловсролын сургуулийн сурагч. Нэг сургуулиас хамгийн ихдээ 8 сурагч.</li>
+          <li>1–4 хүнтэй баг, нийт 40 хүртэл баг. Нэг сурагч нэг идэвхтэй багт, нэг төсөл илгээнэ.</li>
+          <li>Гурван чиглэл: {Object.values(categoryLabels).join(', ')}.</li>
+          <li>Лангуу бүрт EXPO үнэлгээ, дараа нь чиглэл бүрээс 2 хүртэлх финалч тайзан дээр 5 минут илтгэж, 3 минут асуултад хариулна.</li>
+        </ul>
         <p>1–4 хүнтэй баг бүрдүүлнэ. Үндсэн ажлаа арга хэмжээний үеэр хийнэ.</p>
         <p>
           Төслөө хугацаанд нь илгээж, авсан дугаартай лангуундаа танилцуулна. Шүүгчид зарласан шалгуурын дагуу бие даан
@@ -547,7 +574,11 @@ function Participant({ d, tab, a }: { d: Data<'app'>; tab: string; a: Actions })
               <>
                 <QrCode value={team.ticket.token} />
                 <code>{team.ticket.token}</code>
-                {team.ticket.checkedInAt && <p>Ирц бүртгэгдсэн</p>}
+                {team.ticket.checkedOutAt ? (
+                  <p>Гарсан нь бүртгэгдсэн</p>
+                ) : (
+                  team.ticket.checkedInAt && <p>Ирц бүртгэгдсэн</p>
+                )}
               </>
             ) : (
               <button onClick={() => a.send('ticket', {}, 'POST')}>QR код авах</button>
@@ -576,6 +607,7 @@ function Participant({ d, tab, a }: { d: Data<'app'>; tab: string; a: Actions })
         ))}
         <details>
           <summary>Шинэ баг үүсгэх · 1–4 хүн</summary>
+          <p>Нийт 40 багийн хязгаартай. Хязгаарт хүрсэн бол нээлттэй багт нэгдэх хүсэлт илгээнэ үү.</p>
           <form
             onSubmit={submit((f) => {
               const name = value(f, 'name');
@@ -673,7 +705,9 @@ function Participant({ d, tab, a }: { d: Data<'app'>; tab: string; a: Actions })
         if (!display.safeParse(title).success || /@|(?:\d[ -]*){8}/.test(summary))
           return a.set('Нэр, тайлбарт холбоо барих мэдээлэл бүү бичээрэй.');
         a.run(async () => {
-          const draft = await request('project', { title, summary, expectedRevision: project?.revision ?? 0 });
+          const category = value(f, 'category');
+          if (!(category in categoryLabels)) throw new Error('Төслийн чиглэлээ сонгоно уу.');
+          const draft = await request('project', { title, summary, category, expectedRevision: project?.revision ?? 0 });
           await request('submissions', { expectedRevision: draft.item.revision }, 'POST');
         }, '?role=app&tab=booth');
       })}
@@ -683,9 +717,24 @@ function Participant({ d, tab, a }: { d: Data<'app'>; tab: string; a: Actions })
         <input required name="title" defaultValue={project?.title} minLength={2} maxLength={80} />
       </label>
       <label>
+        Чиглэл
+        <select required name="category" defaultValue={project?.category ?? ''}>
+          <option value="">Сонгоно уу</option>
+          {Object.entries(categoryLabels).map(([id, label]) => (
+            <option key={id} value={id}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
         Төслийн тайлбар, үр дүн, AI ба өмнөх материалын хэрэглээ
         <textarea required name="summary" defaultValue={project?.summary} maxLength={4000} />
       </label>
+      <p>
+        Нэг баг нэг төсөл илгээнэ. Өмнө бэлтгэсэн санаа, судалгаа болон AI-н хэрэглээг тайлбартаа тодорхой бичнэ үү.
+        Шүүгч томилогдсоны дараа өөрчлөх боломжгүй.
+      </p>
       <button type="submit">
         <Upload className="inline size-5" /> Төсөл илгээх
       </button>
@@ -693,13 +742,25 @@ function Participant({ d, tab, a }: { d: Data<'app'>; tab: string; a: Actions })
   );
 }
 function Checkin({ d, a }: { d: Data<'checkin'>; a: Actions }) {
+  const [direction, turn] = useState<'in' | 'out'>('in');
   const scan = (token: string) =>
     a.run(async () => {
-      const res = await request('check-in', { token: token.toUpperCase() }, 'POST');
+      const res = await request('check-in', { token: token.toUpperCase(), direction }, 'POST');
+      if (direction === 'out') return res.changed ? 'Гарсныг бүртгэлээ.' : 'Гарсныг өмнө бүртгэсэн.';
       return res.changed ? 'Ирц бүртгэлээ.' : 'Ирц өмнө бүртгэгдсэн.';
     });
   return d.live ? (
     <>
+      <div role="radiogroup" aria-label="Бүртгэлийн төрөл" className="flex flex-wrap gap-2">
+        {(['in', 'out'] as const).map((v) => (
+          <button key={v} type="button" role="radio" aria-checked={direction === v} className={direction === v ? 'primary' : undefined} onClick={() => turn(v)}>
+            {v === 'in' ? 'Ирэх' : 'Гарах'}
+          </button>
+        ))}
+      </div>
+      {direction === 'out' && (
+        <p className="notice">18 нас хүрээгүй оролцогчийг баталсан журмын дагуу хүлээлгэн өгсний дараа гарсныг бүртгэнэ.</p>
+      )}
       <CameraScanner onCode={scan} />
       <form onSubmit={submit((f) => scan(value(f, 'token')))}>
         <label>
@@ -898,15 +959,18 @@ function Organizer({ d, a, tab }: { d: Data<'org'>; a: Actions; tab: string }) {
                 {r.answers.school} · {r.answers.plan} · {r.answers.skill}
               </p>
               <p>{r.answers.intro}</p>
-              {r.status !== 'accepted' && r.status !== 'withdrawn' && (
+              {r.adult && (
+                <p className="notice">
+                  18 нас хүрсэн гэж бөглөсөн. Builder-ээр батлах боломжгүй; менторын хүсэлт гаргахыг зөвлөнө.
+                </p>
+              )}
+              {!r.adult && r.status !== 'accepted' && r.status !== 'withdrawn' && (
                 <form
                   onSubmit={submit(() => a.send('applications', { userId: r.id, status: 'accepted', verified: true }))}
                 >
                   <label>
-                    <input required type="checkbox" />{' '}
-                    {r.adult
-                      ? '18 нас хүрсэн, оролцох шаардлага хангасныг шалгасан'
-                      : 'Асран хамгаалагчийн бичгээр өгсөн зөвшөөрөл, оролцох эрхийг сургуулиар дамжуулж шалгасан'}
+                    <input required type="checkbox" /> 18 нас хүрээгүй ЕБС-ийн сурагч мөн, асран хамгаалагчийн бичгээр
+                    өгсөн зөвшөөрөл болон оролцох эрхийг сургуулиар дамжуулж шалгасан
                   </label>
                   <button type="submit">Оролцох эрх батлах</button>
                 </form>
@@ -925,9 +989,63 @@ function Organizer({ d, a, tab }: { d: Data<'org'>; a: Actions; tab: string }) {
           ))}
       </>
     );
+  if (tab === 'schools')
+    return (
+      <>
+        <p>
+          Зөвхөн баталгаажсан ерөнхий боловсролын сургуулиас бүртгүүлнэ. Нэг сургуулиас {d.limits.schools} хүртэл сурагчийн
+          эрх батлагдана. 150 суудалд дор хаяж 19 сургууль шаардлагатай.
+        </p>
+        <form onSubmit={submit((f) => a.op({ action: 'school', name: value(f, 'name') }))}>
+          <label>
+            Сургуулийн албан ёсны нэр
+            <input required name="name" minLength={2} maxLength={80} />
+          </label>
+          <button type="submit">Жагсаалтад нэмэх</button>
+        </form>
+        <h2>Баталгаажсан сургууль · {d.schools.length}</h2>
+        {!d.schools.length && <p className="notice">Жагсаалт хоосон. Хоосон үед бүртгэл нээгдэхгүй.</p>}
+        <table className="w-full text-left">
+          <thead>
+            <tr>
+              <th scope="col">Сургууль</th>
+              <th scope="col">Батлагдсан</th>
+              <th scope="col">Хүлээгдэж буй</th>
+              <th scope="col">
+                <span className="sr-only">Үйлдэл</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {d.schools.map((x) => (
+              <tr key={x.key}>
+                <td>{x.name}</td>
+                <td>
+                  {x.accepted}/{d.limits.schools}
+                </td>
+                <td>{x.waiting}</td>
+                <td>
+                  <button
+                    type="button"
+                    disabled={x.accepted + x.waiting > 0}
+                    onClick={() => confirm(x.name + ' хасах уу?') && a.op({ action: 'unschool', key: x.key })}
+                  >
+                    Хасах
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </>
+    );
   if (tab === 'teams')
     return (
       <>
+        <p>
+          Баг · {d.roster.length}/{d.limits.teams} · Ментор бүр хамгийн ихдээ {d.limits.mentorTeams} баг · Менторгүй ·{' '}
+          {d.roster.filter((t) => !t.mentor).length}
+        </p>
         {d.roster.map((t) => (
           <form
             key={t.id}
@@ -937,6 +1055,7 @@ function Organizer({ d, a, tab }: { d: Data<'org'>; a: Actions; tab: string }) {
               {t.booth && booth(t.booth)} {t.name} · {t.title}
             </h2>
             <p>
+              {t.category ? categoryLabels[t.category] + ' · ' : ''}
               {t.skill} {t.note}
             </p>
             <label>
@@ -945,7 +1064,8 @@ function Organizer({ d, a, tab }: { d: Data<'org'>; a: Actions; tab: string }) {
                 <option value="">Хуваарилаагүй</option>
                 {d.mentors.map((m) => (
                   <option key={m.id} value={m.id}>
-                    {m.name} {m.id === t.suggestion ? '· санал болгох' : ''}
+                    {m.name} · {d.roster.filter((x) => x.mentor === m.id).length}/{d.limits.mentorTeams}{' '}
+                    {m.id === t.suggestion ? '· санал болгох' : ''}
                   </option>
                 ))}
               </select>
@@ -1048,6 +1168,7 @@ function Organizer({ d, a, tab }: { d: Data<'org'>; a: Actions; tab: string }) {
                 'rounds',
                 {
                   name: value(f, 'name'),
+                  stage: value(f, 'stage') === 'final' ? 'final' : 'expo',
                   minimumJudges: 3,
                   criteria: [0, 1, 2, 3, 4].map((i) => ({
                     key: 'c' + i,
@@ -1063,7 +1184,17 @@ function Organizer({ d, a, tab }: { d: Data<'org'>; a: Actions; tab: string }) {
               Нэр
               <input required name="name" />
             </label>
-            <p>3 шүүгч · Санал болгосон жин, нийт 100%</p>
+            <label>
+              Шат
+              <select name="stage" defaultValue="expo">
+                <option value="expo">EXPO · лангуугаар үнэлэх</option>
+                <option value="final">Финал · чиглэл бүрээс 2 хүртэл баг, 5 мин илтгэл + 3 мин асуулт</option>
+              </select>
+            </label>
+            <p>
+              Төсөл бүрт дор хаяж 3 хараат бус хүчинтэй үнэлгээ · Баталсан жин 20/25/15/25/15, нийт 100 оноо · Ашиг
+              сонирхлын зөрчилтэй үнэлгээ тооцогдохгүй.
+            </p>
             {['Асуудал', 'Шийдэл', 'Шинэлэг байдал', 'Хэрэгжилт', 'Танилцуулга'].map((name, i) => (
               <div className="grid grid-cols-[1fr_6rem] gap-2" key={i}>
                 <label>
@@ -1072,7 +1203,13 @@ function Organizer({ d, a, tab }: { d: Data<'org'>; a: Actions; tab: string }) {
                 </label>
                 <label>
                   Жин %
-                  <input type="number" min={1} required name={'weight' + i} defaultValue={[20, 25, 15, 25, 15][i]} />
+                  <input
+                    type="number"
+                    readOnly
+                    required
+                    name={'weight' + i}
+                    value={[20, 25, 15, 25, 15][i]}
+                  />
                 </label>
               </div>
             ))}
@@ -1127,8 +1264,26 @@ function Organizer({ d, a, tab }: { d: Data<'org'>; a: Actions; tab: string }) {
             ))}
       </>
     );
+  const accepted = d.applications.filter((r) => r.status === 'accepted').length;
   return (
     <>
+      <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        {[
+          ['Батлагдсан', accepted + '/' + d.limits.seats],
+          ['Хянах хүсэлт', d.applications.filter((r) => r.status === 'submitted').length],
+          ['Хүлээлэг', d.applications.filter((r) => r.status === 'waitlist').length],
+          ['Баг', d.roster.length + '/' + d.limits.teams],
+          ['Ментор', d.mentors.length + '/20'],
+          ['Сургууль', d.schools.length],
+          ['Ирсэн', d.attendance.checkedIn],
+          ['Одоо байгаа', d.attendance.onSite],
+        ].map(([k, v]) => (
+          <div key={k} className="border p-3">
+            <dt className="text-sm">{k}</dt>
+            <dd className="font-display text-3xl font-black">{v}</dd>
+          </div>
+        ))}
+      </dl>
       <form onSubmit={submit((f) => a.op({ action: 'task', title: value(f, 'title') }))}>
         <label>
           Шинэ ажил
@@ -1205,7 +1360,10 @@ function Admin({ d, a, tab }: { d: Data<'admin'>; a: Actions; tab: string }) {
         )}
       >
         <label>
-          <input type="checkbox" required /> Бүх багийн нэр, төслийг нийтлэх зөвшөөрлийг тусад нь шалгасан. Дүн эцсийнх.
+          <input type="checkbox" required /> Бүх багийн нэр, төслийг нийтлэх зөвшөөрлийг тусад нь шалгасан. Дүн эцсийнх.{' '}
+          {d.round.stage === 'final'
+            ? 'Тэргүүн шагнал болон чиглэл бүрийн шагнал автоматаар тооцогдоно; нэг төсөл хоёр мөнгөн шагнал авахгүй.'
+            : 'Олон нийтэд зөвхөн чиглэл бүрийн финалчид харагдана.'}
         </label>
         <button type="submit">Дүн нийтлэх</button>
       </form>
