@@ -106,4 +106,4 @@ ChatGPT developer mode / custom connectors support only no-auth or OAuth. Until 
 - Нийтийн plugin/marketplace-д бүртгээгүй; deploy хийгээгүй. Production-д нээхээс өмнө эзэмшигчийн зөвшөөрөл шаардлагатай.
 - OAuth 2.1 байхгүй (bearer токен нь MVP-ийн түр арга).
 - DB холбогдохгүй үед rate limit алгасаж, хэрэгслүүд `unknown`/алдаа буцаана (нийтийн тогтмол баримт ажиллана).
-- `/tutorials` хуудас энэ commit-д байхгүй байж магадгүй; холбоос нь төлөвлөсөн канон зам.
+- `get_registration_guide` нь `/event`, `/tutorials` канон замыг буцаана; `/tutorials` хуудас байршуулсан эсэхийг release бүрд шалгана.

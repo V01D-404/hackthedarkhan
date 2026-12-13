@@ -39,7 +39,8 @@ export async function registrationStatus(): Promise<RegistrationStatus> {
   }
 }
 
-export type ScheduleItem = { time: string | null; title: { mn: string; en: string }; kind: string; state: string | null };
+/** time: 'HH:MM' local or ISO timestamp; '' when not yet timed. state: stage state, or 'published' for agenda rows. */
+export type ScheduleItem = { time: string; title: { mn: string; en: string }; kind: string; state: string };
 export type Schedule = { status: 'published' | 'not_published' | 'unknown'; published: boolean; timezone: string; items: ScheduleItem[] };
 
 /** Only the Darkhan event's own published run of show. The legacy sample agenda is never read. */
@@ -64,7 +65,7 @@ export async function publishedSchedule(): Promise<Schedule> {
             status: 'published',
             published: true,
             timezone: TIMEZONE,
-            items: rows.map((r) => ({ time: r.time, title: { mn: r.mn, en: r.en }, kind: 'agenda', state: null })),
+            items: rows.map((r) => ({ time: r.time, title: { mn: r.mn, en: r.en }, kind: 'agenda', state: 'published' })),
           };
         }
       }
@@ -82,7 +83,7 @@ export async function publishedSchedule(): Promise<Schedule> {
             status: 'published',
             published: true,
             timezone: TIMEZONE,
-            items: rows.map((r) => ({ time: r.time?.toISOString() ?? null, title: { mn: r.title, en: r.title }, kind: r.kind, state: r.state })),
+            items: rows.map((r) => ({ time: r.time?.toISOString() ?? '', title: { mn: r.title, en: r.title }, kind: r.kind, state: r.state })),
           };
         }
       }

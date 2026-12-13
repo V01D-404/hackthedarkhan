@@ -6,6 +6,7 @@ import type { Desk } from '@/server/darkhan-view';
 import { QrCode } from '@/features/ticket/ticket-card';
 import { CameraScanner } from '@/features/checkin/camera-scanner';
 import { Issue } from './invite';
+import { McpTokens } from './mcp-tokens';
 import { Upload } from 'lucide-react';
 import Image from 'next/image';
 
@@ -48,6 +49,7 @@ const tabs = {
     stock: 'Тоног төхөөрөмж',
     judge: 'Шүүлт',
     logos: 'Түншүүд',
+    mcp: 'AI холболт (MCP)',
   },
   admin: { briefings: 'Түншийн мэдээ', home: 'Хэрэглэгчийн эрх', results: 'Дүн нийтлэх' },
   mentor: { home: 'Миний багууд' },
@@ -1003,6 +1005,16 @@ function Organizer({ d, a, tab }: { d: Data<'org'>; a: Actions; tab: string }) {
               )}
             </details>
           ))}
+      </>
+    );
+  if (tab === 'mcp')
+    return (
+      <>
+        <p>
+          AI туслахаас зөвхөн нийт тоо, ажлын явцыг уншина. Хүүхдийн нэр, холбоо барих мэдээлэл, асран хамгаалагчийн
+          маягт, төслийн агуулга дамжихгүй. Дэлгэрэнгүй: <a className="link-underline" href="/tutorials/mcp">заавар</a>.
+        </p>
+        <McpTokens />
       </>
     );
   if (tab === 'schools')

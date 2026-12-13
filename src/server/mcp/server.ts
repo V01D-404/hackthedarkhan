@@ -56,7 +56,7 @@ const scheduleOutput = z.object({
   status: z.enum(['published', 'not_published', 'unknown']),
   published: z.boolean(),
   timezone: z.string(),
-  items: z.array(z.object({ time: z.string().nullable(), title: bilingual, kind: z.string(), state: z.string().nullable() })),
+  items: z.array(z.object({ time: z.string(), title: bilingual, kind: z.string(), state: z.string() })),
   message: z.string(),
 });
 
