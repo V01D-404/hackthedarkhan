@@ -43,7 +43,8 @@ export function assertLocalDatabase(url = process.env.DATABASE_URL): string {
   assert(['postgres:', 'postgresql:'].includes(u.protocol), 'DATABASE_URL must be postgres://');
   assert(['127.0.0.1', 'localhost', '::1', '[::1]'].includes(u.hostname), `refusing non-loopback database host ${u.hostname}`);
   const name = u.pathname.replace(/^\//, '');
-  assert(name && name !== 'template0' && name !== 'template1', 'use a dedicated database');
+  // The cluster's default `postgres` database is shared with other local work: always use a dedicated one.
+  assert(name && !['postgres', 'template0', 'template1'].includes(name), 'use a dedicated database such as htd_video, not ' + (name || '(none)'));
   assert(!process.env.VERCEL_ENV && !process.env.VERCEL, 'refusing to seed inside a Vercel environment');
   assert.equal(process.env.HTD_ENROLLMENT, 'local-test', 'HTD_ENROLLMENT=local-test is required (local enrollment gate)');
   return name;

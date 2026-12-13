@@ -12,6 +12,7 @@ async function main() {
   assert.equal(new URL(process.env.DATABASE_URL ?? 'x:').pathname, '/htd_video', 'this check only runs on the htd_video database');
   seed.assertLocalDatabase();
   assert.throws(() => seed.assertLocalDatabase('postgres://agent@db.example.com:5432/htd_video'), /non-loopback/);
+  assert.throws(() => seed.assertLocalDatabase('postgres://agent@127.0.0.1:55583/postgres'), /dedicated database/);
   const first = await seed.seedWorld();
   assert.equal(first.created, true, 'run on an empty htd_video database');
   assert.equal((await seed.seedWorld()).created, false, 'second run is a no-op');
