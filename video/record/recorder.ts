@@ -120,7 +120,8 @@ export class Recorder {
     await this.page.setContent(`<html><body style="margin:0;background:${SYNC_COLOR}"></body></html>`);
     await this.page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
     this.syncAt = this.now();
-    await sleep(500);
+    // Long enough to survive a slow first screencast frame.
+    await sleep(900);
     await this.page.setContent('<html><body style="margin:0;background:#f3e9d7"></body></html>');
   }
 
@@ -258,6 +259,22 @@ export class Recorder {
       if (await target.first().isChecked().catch(() => false)) return;
       const ok = await this.click(target, opts);
       if (ok && !(await target.first().isChecked())) await target.first().check();
+    });
+  }
+
+  /** Press a key (e.g. Enter to submit a focused form). */
+  async press(key: string) {
+    return this.step('press ' + key, async () => {
+      await this.page.keyboard.press(key);
+      await sleep(300 * this.opts.pace);
+    });
+  }
+
+  /** Reload the page (after a background step changed server state) and let it settle. */
+  async reload() {
+    await this.step('reload', async () => {
+      await this.page.reload({ waitUntil: 'domcontentloaded' });
+      await this.page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => undefined);
     });
   }
 

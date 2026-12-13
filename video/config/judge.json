@@ -1,0 +1,83 @@
+{
+  "tutorial": "judge",
+  "preset": "landscape",
+  "fps": 30,
+  "intro": {
+    "minMs": 3500
+  },
+  "outro": {
+    "minMs": 4500
+  },
+  "subtitles": {
+    "burnIn": true,
+    "maxLineChars": 42,
+    "maxLines": 2
+  },
+  "narration": {
+    "leadMs": 350,
+    "tailMs": 500,
+    "charsPerSecond": 14
+  },
+  "defaults": {
+    "hold": "end",
+    "maxSpeed": 1.5,
+    "zoomInMs": 700,
+    "zoomOutMs": 600,
+    "easing": "inOut"
+  },
+  "scenes": [
+    {
+      "id": "my-reviews",
+      "zoom": {
+        "target": "mark:count",
+        "start": "scene",
+        "maxScale": 1.8
+      }
+    },
+    {
+      "id": "choose-round",
+      "zoom": {
+        "target": "mark:round",
+        "maxScale": 1.8
+      }
+    },
+    {
+      "id": "find-booth",
+      "zoom": {
+        "target": "mark:card",
+        "maxScale": 1.8
+      }
+    },
+    {
+      "id": "conflict",
+      "zoom": {
+        "target": "click",
+        "maxScale": 1.6
+      }
+    },
+    {
+      "id": "score",
+      "zoom": {
+        "target": "click",
+        "maxScale": 1.5
+      }
+    },
+    {
+      "id": "save-draft",
+      "zoom": {
+        "target": "mark:saved",
+        "maxScale": 1.8
+      }
+    },
+    {
+      "id": "finalize",
+      "zoom": {
+        "target": "mark:locked",
+        "maxScale": 1.8
+      }
+    },
+    {
+      "id": "final-round"
+    }
+  ]
+}

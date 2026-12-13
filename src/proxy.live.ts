@@ -88,7 +88,8 @@ export function proxy(request: NextRequest) {
     }
   }
   if (safeMethod && pathname === '/') {
-    if (host === LIVE_HOST) return redirect(host, eventMode ? '/results' : '/stage');
+    // `/results` has no index page; the event's live host opens the stage leaderboard.
+    if (host === LIVE_HOST) return redirect(host, eventMode ? '/stage/leaderboard' : '/stage');
     if (host === LOGIN_HOST) return redirect(host, '/login');
     if (workspaceHost(host)) return redirect(host, eventMode ? '/event' : WORKSPACES[host]);
   }

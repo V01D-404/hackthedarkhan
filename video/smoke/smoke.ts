@@ -120,8 +120,9 @@ async function main() {
 }
 
 /** 32×18 grey thumbnail of one frame. */
+/** Small grey thumbnail of the top 70 % of a frame (the burned-in subtitles sit below it). */
 function thumb(file: string, ms: number): Buffer {
-  return ffmpeg(['-ss', (Math.max(0, ms) / 1000).toFixed(3), '-i', file, '-frames:v', '1', '-vf', 'scale=32:18:flags=area,format=gray', '-f', 'rawvideo', 'pipe:1'], { capture: true });
+  return ffmpeg(['-ss', (Math.max(0, ms) / 1000).toFixed(3), '-i', file, '-frames:v', '1', '-vf', 'crop=iw:ih*0.7:0:0,scale=48:19:flags=area,format=gray', '-f', 'rawvideo', 'pipe:1'], { capture: true });
 }
 const diff = (a: Buffer, b: Buffer) => a.reduce((n, v, i) => n + Math.abs(v - (b[i] ?? 0)), 0) / a.length;
 

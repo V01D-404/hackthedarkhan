@@ -1,0 +1,96 @@
+{
+  "tutorial": "builder",
+  "preset": "landscape",
+  "fps": 30,
+  "intro": {
+    "minMs": 3500
+  },
+  "outro": {
+    "minMs": 4500
+  },
+  "subtitles": {
+    "burnIn": true,
+    "maxLineChars": 42,
+    "maxLines": 2
+  },
+  "narration": {
+    "leadMs": 350,
+    "tailMs": 500,
+    "charsPerSecond": 14
+  },
+  "defaults": {
+    "hold": "end",
+    "maxSpeed": 1.5,
+    "zoomInMs": 700,
+    "zoomOutMs": 600,
+    "easing": "inOut"
+  },
+  "scenes": [
+    {
+      "id": "open-registration",
+      "zoom": {
+        "target": "label:Builder · Оролцогч",
+        "maxScale": 1.8
+      }
+    },
+    {
+      "id": "sign-in",
+      "zoom": {
+        "target": "mark:apply-step",
+        "start": "event",
+        "maxScale": 1.6
+      }
+    },
+    {
+      "id": "basic-details",
+      "zoom": [
+        {
+          "target": "label:Нэр",
+          "maxScale": 1.7,
+          "end": 4000
+        },
+        {
+          "target": "label:Сургууль",
+          "start": 4000,
+          "maxScale": 1.7
+        }
+      ]
+    },
+    {
+      "id": "skills-intro",
+      "zoom": {
+        "target": "label:Өөрийн товч танилцуулга",
+        "maxScale": 1.6
+      }
+    },
+    {
+      "id": "team-choice",
+      "zoom": {
+        "target": "label:Багаа хэрхэн бүрдүүлэх вэ?",
+        "maxScale": 1.7
+      }
+    },
+    {
+      "id": "review-send",
+      "zoom": {
+        "target": "mark:receipt",
+        "maxScale": 1.6
+      }
+    },
+    {
+      "id": "consent-admission",
+      "zoom": {
+        "target": "mark:admitted",
+        "start": "scene",
+        "maxScale": 1.6
+      }
+    },
+    {
+      "id": "qr-ticket",
+      "zoom": {
+        "target": "mark:ticket",
+        "maxScale": 2
+      }
+    }
+  ]
+}

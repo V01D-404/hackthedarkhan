@@ -60,12 +60,12 @@ function ScheduleLayout({ approved }: { approved?: PublishedSchedule }) {
       <PageHero
         index="C"
         eyebrow={approved ? t('Батлагдсан хуваарь', 'Published programme') : t('Өдрийн хуваарь · санал', 'The day · proposed')}
-        title={approved ? t('Өдрийн хөтөлбөр', 'Programme') : t('Нэг өдөр. 12 цаг.', 'One day. 12 hours.')}
+        title={approved ? t('Өдрийн хөтөлбөр', 'Programme') : t('Нэг өдөр. 15 цаг.', 'One day. 15 hours.')}
         size="text-[19vw] md:text-[clamp(4rem,min(15vw,27svh),15rem)]"
         narrow="lg:max-w-[80%]"
         lede={approved ? t('Зохион байгуулагчийн нийтэлсэн хөтөлбөр.', 'The programme published by the organizers.') : t(
-          `Үндсэн санал: ${EVENT.defaultDay.mn}, хонолтгүй. Яг өдөр, байршил, цагийн хуваарь албан ёсны зөвшөөрөл, танхимын нөхцөлөөр тогтоогдоно.`,
-          `Main proposal: ${EVENT.defaultDay.en}, no overnight. The exact date, venue and timings will be set by official permission and venue conditions.`,
+          `Удирдамжийн төсөл: 2027.03.13, ${EVENT.defaultDay.mn}, хонолтгүй. Зохион байгуулагч батлах хүртэл цагийн хуваарь өөрчлөгдөж болно; өөрчлөлтийг албан ёсны сувгаар бүгдэд адил зарлана.`,
+          `Draft regulation: 13 March 2027, ${EVENT.defaultDay.en}, no overnight. Timings may change until the organizers approve them; any change is announced equally through official channels.`,
         )}
         stage={<SignalStage pose="path" className="absolute top-20 right-4 h-[26vw] w-[86vw] md:top-[3%] md:right-[3%] md:h-[24%] md:w-[52%]" />}
       >
@@ -92,7 +92,7 @@ function ScheduleLayout({ approved }: { approved?: PublishedSchedule }) {
       ) : <section aria-labelledby="day-h" className={cx(COVER, 'bg-paper')}>
         <div className={cx(WIDE, 'py-16 lg:py-24')}>
           <div className="grid gap-8 lg:grid-cols-12 lg:items-end">
-            <SceneHead index="01" eyebrow={t('Нэг шугамаар', 'On one line')} id="day-h" title="08:00 → 20:00" className="lg:col-span-7" size="text-[clamp(3rem,10vw,9.5rem)]" />
+            <SceneHead index="01" eyebrow={t('Нэг шугамаар', 'On one line')} id="day-h" title="07:00 → 22:00" className="lg:col-span-7" size="text-[clamp(3rem,10vw,9.5rem)]" />
             <div className="lg:col-span-4 lg:col-start-9">
               <p className="eyebrow mb-3 text-muted">{t('Тайлбар', 'Legend')}</p>
               <ScheduleLegend />
@@ -129,7 +129,7 @@ function ScheduleLayout({ approved }: { approved?: PublishedSchedule }) {
                 <div>
                   <p className="font-bold">{t('Батлагдаагүй хуваарь', 'Schedule not approved')}</p>
                   <p className="mt-1 text-sm leading-6">
-                    {t('Энэ нь төлөвлөлтийн жишээ. Календарт оруулах бодит хуваарь биш.', 'This is a planning example, not a real schedule to put in a calendar.')} {t(EVENT.monthLabel)} · {t(EVENT.dateStatus)}.
+                    {t('Албан ёсны удирдамжийн төслийн хуваарь. Зохион байгуулагч батлах хүртэл өөрчлөгдөж болно.', 'The schedule from the draft official regulation. It may change until the organizers approve it.')}
                   </p>
                 </div>
               </div>
@@ -148,9 +148,9 @@ function ScheduleLayout({ approved }: { approved?: PublishedSchedule }) {
                 <ul className="border-t border-charcoal text-[0.9375rem] leading-6">
                   {[
                     t('Хонох хөтөлбөр байхгүй.', 'No overnight programme.'),
-                    t('Бага насныхныг асран хамгаалагчид хүлээлгэж өгөх журам батлагдана.', 'A procedure for handing minors over to guardians will be approved.'),
-                    t('Хоол санхүүжилтээс хамаарна.', 'Meals depend on funding.'),
-                    t('Сурагчид өвлийн амралтын хуваарийг харгалзана.', 'The students’ winter-break timetable is taken into account.'),
+                    t('Төсөл илгээх хугацаа 16:15-д дуусна.', 'Project submission closes at 16:15.'),
+                    t('Ус, завсарлага, амралт, эрт гарах боломжийг хангана.', 'Water, breaks, rest and early leave are ensured.'),
+                    t('Хүүхдийг зөвхөн зөвшөөрөгдсөн насанд хүрэгчид хүлээлгэн өгч, ирц ба гарцыг бүртгэнэ.', 'Children are handed only to an authorised adult; check-in and check-out are recorded.'),
                   ].map((n) => (
                     <li key={n} className="border-b border-charcoal/25 py-3">
                       {n}

@@ -12,11 +12,11 @@ export const EVENT = {
     'a student-led technology team — not verified as a registered company',
   ),
   city: l('Дархан, Монгол', 'Darkhan, Mongolia'),
-  monthLabel: l('2027 оны 1-р сар', 'January 2027'),
+  monthLabel: l('2027 оны 3-р сар', 'March 2027'),
   dateStatus: l('Огноо, байршил баталгаажаагүй', 'Date and venue not confirmed'),
   format: l('100% танхимаар', '100% onsite'),
-  durationProposed: l('12–15 цаг (санал)', '12–15 hours (proposed)'),
-  defaultDay: l('08:00–20:00 (санал)', '08:00–20:00 (proposed)'),
+  durationProposed: l('15 цаг (санал)', '15 hours (proposed)'),
+  defaultDay: l('07:00–22:00 (санал)', '07:00–22:00 (proposed)'),
   maxTeamSize: 4,
   targetMin: 50,
   targetBase: 80,
@@ -115,20 +115,19 @@ export interface ScheduleItem {
   kind: 'ops' | 'build' | 'break' | 'stage';
 }
 
-// Proposed default day (MASTER_CONTEXT §5) — subject to confirmation.
+// Official draft run of show (rules §8, docs/official-rules-2027.md) — a draft until the organizers record
+// approval. `time` is the start of each block; a block runs until the next one starts (the last until 22:00).
 export const SCHEDULE: ScheduleItem[] = [
-  { time: '07:30', title: l('Crew бэлтгэл', 'Crew setup'), detail: l('Танхим, цахилгаан, Wi-Fi, check-in ширээ бэлэн болгоно', 'Hall, power, Wi-Fi and check-in desks get ready'), kind: 'ops' },
-  { time: '08:00', title: l('QR check-in ба merch', 'QR check-in and merch'), detail: l('Тасалбараа уншуулж, бэйж, футболкоо авна', 'Scan your ticket, collect your badge and T-shirt'), kind: 'ops' },
-  { time: '08:30', title: l('Нээлт ба дүрэм', 'Opening and rules'), detail: l('Аюулгүй ажиллагаа, шүүлтийн шалгуур, чиглэлүүд', 'Safety, judging criteria, tracks'), kind: 'stage' },
-  { time: '09:00', title: l('Бүтээж эхэлнэ', 'Building starts'), detail: l('Баг бүр өөрийн ширээнд; ментор, maker zone нээлттэй', 'Every team at its own table; mentors and maker zone open'), kind: 'build' },
-  { time: '12:00', title: l('Өдрийн хоол', 'Lunch'), detail: l('Харшлын мэдээлэлтэй хоол (санхүүжилтээс хамаарна)', 'Allergy-labelled meals (depends on funding)'), kind: 'break' },
-  { time: '13:00', title: l('Бүтээлт үргэлжилнэ', 'Building continues'), detail: l('Тоног төхөөрөмжийн зээл, ментор зөвлөгөө', 'Equipment loans, mentor advice'), kind: 'build' },
-  { time: '16:00', title: l('Илгээлт хаагдана', 'Submissions close'), detail: l('Төслийн илгээлт түгжигдэнэ', 'Project submissions lock'), kind: 'ops' },
-  { time: '16:15', title: l('Экспо ба шүүлт', 'Expo and judging'), detail: l('Шүүгчид ширээ бүрээр зэрэг үнэлнэ', 'Judges review table by table in parallel'), kind: 'stage' },
-  { time: '18:00', title: l('Оройн хоол', 'Dinner'), detail: l('Амралт, экспо үргэлжилнэ', 'Break; the expo continues'), kind: 'break' },
-  { time: '18:30', title: l('Финалистууд', 'Finalists'), detail: l('Чиглэл бүрийн шилдэг баг тайзан дээр', 'The best team of each track on stage'), kind: 'stage' },
-  { time: '19:30', title: l('Шагнал гардуулах', 'Awards'), detail: l('Санхүүжилт батлагдсан тохиолдолд л шагналын сан зарлана', 'A prize fund is announced only if funding is confirmed'), kind: 'stage' },
-  { time: '20:00', title: l('Check-out', 'Check-out'), detail: l('Аюулгүй тарах, бага насныхныг хүлээлгэж өгөх', 'Safe dismissal; minors handed over to guardians'), kind: 'ops' },
+  { time: '07:00', title: l('Ирц, нээлт, аюулгүй ажиллагаа', 'Check-in, opening and safety'), detail: l('QR ирц, нээлт, аюулгүй ажиллагааны зааварчилгаа, баг ба менторын хуваарилалт', 'QR check-in, opening, safety briefing, team and mentor allocation'), kind: 'ops' },
+  { time: '08:00', title: l('Хөгжүүлэлт', 'Building'), detail: l('Тогтмол завсарлагатай. Ментор, тоног төхөөрөмжийн хэсэг нээлттэй', 'With regular breaks; mentors and the equipment desk are open'), kind: 'build' },
+  { time: '12:00', title: l('Өдрийн хоол, амралт', 'Lunch and rest'), detail: l('Хоол, ус, амралт', 'Meal, water and rest'), kind: 'break' },
+  { time: '13:00', title: l('Хөгжүүлэлт, турших, илгээх', 'Build, test and submit'), detail: l('Төслөө 16:15-аас өмнө онлайн ажлын орчинд илгээнэ', 'Submit the project in the online workspace before 16:15'), kind: 'build' },
+  { time: '16:15', title: l('EXPO ширээ бэлдэх', 'EXPO table setup'), detail: l('Илгээсэн хувилбар царцна. Дугаартай ширээгээ бэлдэж, танилцуулгад бэлдэнэ', 'The submitted version is frozen; set up your numbered table and prepare to present'), kind: 'ops' },
+  { time: '16:30', title: l('Нээлттэй EXPO, шүүлт', 'Open EXPO and judging'), detail: l('Шүүгчид маршрутаар ширээ бүрийг бие даан үнэлнэ', 'Judges follow routes and score every table independently'), kind: 'stage' },
+  { time: '19:00', title: l('Оноо нэгтгэх, финалистууд', 'Score aggregation and finalists'), detail: l('Чиглэл бүрээс 2 хүртэл баг финалд шалгарна', 'Up to two teams per category reach the final'), kind: 'ops' },
+  { time: '19:15', title: l('Финалын илтгэл', 'Final pitches'), detail: l('Баг бүр 5 минут илтгэж, 3 минут асуултад хариулна', 'Each finalist pitches for 5 minutes, then 3 minutes of Q&A'), kind: 'stage' },
+  { time: '20:15', title: l('Оройн хоол, оноо баталгаажуулах', 'Dinner and score confirmation'), detail: l('Амралт. Шүүгчид оноогоо баталгаажуулна', 'Rest while judges confirm their scores'), kind: 'break' },
+  { time: '21:00', title: l('Шагнал, хаалт', 'Awards and closing'), detail: l('Шагнал гардуулах, хаалт. Хүүхдийг зөвхөн зөвшөөрөгдсөн насанд хүрэгчид хүлээлгэн өгч, гарсныг бүртгэнэ', 'Awards and closing; children are handed only to an authorised adult and their check-out is recorded'), kind: 'stage' },
 ];
 
 export interface TourStep {

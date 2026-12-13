@@ -84,9 +84,26 @@ test('exact host routing retains legacy paths and exposes only health on the pub
     expect(oldEmail.headers.get('referrer-policy')).toBe('no-referrer');
     expect(proxy(request('hackthedarkhan.vercel.app', '/api/health')).headers.get('x-middleware-next')).toBe('1');
     expect(proxy(request('login.hackthedarkhan.xyz', '/login')).headers.get('location')).toBeNull();
+    expect(proxy(request('live.hackthedarkhan.xyz', '/')).headers.get('location')).toBe('https://live.hackthedarkhan.xyz/stage');
   } finally {
     if (before === undefined) delete process.env.HTD_PORTAL_ROUTING;
     else process.env.HTD_PORTAL_ROUTING = before;
+  }
+});
+
+test('in event mode the live host opens the stage leaderboard (there is no /results index)', () => {
+  const before = { routing: process.env.HTD_PORTAL_ROUTING, event: process.env.NEXT_PUBLIC_HTD_2027 };
+  process.env.HTD_PORTAL_ROUTING = '1';
+  process.env.NEXT_PUBLIC_HTD_2027 = '1';
+  const host = 'live.hackthedarkhan.xyz';
+  try {
+    const res = proxy(new NextRequest('https://' + host + '/', { headers: { host } }));
+    expect(res.headers.get('location')).toBe('https://' + host + '/stage/leaderboard');
+  } finally {
+    if (before.routing === undefined) delete process.env.HTD_PORTAL_ROUTING;
+    else process.env.HTD_PORTAL_ROUTING = before.routing;
+    if (before.event === undefined) delete process.env.NEXT_PUBLIC_HTD_2027;
+    else process.env.NEXT_PUBLIC_HTD_2027 = before.event;
   }
 });
 

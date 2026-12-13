@@ -168,3 +168,20 @@ test('every shipped config parses and every narration file is well-formed', () =
     }
   }
 });
+
+test('narration-only subtitles lay scenes end to end after the intro card', async () => {
+  const { narrationOnlyCues } = await import('../subtitles/build');
+  const config = parseConfig({ tutorial: 'x', scenes: [{ id: 'a' }, { id: 'b', minMs: 9000 }], intro: { minMs: 3000 }, outro: { minMs: 2000 } });
+  const narration: NarrationFile = { tutorial: 'x', language: 'mn', scenes: { intro: ['Сайн байна уу.'], a: ['Нэг.'], b: ['Хоёр.'], outro: ['Баяртай.'] } };
+  const cues = narrationOnlyCues(config, narration, { a: 2000 });
+  assert.deepEqual(
+    cues.map((c) => c.text),
+    ['Сайн байна уу.', 'Нэг.', 'Хоёр.', 'Баяртай.'],
+  );
+  // intro: max(3000, 350 + 1200 + 450) = 3000 → scene a voice at 3000 + 350, lasting the measured 2000 ms.
+  assert.equal(cues[1].start, 3350);
+  assert.equal(cues[1].end, 5350);
+  // a lasts 350 + 2000 + 450 = 2800 → b starts at 5800 (+350); b holds 9000 → outro at 14800 (+350).
+  assert.equal(cues[2].start, 6150);
+  assert.equal(cues[3].start, 15150);
+});

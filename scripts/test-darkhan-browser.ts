@@ -169,9 +169,11 @@ async function main() {
     console.log('public → login → application, keyboard, Back, skill and bio saved');
     assert(!JSON.stringify(app.answers).includes('fixture.handle'));
     await click(p, 'Дүрэм');
+    await expect(p.locator('main')).toContainText('Албан ёсны дүрмийн товч');
     await expect(p.locator('main')).toContainText('AI ашиглаж болно');
     await click(p, 'Юу авчрах вэ?');
     await expect(p.locator('main')).toContainText('Дархан · 3 сарын 13');
+    await expect(p.locator('main')).toContainText('Бэлтгэлийн шалгах хуудас');
     await fit(p);
     await click(p, 'Миний мэдээлэл');
     await expect(p.locator('[name=discord]')).toHaveValue('fixture.handle');

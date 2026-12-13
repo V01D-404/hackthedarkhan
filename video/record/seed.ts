@@ -8,7 +8,7 @@
 // phase that tutorial needs. Run the app against the same DATABASE_URL with HTD_ENROLLMENT=local-test.
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNotNull } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { Pool } from 'pg';
@@ -49,7 +49,7 @@ export function assertLocalDatabase(url = process.env.DATABASE_URL): string {
   return name;
 }
 
-const run = async <T>(f: (tx: Tx) => Promise<T>) => (await getDb()).transaction(f);
+export const run = async <T>(f: (tx: Tx) => Promise<T>) => (await getDb()).transaction(f);
 
 async function grantsOf(userId: string) {
   const db = await getDb();
@@ -62,7 +62,8 @@ export interface Person {
   name: string;
 }
 
-async function actor(p: Person, founder = false): Promise<Actor> {
+/** Server-side actor for a synthetic account (MFA verified), as the app builds it from a session. */
+export async function actor(p: Person, founder = false): Promise<Actor> {
   return { id: p.id, founder, mfa: true, grants: await grantsOf(p.id) };
 }
 
@@ -130,18 +131,35 @@ async function student(local: string, name: string, admit: boolean, skill = 'К�
   return p;
 }
 
-async function team(captain: Person, name: string, members: Person[] = [], recruiting = true) {
+export async function team(captain: Person, name: string, members: Person[] = [], recruiting = true) {
   const t = await run(async (tx) => createTeam(tx, await actor(captain), EVENT, { name, recruiting }));
+  // Darkhan flow: the student asks to join, the captain invites («Урих»), the student accepts («Нэгдэх»).
   for (const m of members) {
+    await run(async (tx) => operate(tx, await actor(m), { action: 'request', teamId: t.id } as never));
     const inv = await run(async (tx) => invite(tx, await actor(captain), EVENT, { teamId: t.id, userId: m.id }));
     await run(async (tx) => answerInvite(tx, await actor(m), EVENT, { invitationId: inv.id, accept: true }));
   }
   return t;
 }
 
+/** The official HTD 2027 project fields (src/lib/darkhan-hardware.ts detailFields), synthetic text only. */
+export const DETAILS = {
+  problem: 'Туршилт: орой сургуулийн хашаа харанхуй байдаг.',
+  solution: 'Нарны хавтанаар цэнэглэгддэг жижиг гэрэл.',
+  evidence: 'Цэнэглэгч ажилладаг. Мэдрэгч дутуу.',
+  contributions: 'Гишүүн 1 — код. Гишүүн 2 — угсралт.',
+  mentorHelp: 'Ментор хэлхээ шалгахад тусалсан.',
+  prior: 'Эскиз зураг.',
+  ai: 'Кодын тайлбар бичихэд AI ашигласан.',
+  sources: 'Нээлттэй сан, MIT лиценз.',
+  future: 'Хөдөлгөөний мэдрэгч нэмэх.',
+  codeUrl: 'https://example.com/tursilt-kod',
+  mediaUrl: '',
+};
+
 async function project(captain: Person, title: string, category: 'digital' | 'engineering' | 'open') {
   await run(async (tx) =>
-    saveProject(tx, await actor(captain), EVENT, { title, summary: 'Туршилтын төсөл: асуудал, шийдэл, ажилладаг хэсэг. Зохиомол жишээ.', category, expectedRevision: 0 } as never),
+    saveProject(tx, await actor(captain), EVENT, { title, summary: 'Туршилтын төсөл: асуудал, шийдэл, ажилладаг хэсэг. Зохиомол жишээ.', category, details: DETAILS, expectedRevision: 0 } as never),
   );
   return run(async (tx) => submitProject(tx, await actor(captain), EVENT, 1));
 }
@@ -176,6 +194,12 @@ export async function seedWorld(): Promise<{ created: boolean }> {
     await grant(j, 'judge');
     judges.push(j);
   }
+  await setPhase('REGISTRATION_OPEN', false);
+  const o = await actor(own, true);
+  await run((tx) => updateForm(tx, o, EVENT, { open: true, policy: 'Туршилтын бодлого — зөвхөн зохиомол өгөгдөл.', policyVersion: 'TEST', questions: [], expectedRevision: 0 }));
+  for (const name of SCHOOLS) await run((tx) => operate(tx, o, { action: 'school', name } as never));
+
+  // Mentors apply through the intake (needs the open form) after their grant, so they hold a seat.
   const mentors = [];
   for (const [i, skill] of (['Код', 'Электроник'] as const).entries()) {
     const m = await createPerson('mentor' + (i + 1), 'Туршилт Ментор ' + (i + 1), true);
@@ -186,10 +210,6 @@ export async function seedWorld(): Promise<{ created: boolean }> {
     mentors.push(m);
   }
 
-  await setPhase('REGISTRATION_OPEN', false);
-  const o = await actor(own, true);
-  await run((tx) => updateForm(tx, o, EVENT, { open: true, policy: 'Туршилтын бодлого — зөвхөн зохиомол өгөгдөл.', policyVersion: 'TEST', questions: [], expectedRevision: 0 }));
-  for (const name of SCHOOLS) await run((tx) => operate(tx, o, { action: 'school', name } as never));
 
   // Students: 10 admitted (teams), 3 waiting for review (organizer tutorial).
   const st: Person[] = [];
@@ -200,14 +220,16 @@ export async function seedWorld(): Promise<{ created: boolean }> {
   const tSar = await team(st[2], 'Туршилт-Сар', [st[3]], true);
   const tOd = await team(st[4], 'Туршилт-Од', [st[5], st[6]]);
   await team(st[7], 'Туршилт-Гэрэл', [], true);
-  await run((tx) => operate(tx, o, { action: 'mentor', teamId: t07.id, mentorId: mentors[0].id } as never));
-  await run((tx) => operate(tx, o, { action: 'mentor', teamId: tOd.id, mentorId: mentors[1].id } as never));
+  // The app assigns mentors automatically (darkhan-mentor-plan.ts); no manual override in the base world.
+  void t07;
   void tSar;
+  void tOd;
+  void mentors;
 
   // Projects and an open EXPO round (judging happens on the event day).
   await setPhase('EVENT_LIVE', true);
-  await project(st[0], 'Туршилт: ухаалаг гэрэл', 'engineering');
-  await project(st[4], 'Туршилт: сургуулийн хуваарь', 'digital');
+  await project(st[0], 'Туршилт ухаалаг гэрэл', 'engineering');
+  await project(st[4], 'Туршилт сургуулийн хуваарь', 'digital');
   const round = await run((tx) => createRound(tx, o, EVENT, { name: 'Туршилт EXPO', minimumJudges: 3, criteria: RUBRIC }));
   await run((tx) => transitionRound(tx, o, EVENT, { roundId: round.id, state: 'open' } as never));
   const subs = await db.select().from(s.osSubmissions);
@@ -250,23 +272,40 @@ export async function prepareTake(tutorial: string): Promise<Take> {
       await setPhase('REGISTRATION_OPEN', false);
       const user = await student('captain-' + id, 'Туршилт Ахлагч ' + id, true);
       const joiner = await student('joiner-' + id, 'Туршилт Гишүүн ' + id, true);
-      // An invitation from an open team so the «Урилга» row is on screen.
+      // An invitation from an open team so the «Урилга» row is on screen (the student asked, the captain invited).
       const sar = await getTeamByName('Туршилт-Сар');
       const sarCaptain = await captainOf(sar.id);
+      await run(async (tx) => operate(tx, await actor(user), { action: 'request', teamId: sar.id } as never));
       await run(async (tx) => invite(tx, await actor(sarCaptain), EVENT, { teamId: sar.id, userId: user.id }));
-      return { user, others: { joiner, mentor: await mustPerson('mentor1' + DOMAIN) }, data: { team: 'Туршилт-Шинэ ' + id, search: 'Туршилт' } };
+      // A fresh mentor per take (one mentor guides at most two teams).
+      const mentor = await createPerson('mentor-' + id, 'Туршилт Ментор ' + id, true);
+      await grant(mentor, 'mentor');
+      await run(async (tx) =>
+        operate(tx, await actor(mentor), { action: 'coach', printName: mentor.name, adult: true, acceptedPolicy: true, revision: 1, expertise: ['Код'], bio: 'Туршилтын ментор: сурагчдад кодын зөвлөгөө өгнө.' } as never),
+      );
+      return { user, others: { joiner, mentor }, data: { team: 'Туршилт-Шинэ ' + id, search: 'Туршилт' } };
     }
     case 'submit': {
       await setPhase('REGISTRATION_OPEN', false);
       const user = await student('submitter-' + id, 'Туршилт Илгээгч ' + id, true);
       await team(user, 'Туршилт-Нар ' + id, [], false);
       await setPhase('EVENT_LIVE', true);
-      return { user, others: {}, data: { title: 'Туршилт: нарны гэрэл', category: 'engineering', summary: 'Асуудал: орой гэрэлгүй. Шийдэл: нарны гэрэл. Ажилладаг хэсэг: цэнэглэгч. Өмнөх материал: эскиз. AI: кодын тайлбарт ашигласан.' } };
+      // The nine official fields are saved as a draft beforehand (typing them all would make a very long video);
+      // on camera the student writes the title, category and summary, scrolls the fields, adds a link and submits.
+      await run(async (tx) =>
+        saveProject(tx, await actor(user), EVENT, { title: 'Туршилт ноорог', summary: 'Ноорог', details: { ...DETAILS, codeUrl: '' }, expectedRevision: 0 } as never),
+      );
+      return { user, others: {}, data: { codeUrl: DETAILS.codeUrl, title: 'Туршилт нарны гэрэл', category: 'engineering', summary: 'Асуудал: орой гэрэлгүй. Шийдэл: нарны гэрэл. Ажилладаг хэсэг: цэнэглэгч. Өмнөх материал: эскиз. AI: кодын тайлбарт ашигласан.' } };
     }
     case 'organizer': {
       await setPhase('REGISTRATION_OPEN', false);
       const pending = await student('pending-' + id, 'Туршилт Хүлээгч ' + id, false);
-      return { user: await mustPerson('organizer' + DOMAIN), others: { pending, admin: await mustPerson(OWNER_EMAIL) }, data: { school: 'Туршилт сургууль ' + id, search: pending.name } };
+      const others = { pending, admin: await mustPerson(OWNER_EMAIL), checkin: await mustPerson('checkin' + DOMAIN) };
+      // «Туршилт-Сар» starts every take without a mentor (manual unassign = held out of automatic assignment)
+      // so the organizer can assign one on camera; pick a seated mentor that still has room for a team.
+      await assignMentorId('Туршилт-Сар', null);
+      const free = await mentorWithRoom();
+      return { user: await mustPerson('organizer' + DOMAIN), others: { ...others, mentor: free }, data: { school: 'Туршилт сургууль ' + id, search: pending.name } };
     }
     case 'judge': {
       // A fresh team + project assigned to judge1, so every take has an unlocked card.
@@ -275,7 +314,7 @@ export async function prepareTake(tutorial: string): Promise<Take> {
       const teamName = 'Туршилт-' + id;
       await team(cap, teamName, [], false);
       await setPhase('EVENT_LIVE', true);
-      const sub = await project(cap, 'Туршилт: ухаалаг сав ' + id, 'open');
+      const sub = await project(cap, 'Туршилт ухаалаг сав ' + id, 'open');
       const db = await getDb();
       const [round] = await db.select().from(s.osRounds).where(eq(s.osRounds.eventId, EVENT));
       const judges = await Promise.all([1, 2, 3].map((i) => mustPerson('judge' + i + DOMAIN)));
@@ -284,7 +323,8 @@ export async function prepareTake(tutorial: string): Promise<Take> {
       return { user: judges[0], others: {}, data: { booth: 'booth-' + p.booth, team: teamName, round: round.name } };
     }
     case 'mcp': {
-      await setPhase('REGISTRATION_OPEN', false);
+      // The public get_event_info answer must say registration is closed, as in production.
+      await setPhase('REGISTRATION_CLOSED', false);
       return { user: await mustPerson('organizer' + DOMAIN), others: {}, data: {} };
     }
     default:
@@ -318,10 +358,66 @@ export async function requestToJoin(joiner: Person, teamName: string) {
   await run(async (tx) => operate(tx, await actor(joiner), { action: 'request', teamId: t.id } as never));
 }
 
-/** Background step: assign a mentor to a team. */
-export async function assignMentor(teamName: string, mentor: Person) {
+/** What the captain's «Урих» button does (server rules), for the DB check only. */
+export async function captainInvites(captain: Person, teamName: string, member: Person) {
   const t = await getTeamByName(teamName);
-  await run(async (tx) => operate(tx, await owner(), { action: 'mentor', teamId: t.id, mentorId: mentor.id } as never));
+  await run(async (tx) => invite(tx, await actor(captain), EVENT, { teamId: t.id, userId: member.id }));
+}
+
+/** Background step: `member` accepts the pending invitation of `teamName` (after the captain pressed «Урих»). */
+export async function acceptInvite(member: Person, teamName: string) {
+  const t = await getTeamByName(teamName);
+  const db = await getDb();
+  const [inv] = await db
+    .select()
+    .from(s.osTeamInvites)
+    .where(and(eq(s.osTeamInvites.teamId, t.id), eq(s.osTeamInvites.userId, member.id), eq(s.osTeamInvites.state, 'pending')));
+  assert(inv, 'no pending invitation for ' + member.email);
+  await run(async (tx) => answerInvite(tx, await actor(member), EVENT, { invitationId: inv.id, accept: true }));
+}
+
+/**
+ * Background step: make sure the team has a mentor. The app usually assigns one automatically when the team forms;
+ * only when it did not is `mentor` (or another seated mentor with room) assigned as an organizer override.
+ */
+export async function assignMentor(teamName: string, mentor?: Person) {
+  const t = await getTeamByName(teamName);
+  const db = await getDb();
+  const [g] = await db.select().from(s.osGuidance).where(eq(s.osGuidance.teamId, t.id));
+  if (g) return;
+  const load = await mentorLoad();
+  const pick = mentor && (load.get(mentor.id) ?? 0) < 2 ? mentor : await mentorWithRoom();
+  await assignMentorId(teamName, pick.id);
+}
+
+/** Teams per mentor (guidance rows). */
+async function mentorLoad() {
+  const db = await getDb();
+  const rows = await db.select().from(s.osGuidance).where(eq(s.osGuidance.eventId, EVENT));
+  const load = new Map<string, number>();
+  for (const r of rows) load.set(r.mentorId, (load.get(r.mentorId) ?? 0) + 1);
+  return load;
+}
+
+/** A seated synthetic mentor guiding fewer than two teams. */
+async function mentorWithRoom(): Promise<Person> {
+  const db = await getDb();
+  const load = await mentorLoad();
+  const seated = await db
+    .select({ id: s.users.id, email: s.users.email, name: s.userProfiles.displayName })
+    .from(s.osMentorIntake)
+    .innerJoin(s.users, eq(s.users.id, s.osMentorIntake.userId))
+    .leftJoin(s.userProfiles, eq(s.userProfiles.userId, s.osMentorIntake.userId))
+    .where(and(eq(s.osMentorIntake.eventId, EVENT), isNotNull(s.osMentorIntake.seat)))
+    .orderBy(s.osMentorIntake.seat);
+  const m = seated.find((r) => (load.get(r.id) ?? 0) < 2);
+  assert(m, 'no seated mentor has room for another team; recreate the demo database');
+  return { id: m.id, email: m.email, name: m.name ?? '' };
+}
+
+async function assignMentorId(teamName: string, mentorId: string | null) {
+  const t = await getTeamByName(teamName);
+  await run(async (tx) => operate(tx, await owner(), { action: 'mentor', teamId: t.id, mentorId } as never));
 }
 
 /** A fresh MFA-verified session for `p`, as the `htd_session` cookie for `origin` (plain http, loopback). */

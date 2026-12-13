@@ -26,8 +26,8 @@ export function TutorialIndex() {
         narrow="lg:max-w-[64%]"
         size="text-[14vw] md:text-[clamp(3rem,min(8.6vw,17svh),8.75rem)]"
         lede={t(
-          'Оролцогч, ментор, зохион байгуулагч, шүүгч бүрд зориулсан бодит дэлгэцийн нэртэй заавар. Жишээ өгөгдөл бүгд зохиомол.',
-          'Role guides that use the real on-screen labels. All example data is synthetic.',
+          'Оролцогч, ментор, ирцийн ажилтан, шүүгч, зохион байгуулагч, эрхийн админ, түнш бүрд зориулсан бодит дэлгэцийн нэртэй заавар. Жишээ өгөгдөл бүгд зохиомол.',
+          'Guides for builders, mentors, check-in staff, judges, organisers, role admins and partners, using the real on-screen labels. All example data is synthetic.',
         )}
         stage={<SignalStage pose="row" className="pointer-events-none absolute inset-0 md:left-[56%]" />}
       >
@@ -79,11 +79,11 @@ export function TutorialIndex() {
               02 — {t('Оролцогч ба ментор', 'Builders and mentors')}
             </h2>
             <GuideGrid items={people} />
-            <h2 className="eyebrow mt-14 text-muted">03 — {t('Ажилтан', 'Staff')}</h2>
+            <h2 className="eyebrow mt-14 text-muted">03 — {t('Ажилтан ба түнш', 'Staff and partners')}</h2>
             <p className="mt-3 max-w-3xl text-base leading-7">
               {t(
-                'Ажилтны дэлгэц зөвхөн зөвшөөрсөн, имэйлээ баталгаажуулсан, хоёр алхамт баталгаажуулалттай дансанд нээгдэнэ. Энд зөвхөн нийтэд ил заавар байна.',
-                'Staff screens open only for approved, email-verified accounts with two-step verification. Only public guidance is here.',
+                'Ажилтан, түншийн дэлгэц зөвхөн зөвшөөрсөн, имэйлээ баталгаажуулсан, хоёр алхамт баталгаажуулалттай дансанд нээгдэнэ. Энд зөвхөн нийтэд ил заавар байна.',
+                'Staff and partner screens open only for approved, email-verified accounts with two-step verification. Only public guidance is here.',
               )}
             </p>
             <GuideGrid items={staff} />

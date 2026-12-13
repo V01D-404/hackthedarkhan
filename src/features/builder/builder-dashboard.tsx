@@ -21,9 +21,9 @@ import { l } from '@/lib/i18n/core';
 import { useLang } from '@/lib/i18n/lang';
 
 const NOTICES = [
-  { t: '08:30', title: l('Нээлт ба аюулгүй ажиллагааны заавар', 'Opening and safety briefing'), body: l('Гол тайзны өмнө цуглана уу. (Жишээ мэдэгдэл)', 'Gather in front of the main stage. (Example notice)') },
+  { t: '07:00', title: l('Нээлт ба аюулгүй ажиллагааны заавар', 'Opening and safety briefing'), body: l('Гол тайзны өмнө цуглана уу. (Жишээ мэдэгдэл)', 'Gather in front of the main stage. (Example notice)') },
   { t: '12:00', title: l('Өдрийн хоол', 'Lunch'), body: l('Харшилтай бол crew-д хэлнэ үү. (Жишээ мэдэгдэл)', 'Tell the crew if you have allergies. (Example notice)') },
-  { t: '16:00', title: l('Илгээлт хаагдана', 'Submissions close'), body: l('Ноорог биш, “Илгээх” товчийг дарсан эсэхээ шалгаарай. (Жишээ мэдэгдэл)', 'Make sure you pressed “Submit”, not just saved a draft. (Example notice)') },
+  { t: '16:15', title: l('Илгээлт хаагдана', 'Submissions close'), body: l('Ноорог биш, “Илгээх” товчийг дарсан эсэхээ шалгаарай. (Жишээ мэдэгдэл)', 'Make sure you pressed “Submit”, not just saved a draft. (Example notice)') },
 ];
 
 export function BuilderDashboard() {
@@ -163,7 +163,7 @@ function Dashboard() {
                 <p className="mt-1 line-clamp-2 text-sm text-muted">{t(project.solution)}</p>
               </>
             ) : (
-              <p className="text-sm leading-6 text-muted">{team ? t('Төслөө ноорог болгон хадгалж, 16:00-оос өмнө илгээнэ (санал).', 'Save your project as a draft and submit it before 16:00 (proposed).') : t('Төсөл илгээхийн тулд эхлээд багтай болно.', 'Join a team first to submit a project.')}</p>
+              <p className="text-sm leading-6 text-muted">{team ? t('Төслөө ноорог болгон хадгалж, 16:15-аас өмнө илгээнэ (санал).', 'Save your project as a draft and submit it before 16:15 (proposed).') : t('Төсөл илгээхийн тулд эхлээд багтай болно.', 'Join a team first to submit a project.')}</p>
             )}
             {state.submissionsLocked && <StatusTag tone="danger" className="mt-3">{t('Илгээлт хаагдсан (DEMO)', 'Submissions closed (DEMO)')}</StatusTag>}
           </Panel>

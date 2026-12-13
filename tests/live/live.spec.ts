@@ -246,7 +246,7 @@ test('live public information does not show presentation-only copy or unpublishe
   });
   await page.goto('/schedule');
   await expect(page.getByText('Хөтөлбөр хараахан нийтлэгдээгүй байна.')).toBeVisible();
-  await expect(page.getByText('08:00 → 20:00', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('07:00 → 22:00', { exact: true })).toHaveCount(0);
   await page.goto('/about');
   await expect(page.getByText(/Ажиллаж буй demo үзэх|Интерактив demo-г хэрэгжүүлэх/)).toHaveCount(0);
   await page.goto('/faq');

@@ -15,6 +15,7 @@ import { BoothBoard, HardwareApp, HardwareOrg, ProjectSubmission } from './hardw
 import { JudgeDesk } from './judge-desk';
 import { JudgingPanel } from './judging-admin';
 import { rubricLabels } from '@/lib/darkhan-judging';
+import { OfficialRules, PreparationGuide } from './official-guide';
 import Link from 'next/link';
 
 const base = '/api/v2/events/' + DARKHAN + '/';
@@ -364,7 +365,6 @@ function Participant({ d, tab, a }: { d: Data<'app'>; tab: string; a: Actions })
   if (tab === 'updates')
     return (
       <>
-        <p>Зөөврийн компьютер, цэнэглэгч, усны саваа авчраарай. Биед эвтэйхэн хувцас өмсөөрэй.</p>
         {!d.notice && <p>Одоогоор шинэ мэдээ алга.</p>}
         <article className="notice">
           <h3>Дархан · 3 сарын 13</h3>
@@ -379,23 +379,13 @@ function Participant({ d, tab, a }: { d: Data<'app'>; tab: string; a: Actions })
             Дархан-Уулын цаг агаар
           </a>
         </article>
+        <PreparationGuide />
       </>
     );
   if (tab === 'rules')
     return (
       <>
-        <h2>Товч удирдамж</h2>
-        <ul>
-          <li>18 нас хүрээгүй, ерөнхий боловсролын сургуулийн сурагч. Нэг сургуулиас хамгийн ихдээ 8 сурагч.</li>
-          <li>1–4 хүнтэй баг, нийт 40 хүртэл баг. Нэг сурагч нэг идэвхтэй багт, нэг төсөл илгээнэ.</li>
-          <li>Гурван чиглэл: {Object.values(categoryLabels).join(', ')}.</li>
-          <li>Лангуу бүрт EXPO үнэлгээ, дараа нь чиглэл бүрээс 2 хүртэлх финалч тайзан дээр 5 минут илтгэж, 3 минут асуултад хариулна.</li>
-        </ul>
-        <p>1–4 хүнтэй баг бүрдүүлнэ. Үндсэн ажлаа арга хэмжээний үеэр хийнэ.</p>
-        <p>
-          Төслөө хугацаанд нь илгээж, авсан дугаартай лангуундаа танилцуулна. Шүүгчид зарласан шалгуурын дагуу бие даан
-          үнэлнэ.
-        </p>
+        <OfficialRules />
         {d.policies.map((p) => (
           <details key={p.kind}>
             <summary>
@@ -404,11 +394,6 @@ function Participant({ d, tab, a }: { d: Data<'app'>; tab: string; a: Actions })
             {p.bodyMn}
           </details>
         ))}
-        <p>AI ашиглаж болно. AI болон өмнө бэлтгэсэн материалаа төсөлдөө тодорхой дурдана уу.</p>
-        <p>
-          Бие биеэ хүндэлж, дарамт шахалт гаргахгүй. Тамхи, вэйп хэрэглэхгүй. Тоног төхөөрөмжийг зөвхөн ажилтны хяналтад
-          ашиглана.
-        </p>
       </>
     );
   if (tab === 'home')
