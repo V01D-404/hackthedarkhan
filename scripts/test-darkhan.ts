@@ -39,7 +39,7 @@ async function main() {
   const users = await db
     .insert(s.users)
     .values(
-      Array.from({ length: 183 }, (_, i) => ({
+      Array.from({ length: 185 }, (_, i) => ({
         email: 'fixture' + i + '@htd.test',
         passwordHash: 'fixture',
         emailVerifiedAt: new Date(),
@@ -49,10 +49,10 @@ async function main() {
     .returning();
   const [owner, ...others]: Actor[] = users.map((u, i) => ({ id: u.id, founder: i === 0, mfa: true, grants: [] }));
   const students = others.slice(0, 152);
-  const judges = others.slice(152, 155);
-  const sponsors = others.slice(155, 157);
-  const coaches = others.slice(157, 178),
-    staff = others.slice(178);
+  const judges = others.slice(152, 157);
+  const sponsors = others.slice(157, 159);
+  const coaches = others.slice(159, 180),
+    staff = others.slice(180);
   await db.insert(s.userRoles).values({ userId: owner.id, role: 'admin', staffAuthorized: true });
   process.env.HTD_EDUCATION_ADMIN = 'edu@fixture.test,second@fixture.test';
   assert(!darkhanAdmin('edu@fixture.test'));
@@ -363,7 +363,7 @@ async function main() {
     stage: 'expo',
     results: [{ title: 'Сар', team: 'Сар', category: 'digital' }],
   });
-  console.log('rubric, three judges, recusal exclusion and finalist-only public EXPO view passed');
+  console.log('rubric, five judges, recusal exclusion and finalist-only public EXPO view passed');
 
   // Cross-role denial.
   await assert.rejects(run((tx) => desk(tx, one, 'org')), { status: 403 });
@@ -447,7 +447,8 @@ async function main() {
   await run((tx) => transitionRound(tx, owner, id, { roundId: expo.id, state: 'published', publicationApproved: true }));
   const expoView = await publicResults(id, expo.id);
   assert(expoView.stage === 'expo' && expoView.results!.length === 6);
-  const final = await run((tx) => createRound(tx, owner, id, { name: 'Финал', stage: 'final', minimumJudges: 3, criteria: rubric }));
+  await assert.rejects(run((tx) => createRound(tx, owner, id, { name: 'Финал', stage: 'final', minimumJudges: 6, criteria: rubric })), { code: 'rubric' });
+  const final = await run((tx) => createRound(tx, owner, id, { name: 'Финал', stage: 'final', minimumJudges: 5, criteria: rubric }));
   await run((tx) => transitionRound(tx, owner, id, { roundId: final.id, state: 'open' }));
   const finalists = new Set(expoView.results!.map((r) => r.title));
   const loser = projects.find((p) => !finalists.has(p.title))!;
@@ -461,6 +462,10 @@ async function main() {
       const as = await run((tx) => assignJudge(tx, owner, id, { judgeId: j.id, roundId: final.id, submissionId: latest.get(pr.id)! }));
       await run((tx) => score(tx, j, id, { assignmentId: as.id, values: marks(finalPoints.get(pr.id)!), note: '', finalize: true }));
     }
+  await assert.rejects(
+    run((tx) => assignJudge(tx, owner, id, { judgeId: staff[0].id, roundId: final.id, submissionId: latest.get(projects[0].id)! })),
+    { code: 'judge_limit' },
+  );
   await assert.rejects(
     run((tx) => transitionRound(tx, owner, id, { roundId: final.id, state: 'published' })),
     { status: 403 },

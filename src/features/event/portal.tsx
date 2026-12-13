@@ -1198,7 +1198,7 @@ function Organizer({ d, a, tab }: { d: Data<'org'>; a: Actions; tab: string }) {
                 {
                   name: value(f, 'name'),
                   stage: value(f, 'stage') === 'final' ? 'final' : 'expo',
-                  minimumJudges: 3,
+                  minimumJudges: Number(f.get('minimumJudges')),
                   criteria: [0, 1, 2, 3, 4].map((i) => ({
                     key: 'c' + i,
                     label: value(f, 'label' + i),
@@ -1218,6 +1218,12 @@ function Organizer({ d, a, tab }: { d: Data<'org'>; a: Actions; tab: string }) {
               <select name="stage" defaultValue="expo">
                 <option value="expo">EXPO · лангуугаар үнэлэх</option>
                 <option value="final">Финал · чиглэл бүрээс 2 хүртэл баг, 5 мин илтгэл + 3 мин асуулт</option>
+              </select>
+            </label>
+            <label>
+              Төсөл бүрд шаардах үнэлгээ · 5 шүүгчээс
+              <select name="minimumJudges" defaultValue="3">
+                {[3, 4, 5].map(n => <option key={n} value={n}>{n}</option>)}
               </select>
             </label>
             <p>

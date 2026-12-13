@@ -1,5 +1,5 @@
 import { DARKHAN } from '@/lib/darkhan';
-import { or,and, asc, desc, eq, inArray, isNotNull, isNull, notExists } from 'drizzle-orm';
+import { exists, or,and, asc, desc, eq, inArray, isNotNull, isNull, notExists } from 'drizzle-orm';
 import type { z } from 'zod';
 import { l } from '@/lib/i18n/core';
 import { DARKHAN_RUBRIC, projectCategories, type Award, type ProjectCategory } from '@/lib/os-contract';
@@ -34,6 +34,18 @@ function memberConflict(tx: Tx, judgeId: string | typeof s.osAssignments.judgeId
     .leftJoin(s.osGuidance,eq(s.osGuidance.teamId,s.osProjects.teamId))
     .where(and(eq(s.osProjects.id,s.osAssignments.projectId),eq(s.osProjects.eventId,eventId),
      or(eq(s.osTeamMembers.userId,judgeId),eq(s.osGuidance.mentorId,judgeId))));
+}
+
+// Shared by panel assignment and the staff MCP coverage counters.
+export function eligibleJudge(tx: Tx, eventId: string) {
+  return and(
+    exists(tx.select({ id: s.users.id }).from(s.users)
+      .innerJoin(s.scopedRoleGrants, eq(s.scopedRoleGrants.userId, s.users.id))
+      .where(and(eq(s.users.id, s.osAssignments.judgeId), eq(s.scopedRoleGrants.eventId, eventId),
+        eq(s.scopedRoleGrants.role, 'judge'), isNull(s.users.disabledAt),
+        isNotNull(s.users.emailVerifiedAt), isNotNull(s.users.totpEnabledAt)))),
+    notExists(memberConflict(tx, s.osAssignments.judgeId, eventId)),
+  );
 }
 
 async function lockAssignmentRound(tx: Tx, eventId: string, id: string) {
@@ -73,7 +85,7 @@ export function pickAwards(ranks: PublishedRank[]): Award[] {
   return awards;
 }
 
-async function finalists(tx: Tx, eventId: string) {
+export async function finalists(tx: Tx, eventId: string) {
   const [expo] = await tx.select({ published: s.osRounds.published }).from(s.osRounds)
     .where(and(eq(s.osRounds.eventId, eventId), eq(s.osRounds.stage, 'expo'), eq(s.osRounds.state, 'published')))
     .orderBy(desc(s.osRounds.publishedAt)).limit(1);
@@ -85,9 +97,9 @@ export async function createRound(tx: Tx, actor: Actor, eventId: string, input: 
   requirePermission(actor, 'judging.manage', scope);
   if (eventId === DARKHAN) {
     // The approved 100-point rubric and at least three independent valid scores per project.
-    if (input.minimumJudges < 3 || input.criteria.length !== DARKHAN_RUBRIC.length
+    if (input.minimumJudges < 3 || input.minimumJudges > 5 || input.criteria.length !== DARKHAN_RUBRIC.length
       || input.criteria.some((c, i) => c.weight !== DARKHAN_RUBRIC[i])) {
-      throw bad(l('Шалгуурын жин 20/25/15/25/15, шүүгч дор хаяж 3 байна.', 'Use weights 20/25/15/25/15 and at least three judges.'), 'rubric');
+      throw bad(l('Шалгуурын жин 20/25/15/25/15, шүүгчийн тоо 3–5 байна.', 'Use weights 20/25/15/25/15 and three to five judges.'), 'rubric');
     }
     if (input.stage === 'final' && !(await finalists(tx, eventId))?.length) {
       throw busy('expo_pending', 'EXPO шатны дүн нийтлэгдээгүй байна.', 'Publish the EXPO round before the final.');
@@ -128,6 +140,14 @@ export async function assignJudge(tx: Tx, actor: Actor, eventId: string, input: 
   }
   if (previous && previous.submissionId !== input.submissionId) {
     throw busy('different_submission', 'Өөр хувилбарт шүүгч томилсон байна.', 'This project already has a pinned submission in the round.');
+  }
+  if (eventId === DARKHAN) {
+    // The round lock serialises simultaneous assignments. A recusal frees the place.
+    const panel = await tx.selectDistinct({ id: s.osAssignments.judgeId }).from(s.osAssignments)
+      .where(and(eq(s.osAssignments.roundId, round.id), isNull(s.osAssignments.recusal), eligibleJudge(tx, eventId)));
+    if (panel.length >= 5 && !panel.some(j => j.id === input.judgeId)) {
+      throw busy('judge_limit', 'Энэ шатанд таван шүүгч томилсон байна.', 'This round already has five judges.');
+    }
   }
   const [created] = await tx.insert(s.osAssignments).values({ ...input, projectId: work.projectId }).onConflictDoNothing()
     .returning({ id: s.osAssignments.id });
@@ -241,6 +261,10 @@ export async function transitionRound(tx: Tx, actor: Actor, eventId: string, inp
       const panel = panels.get(a.projectId) ?? [];
       panel.push(row);
       panels.set(a.projectId, panel);
+    }
+    // A revoked judge could have been reinstated after a replacement was assigned.
+    if (eventId === DARKHAN && new Set([...panels.values()].flat().map(r => r.assignment.judgeId)).size > 5) {
+      throw busy('judge_limit', 'Идэвхтэй шүүгчийн тоог шалгана уу.', 'Review the active panel before publishing.');
     }
     published = rank(all.map(({ projectId,team,category }) => {
       const panel = panels.get(projectId) ?? [];
