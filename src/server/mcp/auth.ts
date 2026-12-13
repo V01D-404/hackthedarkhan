@@ -34,8 +34,8 @@ export function bearerToken(req: Request): string | null {
 }
 
 /**
- * Staff who may use the protected aggregate tools: founder, an event-scoped organizer grant for the
- * Darkhan event, or an admin/super admin that os-access already accepts for this event (allowlisted).
+ * Staff who may use the protected aggregate tools: founder, or an event-scoped organizer grant for the
+ * Darkhan event (needs `event.manage`; Darkhan admin/super admin grants alone no longer confer it, see os-access).
  */
 export function mcpStaff(actor: Actor, scope: { organizationId: string | null; eventId: string | null }) {
   if (!actor.mfa) return false;

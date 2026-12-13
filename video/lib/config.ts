@@ -4,8 +4,9 @@ import type { Box, HoldAt, PresetName, Size, TutorialConfig, ZoomConfig } from '
 export const PRESETS: Record<PresetName, { viewport: Size; video: Size; composition: Size; deviceScaleFactor: number; mobile: boolean }> = {
   landscape: { viewport: { width: 1920, height: 1080 }, video: { width: 1920, height: 1080 }, composition: { width: 1920, height: 1080 }, deviceScaleFactor: 1, mobile: false },
   portrait: { viewport: { width: 1080, height: 1920 }, video: { width: 1080, height: 1920 }, composition: { width: 1080, height: 1920 }, deviceScaleFactor: 1, mobile: false },
-  // 390 CSS px wide phone layout (the app's mobile breakpoint), 9:16, captured at 1080×1920.
-  phone: { viewport: { width: 390, height: 693 }, video: { width: 1080, height: 1920 }, composition: { width: 1080, height: 1920 }, deviceScaleFactor: 3, mobile: true },
+  // 390 CSS px wide phone layout (the app's mobile breakpoint), 9:16, captured sharp at 1080×1920: Chromium's
+  // screencast is in CSS px, so the recorder also launches with --force-device-scale-factor=1080/390.
+  phone: { viewport: { width: 390, height: 693 }, video: { width: 1080, height: 1920 }, composition: { width: 1080, height: 1920 }, deviceScaleFactor: 1080 / 390, mobile: true },
 };
 
 export const DEFAULT_CONFIG: Omit<TutorialConfig, 'tutorial' | 'scenes'> = {

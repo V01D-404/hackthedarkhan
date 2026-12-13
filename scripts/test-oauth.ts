@@ -433,6 +433,35 @@ async function main() {
     await db.insert(s.scopedRoleGrants).values({ userId: organizer.id, role: 'organizer', eventId: id });
   });
 
+  await check('admin-only account (no organizer grant) cannot authorise or call protected tools', async () => {
+    // Darkhan admin grants confer only org.read/event.read/role.manage (os-access); MCP staff needs event.manage.
+    const [admin, superAdmin] = await db.insert(s.users).values([mk('admin'), mk('superadmin')]).returning();
+    process.env.HTD_ZEVQORA_ADMINS = admin.email + ',' + superAdmin.email; // allowlisted: the refusal is about the permission
+    const [event] = await db.select({ org: s.events.organizationId }).from(s.events).where(eq(s.events.id, id));
+    await db.insert(s.scopedRoleGrants).values([
+      { userId: admin.id, role: 'admin', organizationId: event.org },
+      { userId: superAdmin.id, role: 'super_admin' },
+    ]);
+    const adminUser = await sessionUser(admin);
+    const { challenge } = pkce();
+    const checked = await checkAuthorizeRequest(authParams(pub.client_id, 'https://client.example/cb', challenge), ORIGIN);
+    assert(checked.ok);
+    assert.equal((await prepareConsent(adminUser, checked.request)).status, 'forbidden');
+    assert.equal((await prepareConsent(await sessionUser(superAdmin), checked.request)).status, 'forbidden');
+    // Even a credential that exists for the account (e.g. issued before the role change) is refused per call.
+    const [grant] = await db
+      .insert(s.osOauthGrants)
+      .values({ eventId: id, clientId: pub.client_id, userId: admin.id, scope: OAUTH_SCOPE, resource: RESOURCE, expiresAt: new Date(Date.now() + 86_400_000) })
+      .returning();
+    const access = 'htdat_' + newToken(32);
+    await db.insert(s.osOauthTokens).values({ grantId: grant.id, kind: 'access', hash: hashToken(access), expiresAt: new Date(Date.now() + 3600_000) });
+    assert.equal(await verifyStaffCredential(access, RESOURCE), false);
+    assert.equal((await rpc(RESOURCE, access)).status, 401);
+    const adminActor = await db.transaction((tx) => loadActor(tx, adminUser));
+    await assert.rejects(db.transaction((tx) => createMcpToken(tx, adminActor, { label: 'Туршилт', days: 1 })), { status: 403 });
+    delete process.env.HTD_ZEVQORA_ADMINS;
+  });
+
   // ── full flow through the MCP SDK client ───────────────────────────
   await check('full flow with the MCP SDK client: 401 → discovery → DCR → authorize (consent) → PKCE code exchange → tools', async () => {
     const provider = new MemoryProvider();

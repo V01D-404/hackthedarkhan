@@ -79,7 +79,9 @@ export class Recorder {
     mkdirSync(opts.outDir, { recursive: true });
     const tmp = path.join(opts.outDir, '.tmp-' + opts.tutorial);
     rmSync(tmp, { recursive: true, force: true });
-    const browser = await chromium.launch({ executablePath: opts.executablePath, headless: opts.headless });
+    // Chromium's screencast frames are CSS-px sized; forcing the device scale factor makes the phone preset sharp.
+    const args = p.deviceScaleFactor !== 1 ? [`--force-device-scale-factor=${p.deviceScaleFactor}`] : [];
+    const browser = await chromium.launch({ executablePath: opts.executablePath, headless: opts.headless, args });
     const context = await browser.newContext({
       viewport: p.viewport,
       deviceScaleFactor: p.deviceScaleFactor,

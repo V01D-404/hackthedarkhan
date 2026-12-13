@@ -127,6 +127,7 @@ INSERT INTO os_hw_reservations(id, event_id, item_id, team_id, quantity, status,
 SELECT 'legacy-' || md5(c.event_id || '/' || c.team_id), c.event_id, 'legacy-arduino-' || c.event_id, c.team_id, 1, 'reserved', c.created_at
 FROM os_claims c
 WHERE c.kind = 'arduino' AND EXISTS (SELECT FROM os_hw_items i WHERE i.id = 'legacy-arduino-' || c.event_id)
+ AND NOT EXISTS (SELECT FROM os_hw_reservations x WHERE x.id = 'legacy-' || md5(c.event_id || '/' || c.team_id))
 ON CONFLICT DO NOTHING;
 --> statement-breakpoint
 CREATE OR REPLACE FUNCTION htd_hardware_rules() RETURNS trigger LANGUAGE plpgsql AS $$

@@ -149,6 +149,14 @@ async function main() {
   assert(can(at(multi, null), 'event.manage', scope) === can(multi, 'event.manage', scope));
   assert(can(at(owner.actor, 'org'), 'event.manage', scope) && !can(at(owner.actor, 'org'), 'role.manage', scope));
   assert(can(at(owner.actor, 'admin'), 'role.manage', scope) && !can(at(owner.actor, 'judge'), 'event.manage', scope));
+  // Admin space = role management + result publication only: no operations, enrollment or live data.
+  for (const permission of ['event.manage', 'enrollment.manage', 'live.manage', 'judging.manage', 'mentor.manage'] as const)
+    assert(!can(at(owner.actor, 'admin'), permission, scope), 'admin space has no ' + permission);
+  assert.throws(() => guard.requireResourceSpace({ space: 'admin' }, 'GET', 'applications'), status(403));
+  assert.throws(() => guard.requireOperationSpace({ space: 'admin' }, 'school'), status(403));
+  await assert.rejects(run((tx) => operate(tx, at(owner.actor, 'admin'), { action: 'task', title: 'Туршилт' })), status(403));
+  await assert.rejects(run((tx) => listApplications(tx, at(owner.actor, 'admin'), id)), status(403));
+  await run((tx) => listApplications(tx, at(owner.actor, 'org'), id));
   assert(!can(at(owner.actor, 'checkin'), 'checkin.scan', scope), 'founder powers count only in org/admin spaces');
   assert(can(at(volunteer.actor, 'checkin'), 'checkin.scan', scope) && !can(at(volunteer.actor, 'org'), 'checkin.scan', scope));
   assert(!can(noTotpOrganizer.actor, 'event.manage', scope) && !can(at(noTotpOrganizer.actor, 'org'), 'event.manage', scope));

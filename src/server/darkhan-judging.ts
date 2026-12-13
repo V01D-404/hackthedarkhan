@@ -323,7 +323,8 @@ export async function decideTie(tx: Tx, actor: Actor, input: Extract<Action, { a
 export async function coverage(tx: Tx, actor: Actor, roundId: string) {
   // Organizers manage judging; the admin space reads it before publishing results (read-only).
   const scope = await scopeOf(tx);
-  if (!can(actor, 'judging.manage', scope) && !can(actor, 'role.manage', scope)) throw forbidden();
+  const manage = can(actor, 'judging.manage', scope);
+  if (!manage && !can(actor, 'role.manage', scope)) throw forbidden();
   const round = await readRound(tx, roundId);
   const projects = await roundProjects(tx, round);
   const evaluations = await roundEvaluations(tx, round.id);
@@ -349,10 +350,14 @@ export async function coverage(tx: Tx, actor: Actor, roundId: string) {
   const complete = tallies(round, projects, evaluations, round.minimumJudges);
   const provisional = rankTallies(tallies(round, projects, evaluations), decisions);
   const tallyOf = new Map(tallies(round, projects, evaluations).map((t) => [t.projectId, t]));
+  // The admin space reads standings only: no feedback, conflict notes or school affiliations.
+  const schools = manage ? await tx.select({ key: s.osSchools.key, name: s.osSchools.name }).from(s.osSchools)
+    .where(eq(s.osSchools.eventId, DARKHAN)).orderBy(asc(s.osSchools.name)) : [];
   return {
+    manage, schools,
     round: { id: round.id, name: round.name, stage: round.stage, state: round.state, minimumJudges: round.minimumJudges, scale: round.scoreScale, criteria: round.criteria },
     judges: judges.map((j) => ({
-      ...j, school: judgeSchools.find((x) => x.judgeId === j.id)?.schoolKey ?? null,
+      ...j, school: manage ? judgeSchools.find((x) => x.judgeId === j.id)?.schoolKey ?? null : null,
       assigned: evaluations.filter((e) => e.judgeId === j.id && !e.recusal).length,
       confirmed: evaluations.filter((e) => e.judgeId === j.id && isValid(e)).length,
     })),
@@ -366,11 +371,11 @@ export async function coverage(tx: Tx, actor: Actor, roundId: string) {
         evaluations: rows.map((e) => ({
           id: e.id, judgeId: e.judgeId, judge: names.get(e.judgeId) ?? '—',
           state: e.recusal ? 'recused' as const : !e.eligible ? 'ineligible' as const : e.lockedAt ? 'confirmed' as const : e.values && Object.keys(e.values).length ? 'draft' as const : 'empty' as const,
-          recusal: e.recusal, note: e.note, points: e.lockedAt && e.values ? points(e.values) : null,
+          recusal: manage ? e.recusal : e.recusal && 'Хасагдсан', note: manage ? e.note : '', points: e.lockedAt && e.values ? points(e.values) : null,
         })),
       };
     }),
-    conflicts: conflicts.map((c) => ({ ...c, judge: names.get(c.judgeId) ?? label(null, c.judgeId), byJudge: c.recordedBy === c.judgeId })),
+    conflicts: manage ? conflicts.map((c) => ({ ...c, judge: names.get(c.judgeId) ?? label(null, c.judgeId), byJudge: c.recordedBy === c.judgeId })) : [],
     standings: provisional.ranks.map((r) => {
       const t = tallyOf.get(r.projectId)!;
       return { ...r, mean: t.total / t.n / 10, contribution: t.contribution / t.n, functionality: t.functionality / t.n, complete: t.n >= round.minimumJudges };

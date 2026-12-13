@@ -330,6 +330,22 @@ async function main() {
   assert.equal(starTeam.captainId, trio[0].id);
   assert.deepEqual(await act(trio[2], { action: 'answer', suggestionId: star.id, accept: true }), { state: 'formed' });
   await assert.rejects(act(trio[2], { action: 'answer', suggestionId: star.id, accept: false }), { code: 'suggestion_closed' });
+  // The last two acceptances race: the team forms exactly once.
+  const pair = [optedIn(), optedIn()];
+  const moon = (await act(organizer, { action: 'suggest', name: 'Туршилт Сарны', category: 'digital', members: pair.map((a) => a.id) })) as {
+    id: string;
+  };
+  const accepts = await Promise.all(pair.map((a) => act(a, { action: 'answer', suggestionId: moon.id, accept: true })));
+  assert.equal(accepts.filter((x) => (x as { state: string }).state === 'formed').length, 1);
+  assert.equal((await db.select().from(s.osTeams).where(eq(s.osTeams.name, 'Туршилт Сарны'))).length, 1);
+  // A member who joined another team meanwhile: the suggestion is cancelled instead of forming.
+  const [gone, stay] = [optedIn(), optedIn()];
+  const rain = (await act(organizer, { action: 'suggest', name: 'Туршилт Бороо', category: null, members: [gone.id, stay.id] })) as { id: string };
+  await act(gone, { action: 'answer', suggestionId: rain.id, accept: true });
+  const own = await run((tx) => createTeam(tx, gone, id, { name: 'Туршилт Ганц', recruiting: false }));
+  assert.deepEqual(await act(stay, { action: 'answer', suggestionId: rain.id, accept: true }), { state: 'cancelled', reason: 'member_unavailable' });
+  assert.equal(await memberOf(stay), null);
+  assert.equal(await memberOf(gone), own.id);
   const duo = [optedIn(), optedIn()];
   const cloud = (await act(organizer, { action: 'suggest', name: 'Туршилт Үүл', category: null, members: duo.map((a) => a.id) })) as {
     id: string;

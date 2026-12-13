@@ -12,6 +12,9 @@ import { BuilderTeams, MentorTeams, OrgTeams } from './teams';
 import { MyTasks, TaskBoard } from './tasks';
 import { LogoBoard, SponsorLogos } from './sponsor-logos';
 import { BoothBoard, HardwareApp, HardwareOrg, ProjectSubmission } from './hardware';
+import { JudgeDesk } from './judge-desk';
+import { JudgingPanel } from './judging-admin';
+import { rubricLabels } from '@/lib/darkhan-judging';
 import Link from 'next/link';
 
 const base = '/api/v2/events/' + DARKHAN + '/';
@@ -566,108 +569,8 @@ function Mentor({ d, a }: { d: Data<'mentor'>; a: Actions }) {
   );
 }
 function Judge({ d, a }: { d: Data<'judge'>; a: Actions }) {
-  const [q, search] = useState('');
-  return (
-    <>
-      <p>
-        {d.work.length
-          ? 'Үнэлэх төсөл · ' + d.work.filter((w) => !w.lockedAt && !w.recusal).length
-          : 'Танд төсөл хуваарилаагүй.'}
-      </p>
-      <label>
-        Баг, төсөл эсвэл лангууны дугаар
-        <input type="search" onChange={(e) => search(e.target.value.toLowerCase())} />
-      </label>
-
-      {d.work
-        .filter((w) => [w.team, w.submission?.title, w.booth && booth(w.booth)].join(' ').toLowerCase().includes(q))
-        .map((w) => (
-          <article key={w.assignmentId}>
-            <h2>
-              {w.booth && booth(w.booth)} · {w.team}
-            </h2>
-            {!w.submission ? (
-              <p>Татгалзсан</p>
-            ) : (
-              <>
-                <h3>{w.submission.title}</h3>
-                <p className="whitespace-pre-wrap">{w.submission.summary}</p>
-                {w.lockedAt ? (
-                  <p>Үнэлгээ баталгаажсан</p>
-                ) : w.state !== 'open' ? (
-                  <p>Шүүлт хаалттай</p>
-                ) : (
-                  <>
-                    <details>
-                      <summary>Ашиг сонирхлын зөрчил мэдэгдэх</summary>
-                      <form
-                        onSubmit={submit((f) =>
-                          a.send('conflicts', { assignmentId: w.assignmentId, reason: value(f, 'reason') }, 'POST'),
-                        )}
-                      >
-                        <label>
-                          Шалтгаан
-                          <input name="reason" required />
-                        </label>
-                        <button type="submit">Шүүхээс татгалзах</button>
-                      </form>
-                    </details>
-                    <form
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        const f = new FormData(e.currentTarget);
-                        const finalize = (e.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'final';
-                        const values = Object.fromEntries(
-                          w.criteria
-                            .filter((c) => value(f, 'score-' + c.key) !== '')
-                            .map((c) => [c.key, Number(value(f, 'score-' + c.key))]),
-                        );
-                        if (finalize && (Object.keys(values).length !== w.criteria.length || !f.has('confirm')))
-                          return a.set('Бүх оноог оруулж, ашиг сонирхлын зөрчилгүйгээ батална уу.');
-                        a.send('judge-work', {
-                          assignmentId: w.assignmentId,
-                          values,
-                          note: value(f, 'note'),
-                          finalize,
-                        });
-                      }}
-                    >
-                      {w.criteria.map((c) => (
-                        <label key={c.key}>
-                          {c.label} · {c.weight}%
-                          <input
-                            type="number"
-                            inputMode="numeric"
-                            min={0}
-                            max={10}
-                            placeholder="0–10"
-                            name={'score-' + c.key}
-                            defaultValue={w.values?.[c.key]}
-                          />
-                        </label>
-                      ))}
-                      <label>
-                        Санал (заавал биш)
-                        <textarea name="note" defaultValue={w.note ?? ''} />
-                      </label>
-                      <label>
-                        <input type="checkbox" name="confirm" /> Ашиг сонирхлын зөрчилгүй
-                      </label>
-                      <button type="submit" className="secondary">
-                        Ноорог хадгалах
-                      </button>
-                      <button type="submit" value="final">
-                        Үнэлгээ батлах
-                      </button>
-                    </form>
-                  </>
-                )}
-              </>
-            )}
-          </article>
-        ))}
-    </>
-  );
+  // Judge desk (package `judging`): search, steppers, drafts, review → confirm, conflict categories.
+  return <JudgeDesk d={d} a={a} />;
 }
 function Organizer({ d, a, tab }: { d: Data<'org'>; a: Actions; tab: string }) {
   const [q, search] = useState('');
@@ -890,14 +793,14 @@ function Organizer({ d, a, tab }: { d: Data<'org'>; a: Actions; tab: string }) {
               Төсөл бүрт дор хаяж 3 хараат бус хүчинтэй үнэлгээ · Баталсан жин 20/25/15/25/15, нийт 100 оноо · Ашиг
               сонирхлын зөрчилтэй үнэлгээ тооцогдохгүй.
             </p>
-            {['Асуудал', 'Шийдэл', 'Шинэлэг байдал', 'Хэрэгжилт', 'Танилцуулга'].map((name, i) => (
+            {rubricLabels.map((name, i) => (
               <div className="grid grid-cols-[1fr_6rem] gap-2" key={i}>
                 <label>
                   Шалгуур
                   <input required name={'label' + i} defaultValue={name} />
                 </label>
                 <label>
-                  Жин %
+                  Дээд оноо
                   <input
                     type="number"
                     readOnly
@@ -957,6 +860,7 @@ function Organizer({ d, a, tab }: { d: Data<'org'>; a: Actions; tab: string }) {
                 )}
               </form>
             ))}
+        {d.round && <JudgingPanel key={d.round.id} roundId={d.round.id} mode="org" />}
       </>
     );
   const accepted = d.applications.filter((r) => r.status === 'accepted').length;
@@ -1029,10 +933,14 @@ function Admin({ d, a, tab }: { d: Data<'admin'>; a: Actions; tab: string }) {
   const [q, search] = useState('');
   if (tab === 'results')
     return d.round?.state === 'published' ? (
-      <a className="btn btn-dark" href={'/results/' + d.round.id}>
-        Дүн харуулах
-      </a>
+      <>
+        <a className="btn btn-dark" href={'/results/' + d.round.id}>
+          Дүн харуулах
+        </a>{' '}
+        <a className="btn" href="/stage/leaderboard">Тайзны дэлгэц</a>
+      </>
     ) : d.round?.state === 'open' ? (
+      <>
       <form
         onSubmit={submit(() =>
           a.send('rounds', { roundId: d.round.id, state: 'published', publicationApproved: true }),
@@ -1046,6 +954,8 @@ function Admin({ d, a, tab }: { d: Data<'admin'>; a: Actions; tab: string }) {
         </label>
         <button type="submit">Дүн нийтлэх</button>
       </form>
+      <JudgingPanel key={d.round.id} roundId={d.round.id} mode="admin" />
+      </>
     ) : (
       <p>Шүүлт нээгдээгүй.</p>
     );

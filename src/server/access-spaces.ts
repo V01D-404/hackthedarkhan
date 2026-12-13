@@ -54,7 +54,9 @@ export const SPACE_PERMISSIONS: Record<SpaceId, readonly string[]> = {
   judge: ['event.read', 'judging.score'],
   checkin: ['event.read', 'checkin.scan'],
   org: ['org.read', 'event.read', 'event.manage', 'judging.manage', 'mentor.manage', 'enrollment.manage', 'live.manage', 'community.moderate'],
-  admin: ['org.create', 'org.read', 'event.create', 'event.read', 'event.manage', 'role.manage', 'judging.manage', 'mentor.manage', 'enrollment.manage', 'live.manage', 'community.moderate'],
+  // Admin space = role management and result publication (os-judging publishes with role.manage) only;
+  // operations data stays in the organizer space (matches DARKHAN_ADMIN_PERMISSIONS in os-access).
+  admin: ['org.read', 'event.read', 'role.manage'],
 };
 
 /** True when a request in `space` may use something that belongs to one of `allowed`. */
@@ -78,20 +80,21 @@ export const RESOURCE_SPACES: Record<string, readonly SpaceId[]> = {
   'GET ticket': ['app'],
   'POST ticket': ['app'],
   'GET certificate': ['app'],
-  'PUT certificate': ['org', 'admin'],
+  'PUT certificate': ['org'],
   'POST check-in': ['checkin'],
   'GET judge-work': ['judge'],
   'PUT judge-work': ['judge'],
   'POST conflicts': ['judge'],
-  'GET applications': ['org', 'admin'],
-  'PUT applications': ['org', 'admin'],
-  'GET form': ['org', 'admin'],
-  'PUT form': ['org', 'admin'],
-  'GET live-operations': ['org', 'admin'],
-  'PUT live': ['org', 'admin'],
+  'GET applications': ['org'],
+  'PUT applications': ['org'],
+  'GET form': ['org'],
+  'PUT form': ['org'],
+  'GET live-operations': ['org'],
+  'PUT live': ['org'],
 };
 
-export const MANAGEMENT_SPACES: readonly SpaceId[] = ['org', 'admin'];
+/** Event operations (briefings, stock, schools, tasks, notices, logos …) belong to the organizer space only. */
+export const MANAGEMENT_SPACES: readonly SpaceId[] = ['org'];
 /**
  * Portal operations (`operate`) and the spaces they belong to. Badge/profile edits work in every space.
  * Actions added later and not listed here are refused only outside a space; their own checks still apply.

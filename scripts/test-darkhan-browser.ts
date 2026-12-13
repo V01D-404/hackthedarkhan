@@ -262,14 +262,21 @@ async function main() {
       await QRCode.toDataURL(token, { width: 480 }),
     );
     await save(scan, 'Камераар уншуулах');
+    await expect(scan.locator('#checkin-result')).toContainText('Ирц бүртгэгдлээ');
     await scan.locator('[name=token]').fill(token);
-    await save(scan, 'Бүртгэх');
-    await expect(scan.getByRole('status').first()).toContainText('өмнө');
+    await save(scan, 'Ирц бүртгэх');
+    await expect(scan.locator('#checkin-result')).toContainText('өмнө');
     await scan.getByRole('radio', { name: 'Гарах' }).click();
     await scan.locator('[name=token]').fill(token);
-    await save(scan, 'Бүртгэх');
-    await expect(scan.getByRole('status').first()).toContainText('Гарсныг бүртгэлээ');
+    await save(scan, 'Гарсныг бүртгэх');
+    await expect(scan.locator('#checkin-result')).toContainText('Гарсныг бүртгэлээ');
+    await expect(scan.locator('#checkin-result')).toContainText('Насанд хүрээгүй');
     await scan.getByRole('radio', { name: 'Ирэх' }).click();
+    await scan.locator('[name=token]').fill(token);
+    await save(scan, 'Ирц бүртгэх');
+    await expect(scan.locator('#checkin-result')).toContainText('Дахин орлоо');
+    await expect(scan.getByText('Миний сүүлийн уншуулалт')).toBeVisible();
+    await fit(scan);
     await click(p, 'Тоног төхөөрөмж');
     await save(p, 'Багтаа захиалах');
     await p.locator('nav a').getByText('Төсөл илгээх').click();
@@ -293,8 +300,9 @@ async function main() {
       const j = await open(3 + i);
       await j.locator('input[type=search]').fill(i === 1 ? '1' : i === 2 ? 'booth-1' : 'Нарны гэрэл');
       for (const field of await j.locator('input[type=number]').all()) await field.fill('8');
+      await click(j, 'Үнэлгээ шалгах'); // review summary (package `judging`), then confirm locks the evaluation
       await j.locator('input[type=checkbox]').check();
-      await save(j, 'Үнэлгээ батлах');
+      await save(j, 'Батлаад түгжих');
       await fit(j);
     }
     const admin = await open(7);
