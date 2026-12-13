@@ -622,7 +622,7 @@ export const TUTORIALS: Tutorial[] = [
         title: l('Лангуунд үзэж оноо өгөх', 'Score at the booth'),
         where: l('Шалгуурын талбарууд', 'Criteria fields'),
         labels: ['Асуудал · 20%', 'Шийдэл · 25%', 'Шинэлэг байдал · 15%', 'Хэрэгжилт · 25%', 'Танилцуулга · 15%', 'Санал (заавал биш)'],
-        body: l('Шалгуур бүрд 0–10 оноо. Жингээр 100 онооны дүн болно. Санал заавал биш.', 'Give 0–10 per criterion; weights turn it into a 100-point score. Comments are optional.'),
+        body: l('Шалгуур бүрд 0–10 оноог товшиж эсвэл гараас оруулна. «Миний оноо» хэсэгт жигнэсэн нийлбэрийг 100 оноогоор харуулна. Санал заавал биш.', 'Tap or type 0–10 for each criterion. «Миний оноо» shows the weighted total out of 100. Comments are optional.'),
         expect: l('Талбар бүрд тоо орсон.', 'Every field holds a number.'),
       },
       {

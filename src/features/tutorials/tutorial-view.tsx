@@ -2,6 +2,8 @@
 
 // One role tutorial. `?step=N` switches to the recording mode: one step at a time, large, with
 // previous/next controls (buttons and ← → keys). Without the query every step is listed.
+import { LessonFilm } from './lesson-film';
+import { SoundSwitch, sound } from '@/components/motion/sound';
 import { ArrowLeft, ArrowRight, ListOrdered, Play } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -31,8 +33,11 @@ function RoutedTutorial({ tutorial }: { tutorial: Tutorial }) {
   const total = tutorial.steps.length;
   const step = parseStep(params.get('step'), total);
   const go = useCallback(
-    (n: number | null) => router.replace(n == null ? pathname : `${pathname}?step=${n}`, { scroll: false }),
-    [pathname, router],
+    (n: number | null) => {
+      sound(n && n > (step ?? 0) ? 'next' : 'back');
+      router.replace(n == null ? pathname : `${pathname}?step=${n}`, { scroll: false });
+    },
+    [pathname, router, step],
   );
 
   // Move focus to the shown step so keyboard and screen-reader users follow the change.
@@ -100,6 +105,7 @@ function TutorialLayout({ tutorial: tu, step, go }: { tutorial: Tutorial; step: 
       </section>
 
       <ClosedNotice />
+      {step == null && <LessonFilm tutorial={tu} />}
 
       <div className={cx(TUT_WIDE, 'grid gap-10 py-12 lg:grid-cols-12 lg:gap-12 lg:py-16')}>
         <aside className="space-y-8 lg:col-span-4 lg:self-start" aria-label={t('Товч мэдээлэл', 'Summary')}>
@@ -151,6 +157,7 @@ function TutorialLayout({ tutorial: tu, step, go }: { tutorial: Tutorial; step: 
                 <p className="font-display text-2xl leading-none font-extrabold tabular-nums" aria-live="polite">
                   {t('Алхам', 'Step')} {step} / {total}
                 </p>
+                <SoundSwitch label={t('Дуу', 'Sound')} />
                 <div className="flex flex-wrap gap-2">
                   <button type="button" className="btn btn-outline btn-sm" disabled={step <= 1} onClick={() => go(step - 1)}>
                     <ArrowLeft aria-hidden className="size-4" /> {t('Өмнөх алхам', 'Previous step')}
@@ -257,7 +264,7 @@ function StepItem({ step: s, n, focused, onSolo }: { step: TutorialStep; n: numb
       id={`step-${n}`}
       tabIndex={-1}
       aria-current={focused ? 'step' : undefined}
-      className={cx('scroll-mt-40 border-b border-charcoal py-8 outline-none', focused && 'mt-4 border-2 border-charcoal bg-paper px-4 sm:px-6')}
+      className={cx('scroll-mt-40 border-b border-charcoal py-8 outline-none', focused && 'tutorial-frame mt-4 border-2 border-charcoal bg-paper px-4 sm:px-6')}
     >
       <div className="grid grid-cols-[3.25rem_minmax(0,1fr)] gap-x-3 sm:grid-cols-[5.5rem_minmax(0,1fr)] sm:gap-x-5">
         <span aria-hidden className={cx('font-display leading-none font-extrabold tabular-nums', focused ? 'text-[clamp(3rem,7vw,5.5rem)] text-orange-ink' : 'text-[clamp(2.5rem,5vw,4.5rem)]')}>
