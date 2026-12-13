@@ -3,6 +3,7 @@ import { and, asc, count, countDistinct, eq, inArray, isNotNull, isNull, sql } f
 import { DARKHAN } from '@/lib/darkhan';
 import { enrollmentEnabled } from '../access-policy';
 import { getDb, schema as s, type Tx } from '../db/client';
+import { eligibleJudge, finalists } from '../os-judging';
 import { approvedEvent } from '../os-enrollment';
 import { DEFAULT_SCHOOL_LIMIT, DEFAULT_TEAM_LIMIT, MENTOR_SEATS, MENTOR_TEAM_CAP, MIN_VALID_SCORES, TIMEZONE } from './facts';
 
@@ -180,7 +181,7 @@ export async function operationsSummary() {
       .select({ total: count(), done: sql<number>`count(*) filter (where ${s.osChecklist.done})` })
       .from(s.osChecklist)
       .where(eq(s.osChecklist.eventId, DARKHAN));
-    const teams = n(await tx.select({ n: count() }).from(s.osTeams).where(eq(s.osTeams.eventId, DARKHAN)));
+    const teams = n(await tx.select({ n: count() }).from(s.osTeams).where(and(eq(s.osTeams.eventId, DARKHAN), isNotNull(s.osTeams.captainId))));
     const booths = n(
       await tx.select({ n: count() }).from(s.osProjects).where(and(eq(s.osProjects.eventId, DARKHAN), isNotNull(s.osProjects.booth))),
     );
@@ -195,6 +196,7 @@ export async function operationsSummary() {
               inArray(s.osAssignments.roundId, rounds.map((r) => r.id)),
               isNotNull(s.osAssignments.lockedAt),
               isNull(s.osAssignments.recusal),
+              eligibleJudge(tx, DARKHAN),
             ),
           )
           .groupBy(s.osAssignments.roundId)
@@ -225,7 +227,7 @@ export async function teamCoverageSummary() {
         .select({ n: count() })
         .from(s.osTeams)
         .leftJoin(g, and(eq(g.eventId, s.osTeams.eventId), eq(g.teamId, s.osTeams.id)))
-        .where(and(eq(s.osTeams.eventId, DARKHAN), isNull(g.teamId))),
+        .where(and(eq(s.osTeams.eventId, DARKHAN), isNotNull(s.osTeams.captainId), isNull(g.teamId))),
     );
     // Active mentors: seated in the 20-slot intake and holding the event mentor grant.
     const active = await tx
@@ -255,21 +257,23 @@ export async function teamCoverageSummary() {
     }
     const submitted = await submittedProjects(tx);
     const rounds = await darkhanRounds(tx);
+    const finalProjects = rounds.some(r => r.stage === 'final')
+      ? (await finalists(tx, DARKHAN) ?? []).map(project => project.projectId) : [];
     const judging = [];
     for (const r of rounds) {
       const a = s.osAssignments;
       const rows = await tx
         .select({
           project: a.projectId,
-          valid: sql<number>`count(*) filter (where ${a.lockedAt} is not null and ${a.recusal} is null and ${a.values} is not null)`,
+          valid: sql<number>`count(*) filter (where ${a.lockedAt} is not null and ${a.recusal} is null and ${a.values} is not null and ${eligibleJudge(tx, DARKHAN)})`,
           recusals: sql<number>`count(*) filter (where ${a.recusal} is not null)`,
         })
         .from(a)
         .where(eq(a.roundId, r.id))
         .groupBy(a.projectId);
       const required = Math.max(MIN_VALID_SCORES, r.minimum);
-      // EXPO covers every submitted project; a final round covers the projects placed on its panel.
-      const scope = new Set(r.stage === 'expo' ? submitted : rows.map((x) => x.project));
+      // EXPO covers every submitted project; unassigned finalists also need coverage.
+      const scope = new Set(r.stage === 'expo' ? submitted : finalProjects);
       const covered = rows.filter((x) => scope.has(x.project) && Number(x.valid) >= required).length;
       judging.push({
         name: r.name,
@@ -283,7 +287,7 @@ export async function teamCoverageSummary() {
       });
     }
     return {
-      teams: { total: n(await tx.select({ n: countDistinct(s.osTeams.id) }).from(s.osTeams).where(eq(s.osTeams.eventId, DARKHAN))), withoutMentor: teamsWithoutMentor },
+      teams: { total: n(await tx.select({ n: countDistinct(s.osTeams.id) }).from(s.osTeams).where(and(eq(s.osTeams.eventId, DARKHAN), isNotNull(s.osTeams.captainId)))), withoutMentor: teamsWithoutMentor },
       mentors: { active: active.length, cap: MENTOR_TEAM_CAP, load },
       judging,
       asOf: new Date().toISOString(),

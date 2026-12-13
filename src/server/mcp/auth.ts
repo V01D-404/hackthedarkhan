@@ -1,6 +1,6 @@
 // Staff bearer tokens for the protected HTD MCP tools. Only the SHA-256 hash is stored; the token is shown once.
 // Every protected call re-checks the token, the account and the current event grant in the database.
-import { and, asc, count, eq, gt, isNull } from 'drizzle-orm';
+import { and, desc, count, eq, gt, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import { DARKHAN } from '@/lib/darkhan';
 import { l } from '@/lib/i18n/core';
@@ -116,7 +116,10 @@ async function requireMcpStaff(tx: Tx, actor: Actor) {
 /** Own tokens only, never the hash. */
 export async function listMcpTokens(tx: Tx, actor: Actor) {
   await requireMcpStaff(tx, actor);
-  return tx.select(tokenColumns).from(s.osMcpTokens).where(own(actor)).orderBy(asc(s.osMcpTokens.createdAt)).limit(50);
+  // Keep every revocable token visible even after more than 50 rotations.
+  const active = and(isNull(s.osMcpTokens.revokedAt), gt(s.osMcpTokens.expiresAt, new Date()))!;
+  return tx.select(tokenColumns).from(s.osMcpTokens).where(own(actor))
+    .orderBy(desc(active), desc(s.osMcpTokens.createdAt)).limit(50);
 }
 
 /** Caller must hold the exclusive account lock (withActor with the caller as target) so the cap holds under concurrency. */

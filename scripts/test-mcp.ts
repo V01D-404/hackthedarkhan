@@ -186,6 +186,15 @@ async function main() {
   };
   const future = new Date(Date.now() + 86_400_000);
   const expired = await insertRaw(organizer.id, new Date(Date.now() - 1000));
+  await check('active tokens remain visible after fifty rotations', async () => {
+    await db.insert(s.osMcpTokens).values(Array.from({ length: 51 }, () => ({
+      eventId: id, userId: organizer.id, hash: hashMcpToken(newMcpToken()), label: 'old', expiresAt: new Date(0),
+    })));
+    const tokens = await run(tx => listMcpTokens(tx, orgActor));
+    assert.equal(tokens.length, 50);
+    assert(tokens.slice(0,5).every(t => !t.revokedAt && t.expiresAt > new Date()));
+    assert(tokens.some(t => t.id === valid.id));
+  });
   const outsiderToken = await insertRaw(outsider.id, future);
   const noTotpToken = await insertRaw(noTotp.id, future);
   const unverifiedToken = await insertRaw(unverified.id, future);
@@ -322,9 +331,20 @@ async function main() {
       asOf: undefined,
     });
   });
+  await check('suspended judges do not count toward coverage', async () => {
+    const connected = await memoryClient(valid.token);
+    await db.update(s.users).set({ disabledAt: new Date() }).where(eq(s.users.id, judges[0].id));
+    const cov = await call(connected, 'get_team_coverage_summary');
+    const ops = await call(connected, 'get_operations_summary');
+    assert.equal((cov.structuredContent as { judging: {projectsBelowMinimum: number}[] }).judging[0].projectsBelowMinimum, 1);
+    assert.equal((ops.structuredContent as { judgingRounds: {finalizedEvaluations: number}[] }).judgingRounds[0].finalizedEvaluations, 2);
+    await db.update(s.users).set({ disabledAt: null }).where(eq(s.users.id, judges[0].id));
+  });
   await check('organizer token stops working when the grant is removed', async () => {
+    const connected = await memoryClient(valid.token);
+    assert(!(await call(connected, 'get_operations_summary')).isError);
     await db.delete(s.scopedRoleGrants).where(and(eq(s.scopedRoleGrants.userId, organizer.id), eq(s.scopedRoleGrants.role, 'organizer')));
-    await denied(await memoryClient(valid.token), 'grant removed');
+    await denied(connected, 'grant removed on existing connection');
     await db.insert(s.scopedRoleGrants).values({ userId: organizer.id, role: 'organizer', eventId: id });
   });
   await check('registration reports open only when every gate is open', async () => {

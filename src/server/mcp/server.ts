@@ -117,8 +117,7 @@ export function createHtdMcpServer(ctx: McpContext) {
         'HACK THE DARKHAN 2027 арга хэмжээний нийтийн мэдээлэл ба ажилтны нэгтгэсэн тоо. Read-only public event facts and staff-only aggregates. Never infer that registration is open unless get_event_info says status "open".',
     },
   );
-  let staff: Promise<boolean> | undefined;
-  const isStaff = () => (staff ??= verifyMcpToken(ctx.bearer).then((r) => !!r));
+  const isStaff = async () => !!(await verifyMcpToken(ctx.bearer));
 
   server.registerTool(
     'get_event_info',
