@@ -168,8 +168,8 @@ export const TUTORIALS: Tutorial[] = [
       {
         title: l('1/4 · Үндсэн мэдээлэл', '1/4 · Basic details'),
         where: l('Маягтын 1-р алхам', 'Form step 1'),
-        labels: ['Үндсэн мэдээлэл', 'Нэр', 'Сургууль', 'Нас', '18 хүрээгүй', 'Дараах'],
-        body: l('Нэр, сургуулийн бүтэн нэрээ бичиж, «Нас» хэсэгт «18 хүрээгүй»-г сонгоно. Подволкны хэмжээ, Discord нэр заавал биш.', 'Enter your name and full school name, and pick «18 хүрээгүй» under «Нас». T-shirt size and Discord name are optional.'),
+        labels: ['Үндсэн мэдээлэл', 'Нэр', 'Сургууль', 'Батлагдсан жагсаалтаас сонгоно уу', 'Нас', '18 хүрээгүй', 'Дараах'],
+        body: l('Нэрээ бичиж, сургуулиа батлагдсан жагсаалтаас сонгоно. «Нас» хэсэгт «18 хүрээгүй»-г сонгоно. Подволкны хэмжээ, Discord нэр заавал биш.', 'Enter your name and pick your school from the approved list. Pick «18 хүрээгүй» under «Нас». T-shirt size and Discord name are optional.'),
         expect: l('«Дараах» дарахад «2/4 · Ур чадвар ба миний танилцуулга» нээгдэнэ.', '«Дараах» moves you to «2/4 · Ур чадвар ба миний танилцуулга».'),
       },
       {
@@ -205,11 +205,11 @@ export const TUTORIALS: Tutorial[] = [
         where: l('«Бүртгэл» · «Нэвтрэх тасалбар»', '«Бүртгэл» · «Нэвтрэх тасалбар»'),
         labels: ['Нэвтрэх тасалбар', 'QR код авах', 'Ирц бүртгэгдсэн'],
         body: l('«Нэвтрэх тасалбар» доорх «QR код авах»-ыг дарна. Арга хэмжээний өдөр ирцийн ажилтанд үзүүлнэ. Тасалбараа бусдад бүү дамжуул.', 'Press «QR код авах» under «Нэвтрэх тасалбар». Show it to check-in staff on the day. Never pass it on.'),
-        expect: l('QR зураг ба HTD-XXXX-XXXX-XXXX хэлбэрийн код гарна. Ирц авсны дараа «Ирц бүртгэгдсэн» гэж харагдана.', 'A QR image and an HTD-XXXX-XXXX-XXXX code appear. After check-in it reads «Ирц бүртгэгдсэн».'),
+        expect: l('QR зураг ба HTD-XXXX-XXXX-XXXX хэлбэрийн код гарна. Ирц авсны дараа «Ирц бүртгэгдсэн», гарахад «Гарсан нь бүртгэгдсэн» гэж харагдана.', 'A QR image and an HTD-XXXX-XXXX-XXXX code appear. After check-in it reads «Ирц бүртгэгдсэн»; after leaving, «Гарсан нь бүртгэгдсэн».'),
       },
     ],
     pitfalls: [
-      { title: l('Насанд хүрсэн хүн Builder болохгүй', 'Adults cannot register as builders'), body: l('«Нас» хэсэгт «18 ба түүнээс дээш» сонгосон хүсэлтийг оролцогчийн суудалд батлахгүй. Насанд хүрэгчид ментороор хүсэлт гаргана.', 'Requests marked «18 ба түүнээс дээш» are never admitted to a builder seat. Adults apply as mentors.') },
+      { title: l('Насанд хүрсэн хүн Builder болохгүй', 'Adults cannot register as builders'), body: l('«Нас» хэсэгт «18 ба түүнээс дээш» сонговол маягт үргэлжлэхгүй: «Builder-ээр зөвхөн 18 нас хүрээгүй ерөнхий боловсролын сургуулийн сурагч бүртгүүлнэ. Насанд хүрсэн бол менторын хүсэлт гаргана уу.»', 'Choosing «18 ба түүнээс дээш» stops the form with «Builder-ээр зөвхөн 18 нас хүрээгүй ерөнхий боловсролын сургуулийн сурагч бүртгүүлнэ. Насанд хүрсэн бол менторын хүсэлт гаргана уу.» Adults apply as mentors.') },
       { title: l('Сургуулийн 9 дэх сурагч', 'The 9th student from one school'), body: l('Нэг сургуулиас 8 хүртэл сурагч батлагдана. 9 дэх сурагч хүлээлгийн жагсаалтад орж «Хүлээлгийн жагсаалтад орлоо» гэж харагдана.', 'At most 8 students per school are admitted. The 9th is waitlisted and sees «Хүлээлгийн жагсаалтад орлоо».') },
       { title: l('150 суудал дүүрсэн', 'All 150 seats are taken'), body: l('Шинэ хүсэлт хүлээлгийн жагсаалтад орно. Дахин бүү илгээ — дарааллын дугаар хадгалагдана.', 'New requests go to the waitlist. Do not resend — your queue number is kept.') },
       { title: l('Сургууль шаардлага хангахгүй', 'School not eligible'), body: l('Зөвхөн зөвшөөрөгдсөн орон нутгийн ерөнхий боловсролын сургуулийн сурагч оролцоно. Сургуулийнхаа нэрийг бүтэн, зөв бичнэ.', 'Only students of approved local general-education schools take part. Write your school’s full, correct name.') },
@@ -702,7 +702,7 @@ export const TUTORIALS: Tutorial[] = [
         labels: [],
         code: ['claude mcp add --transport http htd https://<сайтын-хаяг>/api/mcp'],
         body: l('Claude Code-д дээрх тушаалыг ажиллуулна. Claude апп дээр custom connector нэмж мөн URL-ыг оруулна. OAuth бэлэн болтол нийтийн хэрэгсэл л ажиллана.', 'In Claude Code run the command above. In the Claude app add a custom connector with the same URL. Until OAuth ships only public tools work.'),
-        expect: l('«Бүртгэл нээлттэй юу?» гэж асуухад get_event_info дуудагдаж, хаалттай гэж хариулна.', 'Asking “Is registration open?” calls get_event_info and answers that it is closed.'),
+        expect: l('“Бүртгэл нээлттэй юу?” гэж асуухад get_event_info дуудагдаж, хаалттай гэж хариулна.', 'Asking “Is registration open?” calls get_event_info and answers that it is closed.'),
       },
       {
         title: l('ChatGPT-д холбох', 'Connect ChatGPT'),
