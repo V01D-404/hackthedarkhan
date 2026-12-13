@@ -1,4 +1,5 @@
-// GET /api/export/{registrations|schools|budget|expenses|funding|sponsors} — organizer CSV reports.
+// GET /api/export/{registrations|schools|sponsors} — organizer CSV reports. Budget/expense/funding exports were
+// removed with the finance screens (orgops); the rows stay in the database.
 // Restricted fields (health, dietary, emergency, guardian contact, phone) are never exported here.
 import { NextResponse } from 'next/server';
 import { audit } from '@/server/audit';
@@ -28,9 +29,6 @@ export const GET = handle(async (_req, ctx: { params: Promise<{ kind: string }> 
   const sets: Record<string, [Record<string, unknown>[], string[]]> = {
     registrations: [o.registrations, ['displayName', 'legalName', 'status', 'band', 'track', 'education', 'organization', 'grade', 'province', 'city', 'travel', 'travelHelp', 'tshirtSize', 'food', 'media', 'expo', 'dayMatching']],
     schools: [o.schools as unknown as Record<string, unknown>[], ['name', 'kind', 'city', 'status', 'note']],
-    budget: [o.budget as unknown as Record<string, unknown>[], ['department', 'item', 'plannedMnt', 'approved', 'note']],
-    expenses: [o.expenses as unknown as Record<string, unknown>[], ['department', 'description', 'amountMnt', 'spentOn', 'receiptRef']],
-    funding: [o.funding as unknown as Record<string, unknown>[], ['source', 'kind', 'status', 'amountMnt', 'note']],
     sponsors: [o.sponsors as unknown as Record<string, unknown>[], ['name', 'tier', 'status', 'publicVisible', 'pledgedMnt', 'inKind', 'booth']],
   };
   const set = sets[kind];

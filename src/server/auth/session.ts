@@ -5,8 +5,11 @@ import { getDb, schema } from '../db/client';
 import type { Role } from '../db/schema';
 import { isOwnerEmail, mfaRequired, staffAllowed } from '../access-policy';
 import { env } from '../env';
-import { LOGIN_HOST, canEnterWorkspace, portalRoutingEnabled, workspaceHost } from '../portal-hosts';
+import { LOGIN_HOST, portalRoutingEnabled, workspaceHost } from '../portal-hosts';
 import { forbidden, unauthorized } from '../http';
+import { admits } from '../darkhan-access';
+import { spaceForHost, type HostSpace } from '../access-spaces';
+import { portal } from '@/lib/darkhan';
 import { hashToken, newToken } from './password';
 
 export const SESSION_COOKIE = 'htd_session';
@@ -24,6 +27,8 @@ export interface SessionUser {
   mfa: { enabled: boolean; passed: boolean; staffPending: boolean };
   sessionId: string | null;
   isOwner?: boolean;
+  /** Event-portal host isolation (access-spaces.ts). Set only when portal routing is on. */
+  space?: HostSpace;
 }
 
 const STAFF: Role[] = ['crew', 'judge', 'organizer', 'admin'];
@@ -142,19 +147,24 @@ export async function captureUserReader(): Promise<() => Promise<SessionUser | n
       const workspace = await workspaceSession(host, token);
       if (!workspace) return null;
       const user = await loadUser(workspace.userId, workspace);
-      return user && canEnterWorkspace(host, user) ? user : null;
+      return user?.emailVerified && !user.mfa.staffPending && await admits(user, host)
+        ? (portal ? { ...user, space: spaceForHost(host) } : user)
+        : null;
     };
   }
   const token = jar.get(await sessionCookieName())?.value;
   if (!token) return async () => null;
   const hash = hashToken(token);
+  // A routed event portal answers no space's data on login., www. or any other host without a space.
+  const space = portal && portalRoutingEnabled() ? null : undefined;
   return async () => {
     const db = await getDb();
     const [s] = await db
       .select({ id: schema.sessions.id, userId: schema.sessions.userId, mfaAt: schema.sessions.mfaAt })
       .from(schema.sessions)
       .where(and(eq(schema.sessions.tokenHash, hash), gt(schema.sessions.expiresAt, new Date())));
-    return s ? loadUser(s.userId, s) : null;
+    const user = s ? await loadUser(s.userId, s) : null;
+    return user && space !== undefined ? { ...user, space } : user;
   };
 }
 

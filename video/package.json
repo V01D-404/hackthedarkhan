@@ -1,0 +1,30 @@
+{
+  "name": "htd-video",
+  "private": true,
+  "version": "0.1.0",
+  "description": "HACK THE DARKHAN tutorial production pipeline (recording, narration, subtitles, Remotion render). Separate from the app build.",
+  "scripts": {
+    "seed": "tsx record/run.ts --seed-only",
+    "record": "tsx record/run.ts",
+    "narrate": "tsx tts/elevenlabs.ts",
+    "subtitles": "tsx subtitles/build.ts",
+    "render": "tsx render/render.ts",
+    "studio": "remotion studio remotion/index.ts",
+    "smoke": "tsx smoke/smoke.ts",
+    "test": "node --import tsx --test test/math.test.ts test/subtitles.test.ts test/configs.test.ts",
+    "test:seed": "tsx test/seed-db.ts",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@remotion/bundler": "^4.0.549",
+    "@remotion/cli": "^4.0.549",
+    "@remotion/media-utils": "^4.0.549",
+    "@remotion/renderer": "^4.0.549",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "remotion": "^4.0.549"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.15"
+  }
+}

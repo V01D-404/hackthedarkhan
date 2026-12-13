@@ -99,7 +99,7 @@ export const JOURNEY: { n: string; title: L; text: L }[] = [
   { n: '01', title: l('Өргөдөл', 'Apply'), text: l('Ур чадвар, сонирхол, чиглэлээ сонгоно. Туршлага шаардахгүй.', 'Pick your skills, interests and track. No experience required.') },
   { n: '02', title: l('Баг', 'Team'), text: l('4 хүртэлх гишүүнтэй баг. Ур чадвараа нөхөх хүмүүстэйгээ сайн дураараа нэгдэнэ.', 'Teams of up to 4. Join people whose skills complement yours — by choice.') },
   { n: '03', title: l('QR check-in', 'QR check-in'), text: l('Тасалбараа уншуулж, бэйж, футболкоо авна.', 'Scan your ticket, collect your badge and T-shirt.') },
-  { n: '04', title: l('Бүтээх', 'Build'), text: l('12 цагийн дотор ментор, maker zone, тоног төхөөрөмжтэй бүтээнэ.', 'Build within 12 hours with mentors, a maker zone and equipment.') },
+  { n: '04', title: l('Бүтээх', 'Build'), text: l('15 цагийн дотор ментор, maker zone, тоног төхөөрөмжтэй бүтээнэ.', 'Build within 15 hours with mentors, a maker zone and equipment.') },
   { n: '05', title: l('Илгээх', 'Submit'), text: l('Код эсвэл биет прототип — нотолгоогоо тайлбарлан илгээнэ.', 'Code or a physical prototype — submit it with your evidence.') },
   { n: '06', title: l('Экспо ба шүүлт', 'Expo & judging'), text: l('Хүн шүүгчид 100 онооны нэг шалгуураар үнэлнэ.', 'Human judges score everything on one 100-point rubric.') },
 ];
@@ -238,8 +238,8 @@ export const FAQ: FaqItem[] = [
   {
     q: l('Хэзээ, хаана болох вэ?', 'When and where is it?'),
     a: l(
-      'Дархан хотод 2027 оны 1-р сард зохион байгуулахаар төлөвлөж байна. Яг өдөр, байршил албан ёсны зөвшөөрөл, танхимын баталгаажуулалтын дараа зарлагдана.',
-      'It is planned for Darkhan in January 2027. The exact date and venue will be announced after official permission and venue confirmation.',
+      'Дархан хотод 2027 оны 3-р сарын 13-нд зохион байгуулахаар төлөвлөж байна. Өдөр, байршил албан ёсны зөвшөөрөл, танхимын баталгаажуулалтын дараа зарлагдана.',
+      'It is planned for Darkhan on 13 March 2027. The date and venue will be confirmed after official permission and venue confirmation.',
     ),
     status: 'pending',
   },
@@ -306,8 +306,8 @@ export const FAQ: FaqItem[] = [
   {
     q: l('Хоол, хонох газар байх уу?', 'Will there be meals and accommodation?'),
     a: l(
-      'Хонох хөтөлбөр байхгүй (08:00–20:00 орчим, санал). Хоол санхүүжилтээс хамаарна. Зорчих, буудлын зардлыг тусгай санхүүжилтгүйгээр амлахгүй.',
-      'There is no overnight programme (about 08:00–20:00, proposed). Meals depend on funding. Travel and hotel costs will not be promised without dedicated funding.',
+      'Хонох хөтөлбөр байхгүй (07:00–22:00, санал). Хоол санхүүжилтээс хамаарна. Зорчих, буудлын зардлыг тусгай санхүүжилтгүйгээр амлахгүй.',
+      'There is no overnight programme (07:00–22:00, proposed). Meals depend on funding. Travel and hotel costs will not be promised without dedicated funding.',
     ),
     status: 'pending',
   },

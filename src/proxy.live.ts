@@ -5,7 +5,13 @@ const redirect = (host: string, path: string, status = 307) =>
   NextResponse.redirect(new URL(path, 'https://' + host), { status, headers: { 'cache-control': 'no-store' } });
 
 export function proxy(request: NextRequest) {
-  if (!portalRoutingEnabled()) return NextResponse.next();
+  const eventMode = process.env.NEXT_PUBLIC_HTD_2027 === '1';
+  const entry = /^\/(apply|workspace|builder|mentor|judge|checkin|organizer|admin)(\/|$)/.test(request.nextUrl.pathname)
+    && request.nextUrl.pathname !== '/apply/reference';
+  if (!portalRoutingEnabled()) {
+    if (eventMode && entry && request.method === 'GET') return NextResponse.redirect(new URL('/event', request.url));
+    return NextResponse.next();
+  }
   const host = request.headers.get('host')?.toLowerCase() ?? '';
   if (!portalHostAllowed(host, [process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL])) {
     return new NextResponse(null, { status: 421, headers: { 'cache-control': 'no-store' } });
@@ -21,10 +27,10 @@ export function proxy(request: NextRequest) {
     target.search = search;
     return NextResponse.redirect(target, { status: 307, headers: { 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } });
   }
-  if (host === ORG_COMPAT_HOST) {
+  if (host === (eventMode ? ORGANIZATION_HOST : ORG_COMPAT_HOST)) {
     if (!safeMethod) return new NextResponse(null, { status: 404, headers: { 'cache-control': 'no-store' } });
     // Set fields separately so a request path cannot replace the destination authority.
-    const target = new URL('https://' + ORGANIZATION_HOST);
+    const target = new URL('https://' + (eventMode ? ORG_COMPAT_HOST : ORGANIZATION_HOST));
     target.pathname = pathname;
     target.search = search;
     return NextResponse.redirect(target, 308);
@@ -39,13 +45,15 @@ export function proxy(request: NextRequest) {
   if (safeMethod && host === LOGIN_HOST && (pathname === '/builder' || pathname === '/workspace')) {
     return redirect(host, '/api/sso/home');
   }
+  if (eventMode && safeMethod && entry && (workspaceHost(host) || host === WWW_HOST || host === 'hackthedarkhan.xyz')) return redirect(host, '/event');
   if (host === API_HOST || host === STATUS_HOST) {
     const path = host === API_HOST ? '/v1/health' : '/';
-    if (!safeMethod || pathname !== path) {
+    const incidentHistory = eventMode && host === STATUS_HOST && pathname === '/incidents';
+    if (!safeMethod || (pathname !== path && !incidentHistory)) {
       return new NextResponse(null, { status: 404, headers: { 'cache-control': 'no-store' } });
     }
     const target = request.nextUrl.clone();
-    target.pathname = '/api/v1/health';
+    target.pathname = incidentHistory ? '/api/v2/status' : '/api/v1/health';
     target.search = '';
     return NextResponse.rewrite(target);
   }
@@ -61,11 +69,16 @@ export function proxy(request: NextRequest) {
     if (pathname === '/register' || pathname.startsWith('/register/')) {
       return new NextResponse(null, { status: 404, headers: { 'cache-control': 'no-store' } });
     }
+    // Event role hosts serve only their own space. The legacy platform APIs authorize by global account roles,
+    // not by the host's space, so they never answer there.
+    if (eventMode && /^\/api\/(?:ops\/(?!public(?:\/|$))|actions(?:\/|$)|export\/|admin\/)/.test(pathname)) {
+      return new NextResponse(null, { status: 404, headers: { 'cache-control': 'no-store' } });
+    }
     if (safeMethod && host === 'admin.hackthedarkhan.xyz' && pathname === '/admin') return redirect(host, WORKSPACES[host]);
     if (safeMethod && pathname === '/login') return redirect(host, '/api/sso/start');
     // Avoid rendering a private workspace frame for a browser without a session.
     // The server validates the cookie, role and MFA independently on every read.
-    if (safeMethod && (pathname === WORKSPACES[host] || pathname.startsWith(WORKSPACES[host] + '/'))
+    if (!eventMode && safeMethod && (pathname === WORKSPACES[host] || pathname.startsWith(WORKSPACES[host] + '/'))
       && !request.cookies.has('__Host-htd_workspace')) return redirect(host, '/api/sso/start');
 
     if (['/api/auth/login', '/api/auth/register', '/api/auth/verify', '/api/auth/google', '/api/auth/google-callback',
@@ -75,9 +88,10 @@ export function proxy(request: NextRequest) {
     }
   }
   if (safeMethod && pathname === '/') {
-    if (host === LIVE_HOST) return redirect(host, '/stage');
+    // `/results` has no index page; the event's live host opens the stage leaderboard.
+    if (host === LIVE_HOST) return redirect(host, eventMode ? '/stage/leaderboard' : '/stage');
     if (host === LOGIN_HOST) return redirect(host, '/login');
-    if (workspaceHost(host)) return redirect(host, WORKSPACES[host]);
+    if (workspaceHost(host)) return redirect(host, eventMode ? '/event' : WORKSPACES[host]);
   }
   return NextResponse.next();
 }

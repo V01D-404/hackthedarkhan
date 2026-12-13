@@ -9,7 +9,7 @@ import { useDemo } from '@/lib/demo/store';
 import { useLang } from '@/lib/i18n/lang';
 import { OpsState, Tabs, useOps, useRun } from '@/features/ops/kit';
 import { CommunityTab } from './community';
-import { FinanceTab, PartnersTab } from './partners-finance';
+import { PartnersTab } from './partners-finance';
 import { JudgingTab } from './judging';
 import { MatchingTab } from './matching';
 import { OperationsTab } from './operations';
@@ -18,7 +18,7 @@ import { EvidenceReview } from './evidence-review';
 import { PeopleTab } from './people';
 import { SettingsTab } from './settings';
 
-type TabId = 'matching' | 'accounts' | 'people' | 'judging' | 'ops' | 'partners' | 'finance' | 'community' | 'settings';
+type TabId = 'matching' | 'accounts' | 'people' | 'judging' | 'ops' | 'partners' | 'community' | 'settings';
 
 export function ControlCenter() {
   const { t } = useLang();
@@ -47,7 +47,6 @@ function Center() {
     { id: 'judging', label: t('Шүүлт, шагнал', 'Judging & awards') },
     { id: 'ops', label: t('Үйл ажиллагаа', 'Operations'), badge: openIncidents },
     { id: 'partners', label: t('Түнш, сургууль', 'Partners & schools') },
-    { id: 'finance', label: t('Төсөв', 'Budget') },
     { id: 'community', label: t('Олон нийт', 'Community'), badge: pendingQa },
     { id: 'settings', label: t('Тохиргоо', 'Settings') },
   ];
@@ -63,7 +62,6 @@ function Center() {
             {tab === 'judging' && <JudgingTab d={d} run={run} />}
             {tab === 'ops' && <><OperationsTab d={d} run={run} />{user?.roles.includes('admin') && <EvidenceReview files={d.evidence} schedulePublished={d.settings.schedulePublished} run={run} />}</>}
             {tab === 'partners' && <PartnersTab d={d} run={run} />}
-            {tab === 'finance' && <FinanceTab d={d} run={run} />}
             {tab === 'community' && <CommunityTab d={d} run={run} />}
             {tab === 'settings' && <SettingsTab d={d} run={run} isAdmin={!!user?.roles.includes('admin')} />}
           </div>

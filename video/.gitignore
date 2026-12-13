@@ -1,0 +1,3 @@
+# Generated media and local installs — never commit recordings, audio or renders.
+node_modules/
+out/

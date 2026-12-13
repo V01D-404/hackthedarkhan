@@ -8,7 +8,7 @@ import { useDemo } from '@/lib/demo/store';
 import type { Skill } from '@/lib/demo/types';
 import { useLang } from '@/lib/i18n/lang';
 
-export function AnonymousApply() {
+export function AnonymousApply({ manageOnly = false }: { manageOnly?: boolean } = {}) {
   const { t, lang } = useLang();
   const { extra } = useDemo();
   const tracks = extra?.trackSeats.filter((track) => !track.archived) ?? [];
@@ -16,7 +16,7 @@ export function AnonymousApply() {
   const [track, setTrack] = useState('');
   const [size, setSize] = useState(1);
   const [code, setCode] = useState('');
-  const [reopen, setReopen] = useState(false);
+  const [reopen, setReopen] = useState(manageOnly);
   const [skills, setSkills] = useState<Skill[]>([]);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
@@ -51,7 +51,7 @@ export function AnonymousApply() {
   }
   async function request(e: FormEvent) {
     e.preventDefault();
-    if (!track || pending) return;
+    if (manageOnly || !track || pending) return;
     freshCode.current ||= crypto.randomUUID().replaceAll('-', '');
     if (await send('POST', { code: freshCode.current, track, size })) {
       setCode(freshCode.current);
@@ -90,7 +90,7 @@ export function AnonymousApply() {
       <label className="grid gap-1 text-sm font-semibold">{t('Лавлах код', 'Reference code')}<input className="input font-mono" value={code} onChange={(e) => setCode(e.target.value)} maxLength={36} autoComplete="off" spellCheck={false} /></label>
       <div className="mt-4 flex flex-wrap gap-2">
         <button className="btn btn-primary" type="button" disabled={!validCode} onClick={() => { setCode(normalized); setStage('skills'); }}>{t('Ур чадвар оруулах', 'Enter skills')}</button>
-        <button className="btn btn-outline" type="button" onClick={() => { setReopen(false); setCode(''); }}>{t('Буцах', 'Back')}</button>
+        {!manageOnly && <button className="btn btn-outline" type="button" onClick={() => { setReopen(false); setCode(''); }}>{t('Буцах', 'Back')}</button>}
       </div>
     </Panel>}
     {(stage === 'skills' || stage === 'saved') && <Panel title={stage === 'saved' ? t('Ур чадвар хадгаллаа', 'Skills saved') : t('Багийн ур чадвар', 'Team skills')} eyebrow={t('АЛХАМ 2 / 2', 'STEP 2 / 2')}>

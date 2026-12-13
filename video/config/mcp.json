@@ -1,0 +1,88 @@
+{
+  "tutorial": "mcp",
+  "preset": "landscape",
+  "fps": 30,
+  "intro": {
+    "minMs": 3500
+  },
+  "outro": {
+    "minMs": 4500
+  },
+  "subtitles": {
+    "burnIn": true,
+    "maxLineChars": 42,
+    "maxLines": 2
+  },
+  "narration": {
+    "leadMs": 350,
+    "tailMs": 500,
+    "charsPerSecond": 14
+  },
+  "defaults": {
+    "hold": "end",
+    "maxSpeed": 1.5,
+    "zoomInMs": 700,
+    "zoomOutMs": 600,
+    "easing": "inOut"
+  },
+  "scenes": [
+    {
+      "id": "endpoint",
+      "zoom": {
+        "target": "mark:step-1",
+        "maxScale": 1.5
+      }
+    },
+    {
+      "id": "inspector",
+      "zoom": {
+        "target": "mark:step-2",
+        "maxScale": 1.5
+      }
+    },
+    {
+      "id": "public-tools",
+      "zoom": {
+        "target": "mark:response",
+        "start": "scene",
+        "scale": 1.25,
+        "padding": 24
+      }
+    },
+    {
+      "id": "connect-claude",
+      "zoom": {
+        "target": "mark:step-4",
+        "maxScale": 1.5
+      }
+    },
+    {
+      "id": "connect-chatgpt",
+      "zoom": {
+        "target": "mark:step-5",
+        "maxScale": 1.5
+      }
+    },
+    {
+      "id": "staff-key",
+      "zoom": {
+        "target": "label:Түлхүүр үүсгэх",
+        "maxScale": 1.6
+      }
+    },
+    {
+      "id": "staff-tools",
+      "zoom": {
+        "target": "mark:step-7",
+        "maxScale": 1.5
+      }
+    },
+    {
+      "id": "protect-token",
+      "zoom": {
+        "target": "mark:step-8",
+        "maxScale": 1.5
+      }
+    }
+  ]
+}

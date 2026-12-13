@@ -1,5 +1,345 @@
 # HACK THE DARKHAN — engineering handoff
 
+## 2026-12-13 21:11 ULAT · Integrated feature completion · PR #16
+
+This entry supersedes the WIP and missing video notes below. The branch `codex/htd-production-polish` started at `74a40a3`. Merge `caa964f` has that first parent and Claude's exact `838e5dd46b4db2d4a7a15d10ec0baf16e9b4a3ea` as second parent. Code and media pushed through `321a947067bb7840c80cd499d3d84fe1aed5b9f9`. This handoff follows. Main remained `5c393c1`.
+
+- The live portal uses Claude's final application, team, workspace, equipment, mentor, organizer, sponsor, attendance and judging components. The event visual layer, stage styles and opt-in sound cues are attached to these components. The obsolete score strip and step renderer were removed. Team cards consume the server ranking and reasons, show seats and support requests and cancellation. See src/features/event, src/app/event and scripts/test-darkhan-browser.ts. Server, API, shared library, video pipeline and migration trees match Claude's commit.
+- Updated src/features/tutorials, tools/tutorials and public/media/tutorials. Ten interactive guides include seven 1080p quick videos, with one shared check-in, EXPO and judging film. Admin and sponsor have written guides. The token walkthrough is accompanied by written OAuth instructions. Existing ElevenLabs Ariunaa stems retained except the corrected points and lock narration. The editable archive and 108 local QA screenshots are in the workspace under HTD-integrated-editable.zip and HTD-integrated-QA.zip.
+- Live, demo and NEXT_PUBLIC_HTD_2027=1 builds, TypeScript and ESLint passed. Playwright 143 passed, one intentional duplicate viewport skip. All ten disposable PostgreSQL suites passed including upgrades with existing rows, parallel admission and team limits, access, judging, operations, equipment, OAuth and MCP. The combined Chromium journey passed including real request and cancellation. Video typecheck, 23 tests, disposable seed and strict team recording passed. Checked 390, 768, 1440 and venue 1920. Verified 33 cues across seven MP4s in live and demo.
+- Release remains blocked. No Supabase or Vercel access, deployment, production migration, public registration change or main merge. The repository disables Git deployments for this branch. Huslen must confirm the original database identity, backups, migration journal and restore procedure, apply the pending journal entries through 0032 (0030 and 0032 are reserved no-ops), and verify hosted access, auth, OAuth and deployment settings before release. Keep public intake closed pending institutional approval. Local checks cannot establish hosted state.
+- For a branch rollback, revert the media commit and then revert the merge with first parent `git revert -m 1 caa964f` after reviewing subsequent work. The pre-integration tree is `74a40a3`. Leave hosted data intact.
+
+## 2026-12-13 19:47 ULAT · Creative pass · draft PR #16
+
+- Started from `299a014` on `codex/htd-production-polish`. Pushed the design and video work through `2a040c99334e7f40ade0aab2c8562f8105d4260e`. This handoff follows it. Draft PR #16 supersedes draft #15, closed unmerged. Main was `5c393c1`. Both working branches have Git previews disabled in vercel.json.
+- Scope covers the existing UI and tutorials. No server, API, schema, migration, official document or budget changes in this pass. No Vercel or Supabase operations. Enrollment stayed closed outside disposable synthetic sessions. The existing integration candidate still ends at migration 0025. Keep the production hold and rollback instructions below.
+- Event changes live in src/app/event and src/features/event. Keep the desk navigation, entry artwork, opt-in Web Audio cues and role styling. The original mark and mascot are unmodified. SignalEngine now uses stable spring substeps on slow frames and restores after a lost WebGL context. The results route still uses its existing publication and display filters. Mobile hero framing, reduced motion, step mode and the stage at 1920 × 1080 have local captures.
+- Seven short guides under public/media/tutorials use real local browser interactions and stills from synthetic accounts. ElevenLabs v3, Ariunaa, eight speech segments, a combined check-in and judging lesson, original synthesized backing track and cues. No live account data, QR secrets or staff credentials. The guides are quick walkthroughs. Full instructions remain in the interactive pages. The MCP clip covers token handling only. No external OAuth client is demonstrated. Source and re-export instructions are in tools/tutorials and the separate editable archive.
+- Node 24, local PostgreSQL 17 and Chromium. The event build with NEXT_PUBLIC_HTD_2027=1 and TypeScript passed, as did targeted ESLint. The existing synthetic browser journey exercised application, mentor, issuer token creation/use/revocation, attendance, EXPO, scoring, publication and roles. A separate synthetic user found a team and sent a request. The seven exported MP4s played at 1920 × 1080 with 33 total WebVTT cues and no horizontal overflow in the tested pages. Hero and stage checked at 390, 768, 1440 and 1920. QA captures and editable stems are in the workspace delivery archives. Final combined QA is outstanding.
+- Do not merge a work in progress. Claude's feature branch at `3c8cbb5` was explicitly unfinished and still had reserved 0030 and 0032 SQL slots. Only its initial preview gate was integrated. A dry merge identified src/features/event/portal.tsx. Keep Claude's BuilderApplication, BuilderTeams, JudgeDesk, CheckinDesk and server-controlled workspace selector. Reapply the visual imports, shared navigation and sound hooks to those components. The workspace file HTD-visual-port.patch was checked against the six source files at that revision using a temporary index. Review against the actual finished commit before using it. Remove the obsolete scoring strip when the standard JudgeDesk takes over.
+- Before release, refresh shots and copy for the new seven-step application, project fields, team discovery, scoring scales and final confirmation. Connect the venue-board styles to StageBoard. Verify the updated recording package and use the same voice. Rerun focused browser QA on the reviewed combined branch. Huslen must verify the original database, backup/restore, release checks and deployment behavior before any main merge. Roll back the creative changes by keeping main in place and reverting only the visual commits on the working branch. No database rollback is needed for these commits.
+
+## 2026-12-13 • Feature-completion sprint (Claude Code) — branch `claude/htd-feature-completion`, not merged, not deployed
+
+- **Base:** branched from Codex's `codex/htd-final-integration` head `299a014`, which contains PR #14 head `5b18320`. No Codex commit was rewritten or force-pushed. `vercel.json` disables Git deployments for this branch. Main and the live site are untouched. No hosted database, Supabase or Vercel setting was read or changed, and no migration ran outside disposable local PostgreSQL.
+- **Registration:** still closed. `HTD_ENROLLMENT`, `publicIntakeOpen` and the institutional and safeguarding gates are unchanged. The under-18, school, quota, consent and guardian rules are the same in UI copy and in database defaults.
+
+### Completed functionality (all server-enforced; the UI only mirrors it)
+1. **Role workspaces.** Builder (`app.`), Mentor, Judge, Organizer (`org.`/`organization.`), Admin, Sponsor and Check-in each live on their own host. `login.` shows a workspace selector listing only the spaces the account actually holds (`src/server/darkhan-workspaces.ts`, `src/features/event/workspace-selector.tsx`).
+   - The session is tagged with the host's space. `rolesFor` returns only that space, `allRolesFor` returns them all, and `can()` refuses permissions from another space.
+   - On role hosts, the proxy returns 404 for legacy `/api/ops`, `/api/actions`, `/api/export` and `/api/admin`.
+2. **Builder application.**
+   - Seven steps: basics, skills, introduction, team preference, T-shirt size, rules, final review.
+   - No project category at registration.
+   - The 150-seat transactional capacity, ≤8 per school, school queue/waitlist, duplicate prevention and confirmed-seat ticket issuance are unchanged and re-tested.
+3. **Teams** (migration 0026). Every write takes the `event_settings` lock.
+   - Team discovery lists only students who opted in, and shows no contacts or schools.
+   - Join requests, captain invitations, and the captain's recruiting profile.
+   - Deterministic, skill-based recommendations that state their reasons.
+   - Organizer-suggested teams: every member must accept, and one decline cancels the suggestion.
+   - Moderated team channels:
+     - access for members, the assigned mentor and organizers
+     - report, hide and a one-hour mute
+     - no direct messages
+     - the client warns when a message looks like contact details
+4. **Mentor auto-assignment.** One deterministic planner scores expertise against team needs, minus a workload penalty, with a ≤2-team cap.
+   - The organizer previews the plan and applies it with a fingerprint; a stale plan gets 409.
+   - Manual overrides and unassignment holds are kept.
+   - The 20-mentor pool is capped by a DB trigger (`htd_rule: mentor_pool`).
+5. **Hardware** (migration 0027).
+   - Arduino inventory reservations with stock, cancellation and out-of-stock states.
+   - 3D-printer time slots with no double booking.
+   - Material pre-declaration for engineering teams.
+   - DB triggers back all of this (`out_of_stock`, `slot_taken`), and it holds under concurrency.
+6. **Submission and booths.**
+   - The official required fields go in `os_projects.details`.
+   - Booth IDs are stable and assigned automatically on first submission, only for submitted projects (1..n, no gaps from drafts). The DB refuses reassignment (`booth_fixed`).
+   - One category change is allowed, with organizer approval, before the deadline.
+   - The 16:15 freeze applies to drafts, submissions, reservations, declarations and approvals.
+7. **Judging desk** (migration 0028).
+   - Scope: each judge searches only their own assignments, by booth ID, project name or team name, on the server.
+   - Scoring:
+     - rubric points 20/25/15/25/15 with stepper, number and slider controls
+     - drafts never count, and an incomplete score is not treated as zero
+     - review, then "confirm and lock"; the lock is also enforced by a DB trigger
+     - optional feedback, visible only to its author and to organizers
+   - Conflicts:
+     - judges declare them by category; organizers record them, including judges' schools, which are never shown
+     - deterministic route planning keeps ≥3 judges per project, a panel of ≤5, no conflicts and balanced load
+   - Ranking:
+     - official tie order: student contribution → functionality → recorded decision
+     - publication is refused while a tie that matters is unresolved
+     - published rounds are immutable
+8. **Results.**
+   - EXPO and finalist selection: ≤2 per category.
+   - Awards: grand 800k + 400k per category, one cash prize per team; the grand winner's category prize goes to the next team in that category.
+   - **Live stage leaderboard** `/stage/leaderboard`. Before publication it shows progress counts only; after, finalists, awards and rankings. It never shows scores.
+   - The event-mode live host root now points there.
+9. **Organizer tasks** (migration 0029): assignee, priority 1–4, deadline, completion, soft delete. Staff see only the tasks assigned to them.
+10. **Sponsor logos.** PNG/WebP/SVG upload, re-encoded and sanitised. Organizers approve or reject with a reason and set the order; only approved logos are shown publicly.
+11. **Admin vs organizer.**
+    - Admin holds `org.read`, `event.read` and `role.manage` only; operations belong to organizers.
+    - Admin can publish rounds (`role.manage`) and has a read-only standings view.
+    - Admin-only accounts cannot use protected MCP tools.
+12. **Mobile QR check-in.**
+    - Check-in, check-out and re-entry by camera or typed code.
+    - States: invalid, not accepted, already in, already out.
+    - A minor flag on exit, live counts and recent scans.
+13. **Removed interfaces.**
+    - Removed: finance/budget tabs and CSV exports, merch stock and redemption, crew meal and merch panels, and meal distribution. Their database tables were **not** dropped.
+    - Kept: T-shirt size, allergies, guardian, safety and emergency information.
+14. **Official content** (`docs/official-rules-2027.md`, from the Drive documents `02_Удирдамж` and `03_Оролцоо ёс зүй…`; personal contacts left out).
+    - The builder Rules tab has the official rules digest; the Updates tab has the preparation checklist and bring list.
+    - `/schedule` follows the §8 run of show (07:00–22:00), still marked as a proposal.
+    - The ten role tutorials are rewritten for the new screens: builder, team, submit, mentor, check-in, judge, organizer, admin, sponsor, MCP.
+    - Public copy now says 13 March 2027 (pending official permission), 15 hours and a seven-step application.
+15. **MCP** (migration 0031).
+    - The seven read-only tools and `/api/mcp` are unchanged.
+    - New `/api/mcp/staff` uses OAuth 2.1:
+      - authorization code with S256 PKCE only
+      - RFC 9728 and RFC 8414 metadata, RFC 7591 dynamic client registration with limits and expiry, RFC 8707 resource binding, RFC 7009 revocation
+      - opaque one-hour access tokens and rotating refresh tokens; reusing a refresh token revokes the grant
+      - stored as hashes only
+    - Consent page `/oauth/authorize` requires a verified, TOTP-confirmed staff account.
+    - Staff authority is re-checked on every call. Removing a role or resetting TOTP cuts access at the next call.
+    - The organizer «AI холболт (MCP)» tab lists connections, can revoke them, and gives connection steps for Claude, ChatGPT, Inspector and Claude Code. See `docs/mcp.md`.
+16. **Tutorial production** (`video/`, its own `package.json`).
+    - A Playwright recorder with synthetic accounts.
+    - A Remotion render with cursor tracking, scene timing, zoom, SRT/VTT subtitles and audio sync.
+    - Mongolian narration scripts for seven tutorials, matched to the real screens.
+    - An ElevenLabs dry-run client; it only calls the API when given a key and a `--voice`, and it was never called.
+
+### Changed files and components (186 files; 71 added and 58 modified outside `video/`, plus deletions; see `git diff --stat 299a014..HEAD`)
+- **Migrations:** `drizzle/0026_teams_mentors.sql`, `0027_hardware_booths.sql`, `0028_judging_stage.sql`, `0029_org_ops.sql`, `0031_mcp_oauth.sql`. The two placeholders `0030_builder_access.sql` and `0032_content.sql` are `SELECT 1`, reserved and harmless. All are additive, with journal idx 26–32.
+- **Schema:** `src/server/db/{teams,hardware,judging,orgops,access,oauth,content}-schema.ts`, re-exported from `schema-model.ts`.
+- **Server:**
+  - `darkhan-teams.ts`, `team-match.ts`, `darkhan-mentor-plan.ts`, `darkhan-team-chat.ts`
+  - `darkhan-hardware.ts`
+  - `darkhan-judging.ts`, `judging-rank.ts`, `judging-conflicts.ts`
+  - `darkhan-tasks.ts`, `darkhan-sponsors.ts`
+  - `access-spaces.ts`, `darkhan-host-guard.ts`, `darkhan-workspaces.ts`, `darkhan-checkin.ts`
+  - `mcp/oauth.ts`
+- **Shared server files edited:** `os-access.ts`, `os-judging.ts`, `os-projects.ts`, `os-chat.ts`, `darkhan-access.ts`, `darkhan-mentors.ts`, `darkhan-operations.ts`, `darkhan-view.ts`, `auth/session.ts`, `mcp/auth.ts`, `mcp/server.ts`, `mcp/facts.ts`, `proxy.live.ts`.
+- **APIs:**
+  - `/api/v2/darkhan/{teams,hardware,judging,orgops,access}`, `/api/mcp/staff`, `/api/mcp/oauth/{register,token,revoke,authorize,grants}`, `/.well-known/oauth-*`
+  - pages `/oauth/authorize` and `/stage/leaderboard`
+- **UI components** in `src/features/event/`. They hold logic and use existing tokens and classes, so a restyle needs no logic changes.
+  - `workspace-selector`, `builder-application` (+ `builder-application-rules.ts`), `checkin-desk`
+  - `teams` (BuilderTeams / OrgTeams / MentorTeams / TeamChannel)
+  - `hardware` (HardwareApp / HardwareOrg / BoothBoard / ProjectSubmission / CategoryChange)
+  - `judge-desk`, `judging-admin` (JudgingPanel), `stage-board`
+  - `tasks`, `sponsor-logos`
+  - `mcp-oauth`, `mcp-oauth-consent`
+  - `official-guide` (+ plain module `src/lib/official-guide.ts`)
+  - `portal.tsx` only mounts these components.
+- **Removed UI:** `control-center.tsx` finance tab, `partners-finance.tsx`, merch, meal and finance panels and exports. `tests/e2e/walkthrough.spec.ts` now asserts that the merch button is absent.
+
+### Migration instructions for Huslen (original production database only; not the new V2 project)
+1. Take a verified backup of the original database and restore it once into a disposable copy. Run steps 2–5 there first.
+2. Run `npm run db:preflight` with the existing migration connection (`DATABASE_MIGRATION_URL`, which must differ from the runtime URL). It runs read-only. Any hash or catalog mismatch must be investigated on the restored copy. Never insert journal rows to skip a migration.
+3. Run `npm run db:migrate`. It applies 0025 (if not yet applied) through 0032 in order. Every new migration is additive (`IF NOT EXISTS`, new tables, columns and triggers, backfills from existing rows). Nothing is dropped. The finance, merch and meal tables stay.
+4. Run `npm run db:permissions`. The 18 new tables are in `ops/supabase-private.sql`: RLS on, and no anon/authenticated/service_role access.
+5. Verify:
+   - `select count(*) from drizzle.__drizzle_migrations` returns 33.
+   - Every table in `public` has `relrowsecurity`.
+   - The event-mode health check returns 200.
+6. Add the approved schools (organizer «Сургууль» tab), then grant the hosted founder roles per CLAUDE.md: emailed activation, TOTP, then explicit grants.
+7. Keep `HTD_ENROLLMENT` closed. Set `HTD_PORTAL_ROUTING=1` and `NEXT_PUBLIC_HTD_2027=1` only for the cutover deployment. Before enabling routing, add DNS and Vercel domains for `login.`, `app.`, `mentor.`, `judge.`, `checkin.`, `org.`/`organization.`, `admin.`, `sponsor.` and `live.`.
+- **No new environment variables.** OAuth and MCP use `APP_URL`. Cross-host SSO needs the existing cookie and SSO settings to be verified on the real domains.
+- **Rollback:** before cutover, leave main and the current deployment alone. After a failed cutover:
+  1. Close intake.
+  2. Roll the app back to the last verified deployment.
+  3. Keep the additive schema; it is backward-compatible with the old app, which ignores the new tables and columns.
+
+### Actual test results (Node 24, local PostgreSQL 16, Chromium; synthetic data only)
+- `npx tsc --noEmit`: 0 errors. `npm run lint`: clean. `npm run build:all`: pass. `NEXT_PUBLIC_HTD_2027=1 npm run build`: pass.
+- Full Playwright (`npx playwright test`): **143 passed, 1 skipped** (the same duplicate sweep as before). This includes `language.spec.ts`, all 10 tutorials at 390 and 1440, the unit project (32) and the walkthrough.
+- PostgreSQL suites, each on a freshly created database:
+
+| Suite | Result | What it covers |
+|---|---|---|
+| `test-darkhan` | pass | |
+| `test-darkhan-upgrade` | pass | |
+| `test-legacy-upgrade` | pass | grants + RLS on all tables after 33 migrations |
+| `test-mcp` | 21/21 | |
+| `test-oauth` | 24/24 | expiry, refresh-reuse revocation, role and TOTP removal, audience mismatch, admin-only refusal |
+| `test-orgops` | 7/7 | |
+| `test-hardware` | pass | 10 parallel teams → booths 1–10, concurrent stock and slots |
+| `test-access` | pass | 152 concurrent applications + duplicates, waitlist, school queue, check-in states |
+| `test-teams` | 8/8 | 40-team race, 20-mentor pool, concurrent apply |
+| `test-judging` | 16/16 | no scores leak at any stage phase |
+
+- After migrating a fresh database: 33 journal rows, 123/123 public tables with RLS.
+- `scripts/test-darkhan-browser.ts` against the event-mode build passed every step:
+  - closed entry points and tutorial links
+  - the 7-step application with keyboard and Back
+  - organizer tasks
+  - MCP tokens
+  - review, QR, team, mentor, stock, camera + manual scan, check-out, re-entry
+  - project → booth 1
+  - three mobile judges → publication
+  - sponsor, logo approval
+  - admin PIN → separate Judge and Org workspaces
+- Video pipeline: `npm --prefix video test` 23/23, typecheck clean, smoke render (1920×1080 and phone 1080×1920) in sync.
+- **Tutorial recording against the event-mode build** (DB `htd_video`, `--strict`): all 7 scripts (builder, mentor, team, submit, organizer, judge, mcp) recorded with 0 missing elements.
+  - Full renders, both without an audio track because no narration audio exists yet:
+    - `video/out/builder.mp4`: 1920×1080, 125 s, sync offset 29 ms, 36 subtitle cues
+    - `video/out/judge.mp4`: 960×540 preview, 84 s, sync offset −2 ms
+  - Outputs are gitignored.
+  - The other five recordings were `--pace 0.5` rehearsals and should be re-recorded at normal pace before rendering.
+- **Not verified:**
+  - Claude.ai or ChatGPT cloud connectors (they need a public HTTPS deployment)
+  - real cross-subdomain cookies and DNS
+  - real email delivery
+  - hosted Supabase or Vercel
+  - ElevenLabs audio
+  - screen-reader passes on the new desks; their 390 px layouts are covered by the browser test
+
+### Missing or partial functionality
+- **Team suggestions and invites:** notices are in-app only, with no email. Category decisions send no notification.
+- **Legacy code still present:** the `stock`/`claim` server operations and `desk().directory` in `darkhan-view.ts` are unused by the UI and harmless. Remove them after cutover.
+- **MCP OAuth:**
+  - On a workspace host, `/login` drops the `next` path, so OAuth consent may need a second "Connect" after signing in on `org.`.
+  - Client ID Metadata Documents are not supported.
+  - Open dynamic registration is capped at 200 active clients.
+- **Judge feedback** is never shown to teams. If the owner wants that, it should go through organizer moderation.
+- **Tutorial videos:** seven tutorials have recording, narration and render configs. Check-in, admin and sponsor have written tutorials only. No final narrated mp4 exists yet; that needs an ElevenLabs voice choice and API key.
+- **Demo `TOUR_STEPS`** still mentions the demo crew merch feature, which is demo-only.
+
+### Instructions for Codex (visual production)
+- Restyle these components freely. Their logic is self-contained, and `portal.tsx` only mounts them:
+  - `src/features/event/{workspace-selector,builder-application,teams,hardware,judge-desk,judging-admin,stage-board,checkin-desk,tasks,sponsor-logos,mcp-oauth,mcp-oauth-consent,official-guide}.tsx`
+- Keep the following unchanged; tests depend on them:
+  - The `name` attributes on inputs.
+  - Button labels: «Ирц бүртгэх», «Гарсныг бүртгэх», «Камераар уншуулах», «Ноорог хадгалах», «Үнэлгээ шалгах», «Батлаад түгжих», «Хадгалах», «Хуваарилах», «Холболт цуцлах», and the 7-step headings.
+  - The `#checkin-result` id.
+  - The «Албан ёсны дүрмийн товч» and «Бэлтгэлийн шалгах хуудас» headings.
+  - If you rename any of these, update `scripts/test-darkhan-browser.ts`, `video/record/selectors.ts` and `src/features/tutorials/content.ts` in the same commit.
+- **Stage board** (`stage-board.tsx`) is the intended surface for premium motion and 3D:
+  - It refreshes every 15 s and respects reduced motion.
+  - It must never show scores; only names, categories and ranks.
+- **Do not change:**
+  - public-registration gates
+  - fixed event rules
+  - the server-side permission checks in `src/server/*`
+- After a restyle, run the full suite above. The PostgreSQL scripts need a disposable local server on `127.0.0.1:55583` (see `scripts/test-darkhan.ts`).
+- **Tutorial videos:**
+  1. Restyle first.
+  2. Run `video/README.md` (seed → `next start` → `record --strict` → `render`).
+  3. Generate narration with an approved voice via `video/tts/elevenlabs.ts`.
+
+### Remaining production blockers (owner / Huslen)
+- **Approvals:** institutional permission (School No. 31 venue, date) and safeguarding approvals, which the owner must record. Registration stays closed until then.
+- **Infrastructure:**
+  - access to the original Supabase project and the original Vercel team, which were not accessible from this session
+  - a verified backup and restore
+  - `db:preflight` on the real journal
+  - production email provider and abuse controls
+- **Domains:** DNS and Vercel for all role subdomains, plus a cross-host SSO check on the real domains.
+- **MCP:** a decision on whether to expose `/api/mcp/staff` publicly. If yes, test the Claude and ChatGPT connectors against the deployed URL. No public plugin or credential has been published.
+- **Merge path:** review and merge into PR #15 → PR #14 → main, only after checking that main auto-deploys to the old production project.
+
+## 2026-12-13 19:11 ULAT · Final integration · production hold
+
+- Started at `8b87c28` on `codex/htd-final-integration`, identical to the launch candidate. Fast-forwarded through Claude's completed `5b18320`. Engineering commit `0fe7f1b0ff3081c8658bf7b85e5ebb098df32814` is pushed. This handoff follows it. Main remained at `5c393c1`. PR #6 infrastructure and event readiness are ancestors, and explicit portal roles and legacy redirects are already incorporated. No older layout, demo-only branch or preliminary portal implementation was merged.
+- Original production infrastructure only. The earlier instructions to use a separate project are superseded. No provider writes, live migrations, traffic changes or enrollment changes. Vercel Git deployment for this integration branch is disabled in vercel.json. That setting leaves main deployments unchanged.
+- `scripts/migration-preflight.ts` checks Drizzle hashes and timestamps plus the 0009–0011 catalog against `scripts/legacy-catalog.json` from PostgreSQL 17.12. Run `npm run db:preflight` with the existing verified migration connection before any cutover. It uses a read-only transaction. A mismatch requires investigation on a restored copy. Never insert journal rows to skip a migration. The event-mode health check now probes 0025 and the seeded limits.
+- `scripts/test-legacy-upgrade.ts` recreated a journal through 0008 with 0009–0011 already installed. Both passes through 0025 retained the synthetic user and legacy receipt. All public application tables had RLS and runtime SELECT with no anon/authenticated DML. Checked audit deletion refusal and private bucket configuration using a local storage schema stand-in. The separate 0024 upgrade passed twice with retained data. Fresh disposable PostgreSQL only, using the same loopback URL as `scripts/test-darkhan.ts`. No hosted backup, restore, schema or grants were verified.
+- In the event portal, signed-out applicants see the real intake gate and a guide for their role. Account creation remains separate. Organizers choose 3–5 independent scores per project within a five-judge panel. MCP rechecks staff authority per protected call, keeps active tokens visible, and excludes suspended/conflicted judges and inactive teams from coverage. `POST /api/mcp` uses staff bearer tokens. No OAuth or ChatGPT connection was verified.
+- Local Node 24, Chromium and PostgreSQL 17.12. Typecheck, lint, live, demo and event-mode builds passed. The first Playwright run passed 136 tests with one duplicate sweep skipped. The event PostgreSQL suite passed 152 concurrent applications, all capacity limits, consent checks, QR, booths, awards and role isolation. All 21 MCP checks passed. Inspector listed seven read-only tools, reported closed registration and denied anonymous staff access. The compiled event browser test passed registration, mentor, organizer MCP issuance and revocation, QR, booth, judging, sponsor and staff access with synthetic sessions. The two closed entry points and eight tutorial routes passed at 390, 768, 1440 and 1920 pixels. Local captures under `qa/screens/closed-*` are ignored.
+- Live health was HTTP 200. Public state reported INTERNAL_TESTING, account creation enabled and formal applications closed. Legacy interest requests are distinct from enrollment. Neither historical Supabase ref in this file was accessible, and the original Vercel team denied access. Confirm the actual production binding, restore capability, journal and runtime permissions, mail, MFA, cross-host SSO, storage and automatic deployment behavior before merging. No access to real participant records is needed for the catalog check.
+- Rollback before cutover means leaving main and the original deployment untouched. If a future cutover fails, close intake, stop delivery, roll the app back to the last verified production deployment and retain both ledgers and the additive journal. Reconcile outstanding requests before re-enabling any intake. Keep institutional and consent approvals independent.
+
+## 2026-12-13 • V2 final release candidate (Claude Code) — not merged, not deployed
+
+- **Branch** `nero/festive-knuth-pproh4` (pushed). Started from `codex/htd-v2-launch-candidate` at `8b87c28` (baseline merge `387f665`). Nothing was discarded or rebuilt.
+- **Fixed event rules, server + database (migration `0025_darkhan_event_rules`, additive).** These cover:
+  - School eligibility and capacity:
+    - approved-school list (`os_schools`, organizer tab «Сургууль»)
+    - max 8 accepted students per school (queue order; the 9th is waitlisted; acceptance is refused with `school_limit`)
+    - under-18 only (`builder_age`; DB constraint on new admissions)
+    - 150 seats
+  - Teams and mentors:
+    - 40-team cap (`team_limit`, safe under concurrency)
+    - max 2 teams per mentor (`mentor_limit`)
+  - Check-in:
+    - QR check-in **and check-out** with re-entry
+    - every check-in, check-out and re-entry is audited
+  - Judging:
+    - three categories (digital / engineering / open) required at submission
+    - fixed rubric 20/25/15/25/15 with at least 3 judges
+    - EXPO round, then up to 2 finalists per category, then a final round
+    - awards: one grand prize plus a best-per-category prize, with no duplicate cash award
+    - the public results page shows finalists and awards only, never scores
+  - Sponsors: sponsor view gains privacy-safe totals.
+  - DB triggers raise `htd_rule: <code>` (SQLSTATE 23514), which `handle()` maps to HTTP 409.
+- **MCP:**
+  - Endpoint: `POST /api/mcp` (stateless Streamable HTTP, JSON). It refuses GET/DELETE (405), refuses cross-origin requests (403), and is rate limited at 120 requests/min per IP.
+  - Seven read-only, schema-validated tools:
+    - `get_event_info`, `get_registration_guide`, `get_schedule`, `get_rules`, `get_capacity_summary`
+    - protected: `get_operations_summary` and `get_team_coverage_summary`
+  - Protected tools need a staff bearer token. Tokens are `htdmcp_…`; only the sha256 hash is stored. Each token expires and can be revoked. Up to 5 per user, and only an organizer or admin with TOTP can hold one. Tokens are issued in the organizer tab «AI холболт (MCP)».
+  - No child, guardian, contact or submission content is exposed.
+  - See `docs/mcp.md` for Claude Code, Claude Desktop, ChatGPT and Inspector setup.
+- **Tutorials (Mongolian, static, synthetic data):**
+  - Routes: `/tutorials`, `/tutorials/{builder,mentor,team,submit,organizer,judge,mcp}`; `?step=N` gives step mode.
+  - Every page carries the registration-closed notice; there is no sign-up CTA.
+  - Footer link «Заавар» added.
+  - Captures are in `qa/tutorials/` (synthetic, 390/1440).
+- **Verification (Node 24, as in CI; Chromium 1243):**
+  - Repo checks:
+    - `npm run typecheck` ✓
+    - `npm run lint` ✓
+    - `npm run build:all` ✓
+    - full `npx playwright test`: **136 passed, 1 skipped** (existing duplicate mobile overflow sweep). This includes the new tutorials spec and `live.spec.ts:147` at both widths, which failed on PR #13 CI and passed here.
+  - V2 build and PostgreSQL 16 scripts:
+    - `NEXT_PUBLIC_HTD_2027=1 npm run build` ✓
+    - `scripts/test-darkhan.ts` ✓ (all rule sections, concurrency included)
+    - `scripts/test-darkhan-upgrade.ts` ✓ (0024 with synthetic rows → 0025, replayed, rows retained, RLS on new tables)
+    - `scripts/test-mcp.ts` ✓ (19/19)
+    - `scripts/test-darkhan-browser.ts` ✓ (390px V2 journey incl. school select, adult refusal, category, check-out)
+  - MCP Inspector CLI against `next start` (flag-on build, fresh local DB):
+    - 7 tools listed, all `readOnlyHint`
+    - public tools return DB-backed values
+    - invalid enum is rejected by the schema
+    - protected tools are denied anonymously and with a bad bearer
+    - GET 405, cross-origin 403
+    - The valid-token path is covered by `test-mcp` check 19.
+  - Note: under Node 22, 5 PGlite unit tests fail to resolve `@/lib/demo/seed`. This reproduces identically at baseline `387f665` and passes on Node 24, so use Node 24.
+- **Migration status:** `0025` is in the repo only. It has **not** been applied to any hosted database. Apply it only to the verified V2 project after a backup/restore check, with `npm run db:migrate` then `npm run db:permissions` (adds `os_schools`, `os_mcp_tokens`). After migrating, the organizer must add approved schools before hosted enrollment can open (empty list = closed).
+- **Blockers (owner action):**
+  - Supabase `bcnkunszbpbellicnbdl`: the connected account gets "permission denied", and only two other projects are visible (neither was touched).
+  - Vercel `nero404/hackthedarkhan-v2`: 403 / team not found from this session.
+  - The repo's Vercel Git integration deploys `main` to the **old production project** `hackthedarkhan` (team `xvslen1116-8521s-projects`). Merging to `main` would replace the current site, so this branch is not merged. Before any merge, either disconnect/ignore builds on the old project or point Git at the V2 project.
+  - ChatGPT needs a public HTTPS URL. OAuth for MCP is not implemented (bearer only).
+  - Written institutional, venue and safeguarding approvals are still outstanding. Enrollment stays closed (`HTD_ENROLLMENT` not `open`).
+- **Env var names (no values):**
+  - existing: `DATABASE_URL`, `DATABASE_MIGRATION_URL`, `DATABASE_CA_CERT`, `HTD_DARKHAN_HANDOVER`, `HTD_ENROLLMENT`, `NEXT_PUBLIC_HTD_2027`, `APP_URL`, `EMAIL_FROM`, `RESEND_API_KEY`/`SMTP_*`
+  - the MCP needs no new variables
+- **Rollback:**
+  - Code: revert the PR merge commit, or redeploy the previous Vercel deployment.
+  - DB: `0025` is additive (new columns, tables, constraints and triggers; no data rewritten except clamping darkhan `school_limit` ≤ 8 and `team_limit` ≤ 40). To roll back without restore:
+    - drop the triggers `htd_darkhan_*` and the function `htd_darkhan_rules()`
+    - drop the constraints `darkhan_fixed_limits`, `darkhan_minor_builder`, `os_ticket_out_after_in` and the `os_projects` category check
+    - leave the new nullable columns and tables in place
+  - Restore from the pre-migration backup only if data was damaged.
+
+## 2026-12-12 • V2 integration preflight (do not merge)
+
+- Integration branch combines main `5c393c1` with V2 `477d9cb`. Retained main SQL/journal 0000–0011 byte-for-byte at SQL level and appended the 13 V2 SQL entries as 0012–0024; V2 timestamps are unchanged. Preserved both legacy tables and V2 policy/grant adjustments. Kept legacy SSO home, auth and verification redirects and precise role admission with the flag off, and V2 scoped admission with it on.
+- Formal V2 uses `/event`. Management-only `/apply/reference` keeps pre-cutover edit/withdrawal available; the V2 flag rejects new anonymous POSTs. Prior requests do not carry over into formal enrollment.
+- Local Node 24: npm ci, typecheck, lint, flag-off live/demo builds and 61 unit/API tests passed on the integrated code. Flag-on build and V2 PostgreSQL 17.12 API checks passed. Clean and synthetic legacy 0011 upgrades both had 25 exact migration hashes/timestamps and idempotent replay; six sensitive-table policies and old receipt retention passed. Real local HTTP verified the reference page, blocked new legacy submissions, and allowed updating and withdrawing a pre-cutover synthetic receipt. Browser E2E could not run because Chromium was unavailable; hosted preview and device testing remain outstanding.
+- Verified read-only on production: journal contains only the nine exact main hashes/timestamps through 0008, yet the three following primary tables already exist. 0 legacy formal applications; 3 anonymous requests (no details read); V2 application table absent. Staging already has a different 20-row journal and V2 application table but lacks anonymous intake. Neither target is eligible for the assumed straight upgrade. Do not run the standard migration on either or blindly backfill the journal.
+- Production deploy at main `5c393c1` is a Vercel rollback candidate; DB restore remains unverified. Next: verify backup and restore on an isolated clone, compare all 0009–0011 objects and grants to expected schemas, document a forward-only plan and preserve existing data, run isolated preview and approved cutover gates. GitHub upload was not approved by the connector; there is no remote integration branch or PR yet. No merge, production migration, DNS/env change, open enrollment, or external email.
+
+## 2026-12-12 21:31 ULAT • V2 local candidate
+
+- On `feat/event-platform-v2-readiness` from PR #6 `6d8352e28b189fdcfa055d450cc296405416e86e` through code commit `f1acba5b29b33c96cba17d917be690a66d4d592a`. Local only. No push, Supabase or Vercel access, deployment, DNS change, external delivery or live activation. Older notes below describe earlier work.
+- See [Huslen’s release checklist](docs/darkhan-release.md) for entry points, environment flags, routing, restore and cutover steps. The existing landing now leads to one flagged application flow. Removed the obsolete proposal section. Main changes are in `src/app/event`, `staff`, `results`, V2 API routes, `src/features/event`, `src/server/darkhan-*`, existing OS modules, Drizzle schema, SQL 0020–0022 and `ops/supabase-private.sql`.
+- Checks on disposable data passed. Typecheck, lint, full live and demo builds, `scripts/test-darkhan.ts` on native PostgreSQL, 0019 fixture upgrade through 0022 and permission replay twice for 11 new RLS tables. `scripts/test-darkhan-browser.ts` exercised a 390px Chromium learner, mentor, staff invite, judge and results journey with desktop operations, simulated staff MFA sessions, keyboard, synthetic video QR decoding and repeat manual entry. No screenshots added. 56 unit/API checks passed before final project, legacy entry and camera guard edits. A repeat started during a concurrent build timed out waiting on PGlite health. Rerun serially against the flag-off build because the legacy suite expects the old funnel. The entire legacy browser suite was not run.
+- Keep closed. Verify restore, legacy roster reconciliation, written guardian and eligibility procedures, staff identity allowlists, rubric, policy and venue approvals, real device cameras, TLS subdomain handoffs, delivery and opt-out monitoring in isolated preview before a release decision. No hosted provider calls tested. Weather uses the official link. The frontend-only demo remains the legacy tour.
+
 > Товч (MN): Бүртгэлийн бүрэн маягт, асран хамгаалагчийн цахим зөвшөөрөл + зохион байгуулагчийн баталгаажуулалт, эвентийн
 > өдрийн баг бүрдүүлэлт, Claude-ийн техникийн дүгнэлт, шагнал/гэрчилгээ, удирдлагын төв, crew-ийн үүрэгт хандалт, тайзны
 > дэлгэц, TOTP, урилгаар бүртгэл, мэдээлэл татах/устгах, хадгалах хугацааг хэрэгжүүлж, туршсан. Production нь хуучин

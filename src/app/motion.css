@@ -868,3 +868,28 @@ html.motion details[open] > .answer {
     display: none;
   }
 }
+
+/* A cut across the printed lines. No continuous motion around reading or entry controls. */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes htd-line-in {
+    from { clip-path: inset(0 100% 0 0); transform: translateY(.5em); }
+    to { clip-path: inset(-.1em); transform: translateY(0); }
+  }
+  @keyframes htd-print-in {
+    from { opacity: 0; transform: translateY(1.2rem) rotate(-4deg); }
+    to { opacity: 1; transform: translateY(0) rotate(-9deg); }
+  }
+  html.motion .venue-board[data-phase="final"] [data-award],
+  html.motion .venue-board[data-phase="finalists"] ul,
+  html.motion .htd-stage h1,
+  html.motion .htd-stage li,
+  html.motion .tutorial-frame h3 {
+    animation: htd-line-in var(--dur-slow) var(--ease-out) backwards;
+  }
+  html.motion .htd-stage li:nth-child(2) { animation-delay: .12s; }
+  html.motion .htd-stage li:nth-child(3) { animation-delay: .24s; }
+  html.motion .htd-stage li:nth-child(4) { animation-delay: .36s; }
+  html.motion .htd-stage li:nth-child(5) { animation-delay: .48s; }
+  html.motion .htd-stage li:nth-child(6) { animation-delay: .6s; }
+  html.motion .entry-print > img { animation: htd-print-in var(--dur-slow) var(--ease-out) backwards; }
+}

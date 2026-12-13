@@ -1,0 +1,87 @@
+{
+  "tutorial": "submit",
+  "preset": "landscape",
+  "fps": 30,
+  "intro": {
+    "minMs": 3500
+  },
+  "outro": {
+    "minMs": 4500
+  },
+  "subtitles": {
+    "burnIn": true,
+    "maxLineChars": 42,
+    "maxLines": 2
+  },
+  "narration": {
+    "leadMs": 350,
+    "tailMs": 500,
+    "charsPerSecond": 14
+  },
+  "defaults": {
+    "hold": "end",
+    "maxSpeed": 1.5,
+    "zoomInMs": 700,
+    "zoomOutMs": 600,
+    "easing": "inOut"
+  },
+  "scenes": [
+    {
+      "id": "open-project",
+      "zoom": {
+        "target": "click",
+        "maxScale": 1.6
+      }
+    },
+    {
+      "id": "project-title",
+      "zoom": {
+        "target": "label:Төслийн нэр",
+        "maxScale": 1.8
+      }
+    },
+    {
+      "id": "category",
+      "zoom": {
+        "target": "label:Чиглэл",
+        "maxScale": 1.8
+      }
+    },
+    {
+      "id": "description",
+      "zoom": {
+        "target": "mark:summary",
+        "maxScale": 1.6
+      }
+    },
+    {
+      "id": "details",
+      "zoom": [
+        {
+          "target": "mark:ai",
+          "maxScale": 1.6,
+          "end": 3000
+        },
+        {
+          "target": "label:Кодын холбоос",
+          "start": 3000,
+          "maxScale": 1.7
+        }
+      ]
+    },
+    {
+      "id": "submit",
+      "zoom": {
+        "target": "click",
+        "maxScale": 1.8
+      }
+    },
+    {
+      "id": "expo",
+      "zoom": {
+        "target": "mark:booth",
+        "maxScale": 2.2
+      }
+    }
+  ]
+}

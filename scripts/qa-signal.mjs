@@ -10,7 +10,7 @@ const PARTS = new Set((process.argv[3] || 'opening,hero,scenes,menu,transition,p
 const OUT = 'qa/screens/signal';
 mkdirSync(OUT, { recursive: true });
 
-const browser = await chromium.launch({ channel: 'msedge' });
+const browser = await chromium.launch(process.env.PW_EXECUTABLE_PATH ? { executablePath: process.env.PW_EXECUTABLE_PATH } : { channel: 'msedge' });
 const errors = [];
 async function open(width, height, opts = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, ...opts });

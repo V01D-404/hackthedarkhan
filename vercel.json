@@ -2,6 +2,9 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "git": {
     "deploymentEnabled": {
+      "claude/htd-feature-completion": false,
+      "codex/htd-final-integration": false,
+      "codex/htd-production-polish": false,
       "feat/participant-skill-team-matching": false,
       "feat/private-free-intake": false
     }

@@ -28,7 +28,7 @@ import { useLang } from '@/lib/i18n/lang';
 
 
 const PLAN = [
-  { v: '50–80', l: l('Builder', 'Builders'), t: l('Санал', 'Proposed') },
+  { v: '150', l: l('Builder', 'Builders'), t: l('Санал', 'Proposed') },
   { v: '≤ 4', l: l('Хүнтэй баг', 'Per team'), t: l('Шийдсэн', 'Decided') },
   { v: '12', l: l('Цаг · нэг өдөр', 'Hours · one day'), t: l('Санал', 'Proposed') },
   { v: '3', l: l('Бүтээлийн чиглэл', 'Tracks'), t: l('Санал', 'Proposed') },
@@ -121,7 +121,7 @@ export default function HomePage() {
           </Reveal>
 
           <div className="relative mt-[52vw] md:mt-6">
-            <SignalStage pose="mark" fallback={<MarkFallback />} className="absolute -top-[60vw] -right-[9vw] aspect-square w-[70vw] md:top-[1%] md:right-[-2vw] md:w-[min(37vw,66svh)]" />
+            <SignalStage pose="mark" fallback={<MarkFallback />} className="absolute -top-[53vw] right-[1vw] aspect-square w-[53vw] md:top-[1%] md:right-[-2vw] md:w-[min(37vw,66svh)]" />
             <h1 id="hero-title" aria-label="Hack the Darkhan" className="display-xl text-[min(21.5vw,39svh)] leading-[0.8] text-charcoal md:text-[min(19vw,31svh)]">
               {/* line 1 lies under the canvas: the rays pass in front of it */}
               <span className="drift block" style={{ '--drift': '-9vw' } as CSSProperties}>
@@ -146,8 +146,8 @@ export default function HomePage() {
               </p>
               <Reveal eager delay={940} y={0} className="mt-5 flex flex-col gap-3 sm:flex-row">
                 <EntryAction />
-                <Link href={LIVE ? "/about" : "/about#proposal"} className="btn btn-lg btn-outline">
-                  {LIVE ? t('Хакатоны тухай', 'About the event') : t('Төслийн санал', 'Proposal')}
+                <Link href="/about" className="btn btn-lg btn-outline">
+                  {t('Хакатоны тухай', 'About the event')}
                 </Link>
               </Reveal>
             </div>
@@ -305,8 +305,8 @@ export default function HomePage() {
           <div className="z-over grid gap-10 lg:grid-cols-12 lg:items-end">
             <div className="flex flex-col gap-3 sm:flex-row lg:col-span-5">
               <EntryAction />
-              <Link href={LIVE ? "/about" : "/about#proposal"} className="btn btn-lg border border-on-dark-muted text-on-dark hover:bg-charcoal-3">
-                {LIVE ? t('Хакатоны тухай', 'About the event') : t('Төслийн санал', 'Proposal')}
+              <Link href="/about" className="btn btn-lg border border-on-dark-muted text-on-dark hover:bg-charcoal-3">
+                {t('Хакатоны тухай', 'About the event')}
               </Link>
             </div>
             <div id="partners" className="border-t border-on-dark-muted pt-4 lg:col-span-6 lg:col-start-7">
