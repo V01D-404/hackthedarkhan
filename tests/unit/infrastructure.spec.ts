@@ -112,3 +112,29 @@ test('signup verification email has just one link and needs no inline logo attac
     expect(mail.text.split(url)).toHaveLength(2);
   }
 });
+
+test('V2 canonical redirects preserve account routes and the management-only reference page', () => {
+  const request = (host: string, path: string) => new NextRequest('https://' + host + path, { headers: { host } });
+  const originalRouting = process.env.HTD_PORTAL_ROUTING;
+  const originalV2 = process.env.NEXT_PUBLIC_HTD_2027;
+  process.env.HTD_PORTAL_ROUTING = '1';
+  process.env.NEXT_PUBLIC_HTD_2027 = '1';
+  try {
+    expect(proxy(request('www.hackthedarkhan.xyz', '/apply')).headers.get('location'))
+      .toBe('https://www.hackthedarkhan.xyz/event');
+    expect(proxy(request('www.hackthedarkhan.xyz', '/apply/reference')).headers.get('x-middleware-next')).toBe('1');
+    expect(proxy(request(ORGANIZATION_HOST, '/organizer')).headers.get('location'))
+      .toBe('https://org.hackthedarkhan.xyz/organizer');
+    expect(proxy(request('org.hackthedarkhan.xyz', '/')).headers.get('location')).toBe('https://org.hackthedarkhan.xyz/event');
+    expect(proxy(request('org.hackthedarkhan.xyz', '/register')).status).toBe(404);
+    expect(proxy(request('www.hackthedarkhan.xyz', '/verify?token=synthetic')).headers.get('location'))
+      .toBe('https://login.hackthedarkhan.xyz/verify?token=synthetic');
+    expect(proxy(request('status.hackthedarkhan.xyz', '/incidents')).headers.get('x-middleware-rewrite'))
+      .toBe('https://status.hackthedarkhan.xyz/api/v2/status');
+  } finally {
+    if (originalRouting === undefined) delete process.env.HTD_PORTAL_ROUTING;
+    else process.env.HTD_PORTAL_ROUTING = originalRouting;
+    if (originalV2 === undefined) delete process.env.NEXT_PUBLIC_HTD_2027;
+    else process.env.NEXT_PUBLIC_HTD_2027 = originalV2;
+  }
+});

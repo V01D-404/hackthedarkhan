@@ -1,5 +1,6 @@
 'use client';
 
+import {portal} from '@/lib/darkhan';
 import Link from 'next/link';
 import { ArrowUpRight } from 'lucide-react';
 import { OpsState, useOps } from '@/features/ops/kit';
@@ -37,8 +38,8 @@ export function LiveTrackList() {
         {tracks.map((track, i) => <li id={track.id} key={track.id} className="scroll-mt-24 flex min-w-0 items-center gap-4 border-b border-charcoal py-5">
           <span aria-hidden className="shrink-0 font-mono text-sm text-muted">{String(i + 1).padStart(2, '0')}</span>
           <div className="min-w-0 flex-1"><h3 className="font-display break-words text-[clamp(1.75rem,4vw,3.75rem)] leading-none font-extrabold">{lang === 'mn' ? track.name : track.nameEn || track.name}</h3>
-          <p className="mt-2 text-sm text-muted">{track.capacity} {t('суудлын багтаамж', 'seat capacity')}</p></div>
-          <Link href="/apply" aria-label={t('Хакатоны бүртгэл', 'Event enrollment')} className="btn btn-outline shrink-0"><ArrowUpRight className="size-5" aria-hidden /></Link>
+          {!portal&&<p className="mt-2 text-sm text-muted">{track.capacity} {t('суудлын багтаамж', 'seat capacity')}</p>}</div>
+          <Link href={portal?'/event':'/apply'} aria-label={t('Хакатоны бүртгэл', 'Event enrollment')} className="btn btn-outline shrink-0"><ArrowUpRight className="size-5" aria-hidden /></Link>
         </li>)}
       </ul> : <p className="text-muted">{t('Чиглэлүүдийг удахгүй нийтэлнэ.', 'Tracks will be published soon.')}</p>}
     </OpsState>

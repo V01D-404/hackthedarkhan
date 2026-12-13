@@ -85,6 +85,104 @@
       "when": 1796623010000,
       "tag": "0011_anonymous_event_intake",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796624223352,
+      "tag": "0012_scoped_event_roles",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796624469451,
+      "tag": "0013_event_applications",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796624675267,
+      "tag": "0014_event_workflow",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1796625085815,
+      "tag": "0015_mentor_bookings",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796625276685,
+      "tag": "0016_event_checkin_certificates",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796628804116,
+      "tag": "0017_scoped_chat",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796629554840,
+      "tag": "0018_notification_delivery",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796629657635,
+      "tag": "0019_event_stage_status",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796632559347,
+      "tag": "0020_private_chat_attachments",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796632823576,
+      "tag": "0021_attachment_account_retention",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797100000000,
+      "tag": "0022_darkhan_portal",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797101000000,
+      "tag": "0023_mentor_intake",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797102000000,
+      "tag": "0024_staff_access",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797103000000,
+      "tag": "0025_darkhan_event_rules",
+      "breakpoints": true
     }
   ]
 }

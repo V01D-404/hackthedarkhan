@@ -1,7 +1,7 @@
 // Accounts: open sign-up with email verification, sign-in with lockout, resend with a cooldown,
 // password recovery, profile. Creating an account needs no code and no organizer approval; applying to
 // the hackathon is a separate, lifecycle-gated workflow (see actions.ts). All inputs are validated with Zod.
-import { and, eq, gt, isNull, sql } from 'drizzle-orm';
+import { isNotNull, and, eq, gt, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { l } from '@/lib/i18n/core';
 import { accountCreationEnabled, assertAccountCreation, hosted, inviteSignupEnabled, isOwnerEmail } from './access-policy';
@@ -9,7 +9,7 @@ import { audit } from './audit';
 import { hashPassword, hashToken, newToken, verifyPassword } from './auth/password';
 import { createSession, destroyAllSessions, markSessionMfa, type SessionUser } from './auth/session';
 import { newTotpSecret, otpauthUri, verifyTotp } from './auth/totp';
-import { getDb, schema } from './db/client';
+import { EVENT_ID, getDb, schema } from './db/client';
 import { emailTransport, sendEmail } from './email';
 import { resetMail, verificationMail } from './email-templates';
 import { env } from './env';
@@ -72,7 +72,7 @@ export async function register(input: z.infer<typeof registerSchema>) {
   if (hosted() && process.env.HTD_ACCOUNT_CREATION !== 'open' && !hasInvite) assertAccountCreation();
   if (hosted() && emailTransport() === 'none') throw deliveryError();
   const db = await getDb();
-  const [settings] = hosted() ? await db.select({ signup: schema.eventSettings.publicSignupApproved }).from(schema.eventSettings).limit(1) : [];
+  const [settings] = hosted() ? await db.select({ signup: schema.eventSettings.publicSignupApproved }).from(schema.eventSettings).where(eq(schema.eventSettings.eventId, EVENT_ID)) : [];
   const viaInvite = hasInvite || !accountCreationEnabled(settings?.signup);
   if (viaInvite && !hasInvite) assertAccountCreation(settings?.signup);
   const [existing] = await db.select({ id: schema.users.id, verified: schema.users.emailVerifiedAt, disabled: schema.users.disabledAt }).from(schema.users).where(eq(schema.users.email, input.email));
@@ -295,8 +295,17 @@ export async function exportAccount(user: SessionUser) {
   const notices = await db.select({ message: s.notifications.messageMn, createdAt: s.notifications.createdAt }).from(s.notifications).where(eq(s.notifications.userId, user.id));
   const questions = await db.select({ question: s.qaPosts.question, answer: s.qaPosts.answer, status: s.qaPosts.status }).from(s.qaPosts).where(eq(s.qaPosts.authorId, user.id));
   const certs = appIds.length ? await db.select({ code: s.certificates.code, kind: s.certificates.kind, createdAt: s.certificates.createdAt }).from(s.certificates).where(eq(s.certificates.applicationId, appIds[0])) : [];
+  const [eventApplications, scopedRoles, teamMemberships, teamInvitations, authoredSubmissions, assignedEvaluations] = await Promise.all([
+    db.select().from(s.osApplications).where(eq(s.osApplications.userId, user.id)),
+    db.select({ role: s.scopedRoleGrants.role, eventId: s.scopedRoleGrants.eventId, organizationId: s.scopedRoleGrants.organizationId, createdAt: s.scopedRoleGrants.createdAt })
+      .from(s.scopedRoleGrants).where(eq(s.scopedRoleGrants.userId, user.id)),
+    db.select().from(s.osTeamMembers).where(eq(s.osTeamMembers.userId, user.id)),
+    db.select().from(s.osTeamInvites).where(eq(s.osTeamInvites.userId, user.id)),
+    db.select().from(s.osSubmissions).where(eq(s.osSubmissions.submittedBy, user.id)),
+    db.select().from(s.osAssignments).where(eq(s.osAssignments.judgeId, user.id)),
+  ]);
   await audit(db, user.id, 'account', l('Хувийн мэдээллээ татаж авсан', 'Personal data exported'), 'user', user.id);
-  return { exportedAt: new Date().toISOString(), account: u, profile, roles: user.roles, applications: apps, restricted: sensitive, consents, tickets, support, notifications: notices, questions, certificates: certs };
+  return { exportedAt: new Date().toISOString(), account: u, profile, roles: user.roles, applications: apps, restricted: sensitive, consents, tickets, support, notifications: notices, questions, certificates: certs, os: { eventApplications, scopedRoles, teamMemberships, teamInvitations, authoredSubmissions, assignedEvaluations } };
 }
 
 export const deleteSchema = z.object({ password: z.string().min(1).max(200), confirm: z.literal('DELETE') });
@@ -313,9 +322,13 @@ export async function deleteAccount(user: SessionUser, password: string) {
   const admins = (await db.execute(sql`select count(*)::int as n from user_roles where role = 'admin'`)) as unknown as { rows: { n: number }[] };
   const isAdmin = (await db.select().from(schema.userRoles).where(and(eq(schema.userRoles.userId, user.id), eq(schema.userRoles.role, 'admin')))).length > 0;
   if (isAdmin && Number(admins.rows[0]?.n ?? 0) <= 1) throw new HttpError(409, l('Сүүлчийн администраторын бүртгэлийг устгах боломжгүй.', 'The last administrator account cannot be deleted.'), 'last_admin');
-  const [settings] = await db.select({ lifecycle: schema.eventSettings.lifecycle, hold: schema.eventSettings.legalHold }).from(schema.eventSettings);
+  const [settings] = await db.select({ lifecycle: schema.eventSettings.lifecycle, hold: schema.eventSettings.legalHold }).from(schema.eventSettings).where(eq(schema.eventSettings.eventId, EVENT_ID));
   const [app] = await db.select({ status: schema.applications.status }).from(schema.applications).where(eq(schema.applications.userId, user.id));
-  if ((app?.status === 'accepted' && (settings?.lifecycle === 'EVENT_LIVE' || settings?.lifecycle === 'EVENT_COMPLETED')) || settings?.hold) {
+  const [retained] = await db.select({ id: schema.osApplications.userId }).from(schema.osApplications)
+    .where(and(eq(schema.osApplications.userId, user.id), eq(schema.osApplications.status, 'accepted'))).limit(1);
+  const [finalScore] = await db.select({ id: schema.osAssignments.id }).from(schema.osAssignments)
+    .where(and(eq(schema.osAssignments.judgeId, user.id), isNotNull(schema.osAssignments.lockedAt))).limit(1);
+  if (retained || finalScore || (app?.status === 'accepted' && (settings?.lifecycle === 'EVENT_LIVE' || settings?.lifecycle === 'EVENT_COMPLETED')) || settings?.hold) {
     await db.insert(schema.dataRequests).values({ userId: user.id, kind: 'deletion', detail: 'self-service request during/after event' });
     await audit(db, user.id, 'account', l('Устгах хүсэлт ирүүлсэн', 'Deletion requested'), 'user', user.id);
     return { ok: true, queued: true, message: l('Эвентийн үр дүн, маргааны бүртгэлийг хамгаалах үүднээс устгах хүсэлтийг зохион байгуулагч хянана.', 'To protect results and dispute records, an organizer will review your deletion request.') };

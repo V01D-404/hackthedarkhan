@@ -1,5 +1,94 @@
 # HACK THE DARKHAN — engineering handoff
 
+## 2026-12-13 • V2 final release candidate (Claude Code) — not merged, not deployed
+
+- **Branch** `nero/festive-knuth-pproh4` (pushed). Started from `codex/htd-v2-launch-candidate` at `8b87c28` (baseline merge `387f665`). Nothing was discarded or rebuilt.
+- **Fixed event rules, server + database (migration `0025_darkhan_event_rules`, additive).** These cover:
+  - School eligibility and capacity:
+    - approved-school list (`os_schools`, organizer tab «Сургууль»)
+    - max 8 accepted students per school (queue order; the 9th is waitlisted; acceptance is refused with `school_limit`)
+    - under-18 only (`builder_age`; DB constraint on new admissions)
+    - 150 seats
+  - Teams and mentors:
+    - 40-team cap (`team_limit`, safe under concurrency)
+    - max 2 teams per mentor (`mentor_limit`)
+  - Check-in:
+    - QR check-in **and check-out** with re-entry
+    - every check-in, check-out and re-entry is audited
+  - Judging:
+    - three categories (digital / engineering / open) required at submission
+    - fixed rubric 20/25/15/25/15 with at least 3 judges
+    - EXPO round, then up to 2 finalists per category, then a final round
+    - awards: one grand prize plus a best-per-category prize, with no duplicate cash award
+    - the public results page shows finalists and awards only, never scores
+  - Sponsors: sponsor view gains privacy-safe totals.
+  - DB triggers raise `htd_rule: <code>` (SQLSTATE 23514), which `handle()` maps to HTTP 409.
+- **MCP:**
+  - Endpoint: `POST /api/mcp` (stateless Streamable HTTP, JSON). It refuses GET/DELETE (405), refuses cross-origin requests (403), and is rate limited at 120 requests/min per IP.
+  - Seven read-only, schema-validated tools:
+    - `get_event_info`, `get_registration_guide`, `get_schedule`, `get_rules`, `get_capacity_summary`
+    - protected: `get_operations_summary` and `get_team_coverage_summary`
+  - Protected tools need a staff bearer token. Tokens are `htdmcp_…`; only the sha256 hash is stored. Each token expires and can be revoked. Up to 5 per user, and only an organizer or admin with TOTP can hold one. Tokens are issued in the organizer tab «AI холболт (MCP)».
+  - No child, guardian, contact or submission content is exposed.
+  - See `docs/mcp.md` for Claude Code, Claude Desktop, ChatGPT and Inspector setup.
+- **Tutorials (Mongolian, static, synthetic data):**
+  - Routes: `/tutorials`, `/tutorials/{builder,mentor,team,submit,organizer,judge,mcp}`; `?step=N` gives step mode.
+  - Every page carries the registration-closed notice; there is no sign-up CTA.
+  - Footer link «Заавар» added.
+  - Captures are in `qa/tutorials/` (synthetic, 390/1440).
+- **Verification (Node 24, as in CI; Chromium 1243):**
+  - Repo checks:
+    - `npm run typecheck` ✓
+    - `npm run lint` ✓
+    - `npm run build:all` ✓
+    - full `npx playwright test`: **136 passed, 1 skipped** (existing duplicate mobile overflow sweep). This includes the new tutorials spec and `live.spec.ts:147` at both widths, which failed on PR #13 CI and passed here.
+  - V2 build and PostgreSQL 16 scripts:
+    - `NEXT_PUBLIC_HTD_2027=1 npm run build` ✓
+    - `scripts/test-darkhan.ts` ✓ (all rule sections, concurrency included)
+    - `scripts/test-darkhan-upgrade.ts` ✓ (0024 with synthetic rows → 0025, replayed, rows retained, RLS on new tables)
+    - `scripts/test-mcp.ts` ✓ (19/19)
+    - `scripts/test-darkhan-browser.ts` ✓ (390px V2 journey incl. school select, adult refusal, category, check-out)
+  - MCP Inspector CLI against `next start` (flag-on build, fresh local DB):
+    - 7 tools listed, all `readOnlyHint`
+    - public tools return DB-backed values
+    - invalid enum is rejected by the schema
+    - protected tools are denied anonymously and with a bad bearer
+    - GET 405, cross-origin 403
+    - The valid-token path is covered by `test-mcp` check 19.
+  - Note: under Node 22, 5 PGlite unit tests fail to resolve `@/lib/demo/seed`. This reproduces identically at baseline `387f665` and passes on Node 24, so use Node 24.
+- **Migration status:** `0025` is in the repo only. It has **not** been applied to any hosted database. Apply it only to the verified V2 project after a backup/restore check, with `npm run db:migrate` then `npm run db:permissions` (adds `os_schools`, `os_mcp_tokens`). After migrating, the organizer must add approved schools before hosted enrollment can open (empty list = closed).
+- **Blockers (owner action):**
+  - Supabase `bcnkunszbpbellicnbdl`: the connected account gets "permission denied", and only two other projects are visible (neither was touched).
+  - Vercel `nero404/hackthedarkhan-v2`: 403 / team not found from this session.
+  - The repo's Vercel Git integration deploys `main` to the **old production project** `hackthedarkhan` (team `xvslen1116-8521s-projects`). Merging to `main` would replace the current site, so this branch is not merged. Before any merge, either disconnect/ignore builds on the old project or point Git at the V2 project.
+  - ChatGPT needs a public HTTPS URL. OAuth for MCP is not implemented (bearer only).
+  - Written institutional, venue and safeguarding approvals are still outstanding. Enrollment stays closed (`HTD_ENROLLMENT` not `open`).
+- **Env var names (no values):**
+  - existing: `DATABASE_URL`, `DATABASE_MIGRATION_URL`, `DATABASE_CA_CERT`, `HTD_DARKHAN_HANDOVER`, `HTD_ENROLLMENT`, `NEXT_PUBLIC_HTD_2027`, `APP_URL`, `EMAIL_FROM`, `RESEND_API_KEY`/`SMTP_*`
+  - the MCP needs no new variables
+- **Rollback:**
+  - Code: revert the PR merge commit, or redeploy the previous Vercel deployment.
+  - DB: `0025` is additive (new columns, tables, constraints and triggers; no data rewritten except clamping darkhan `school_limit` ≤ 8 and `team_limit` ≤ 40). To roll back without restore:
+    - drop the triggers `htd_darkhan_*` and the function `htd_darkhan_rules()`
+    - drop the constraints `darkhan_fixed_limits`, `darkhan_minor_builder`, `os_ticket_out_after_in` and the `os_projects` category check
+    - leave the new nullable columns and tables in place
+  - Restore from the pre-migration backup only if data was damaged.
+
+## 2026-12-12 • V2 integration preflight (do not merge)
+
+- Integration branch combines main `5c393c1` with V2 `477d9cb`. Retained main SQL/journal 0000–0011 byte-for-byte at SQL level and appended the 13 V2 SQL entries as 0012–0024; V2 timestamps are unchanged. Preserved both legacy tables and V2 policy/grant adjustments. Kept legacy SSO home, auth and verification redirects and precise role admission with the flag off, and V2 scoped admission with it on.
+- Formal V2 uses `/event`. Management-only `/apply/reference` keeps pre-cutover edit/withdrawal available; the V2 flag rejects new anonymous POSTs. Prior requests do not carry over into formal enrollment.
+- Local Node 24: npm ci, typecheck, lint, flag-off live/demo builds and 61 unit/API tests passed on the integrated code. Flag-on build and V2 PostgreSQL 17.12 API checks passed. Clean and synthetic legacy 0011 upgrades both had 25 exact migration hashes/timestamps and idempotent replay; six sensitive-table policies and old receipt retention passed. Real local HTTP verified the reference page, blocked new legacy submissions, and allowed updating and withdrawing a pre-cutover synthetic receipt. Browser E2E could not run because Chromium was unavailable; hosted preview and device testing remain outstanding.
+- Verified read-only on production: journal contains only the nine exact main hashes/timestamps through 0008, yet the three following primary tables already exist. 0 legacy formal applications; 3 anonymous requests (no details read); V2 application table absent. Staging already has a different 20-row journal and V2 application table but lacks anonymous intake. Neither target is eligible for the assumed straight upgrade. Do not run the standard migration on either or blindly backfill the journal.
+- Production deploy at main `5c393c1` is a Vercel rollback candidate; DB restore remains unverified. Next: verify backup and restore on an isolated clone, compare all 0009–0011 objects and grants to expected schemas, document a forward-only plan and preserve existing data, run isolated preview and approved cutover gates. GitHub upload was not approved by the connector; there is no remote integration branch or PR yet. No merge, production migration, DNS/env change, open enrollment, or external email.
+
+## 2026-12-12 21:31 ULAT • V2 local candidate
+
+- On `feat/event-platform-v2-readiness` from PR #6 `6d8352e28b189fdcfa055d450cc296405416e86e` through code commit `f1acba5b29b33c96cba17d917be690a66d4d592a`. Local only. No push, Supabase or Vercel access, deployment, DNS change, external delivery or live activation. Older notes below describe earlier work.
+- See [Huslen’s release checklist](docs/darkhan-release.md) for entry points, environment flags, routing, restore and cutover steps. The existing landing now leads to one flagged application flow. Removed the obsolete proposal section. Main changes are in `src/app/event`, `staff`, `results`, V2 API routes, `src/features/event`, `src/server/darkhan-*`, existing OS modules, Drizzle schema, SQL 0020–0022 and `ops/supabase-private.sql`.
+- Checks on disposable data passed. Typecheck, lint, full live and demo builds, `scripts/test-darkhan.ts` on native PostgreSQL, 0019 fixture upgrade through 0022 and permission replay twice for 11 new RLS tables. `scripts/test-darkhan-browser.ts` exercised a 390px Chromium learner, mentor, staff invite, judge and results journey with desktop operations, simulated staff MFA sessions, keyboard, synthetic video QR decoding and repeat manual entry. No screenshots added. 56 unit/API checks passed before final project, legacy entry and camera guard edits. A repeat started during a concurrent build timed out waiting on PGlite health. Rerun serially against the flag-off build because the legacy suite expects the old funnel. The entire legacy browser suite was not run.
+- Keep closed. Verify restore, legacy roster reconciliation, written guardian and eligibility procedures, staff identity allowlists, rubric, policy and venue approvals, real device cameras, TLS subdomain handoffs, delivery and opt-out monitoring in isolated preview before a release decision. No hosted provider calls tested. Weather uses the official link. The frontend-only demo remains the legacy tour.
+
 > Товч (MN): Бүртгэлийн бүрэн маягт, асран хамгаалагчийн цахим зөвшөөрөл + зохион байгуулагчийн баталгаажуулалт, эвентийн
 > өдрийн баг бүрдүүлэлт, Claude-ийн техникийн дүгнэлт, шагнал/гэрчилгээ, удирдлагын төв, crew-ийн үүрэгт хандалт, тайзны
 > дэлгэц, TOTP, урилгаар бүртгэл, мэдээлэл татах/устгах, хадгалах хугацааг хэрэгжүүлж, туршсан. Production нь хуучин

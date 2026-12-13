@@ -13,6 +13,7 @@ const EVENT_LINKS = [
   ['/tracks', l('Чиглэлүүд', 'Tracks')],
   ['/schedule', l('Хуваарь', 'Schedule')],
   ['/faq', l('Түгээмэл асуулт', 'FAQ')],
+  ['/tutorials', l('Заавар', 'Tutorials')],
 ] as const;
 
 const DEMO_LINKS = [
