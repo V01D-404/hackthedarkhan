@@ -3,6 +3,7 @@
   "git": {
     "deploymentEnabled": {
       "codex/htd-final-integration": false,
+      "codex/htd-production-polish": false,
       "feat/participant-skill-team-matching": false,
       "feat/private-free-intake": false
     }
