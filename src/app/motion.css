@@ -879,6 +879,8 @@ html.motion details[open] > .answer {
     from { opacity: 0; transform: translateY(1.2rem) rotate(-4deg); }
     to { opacity: 1; transform: translateY(0) rotate(-9deg); }
   }
+  html.motion .venue-board[data-phase="final"] [data-award],
+  html.motion .venue-board[data-phase="finalists"] ul,
   html.motion .htd-stage h1,
   html.motion .htd-stage li,
   html.motion .tutorial-frame h3 {

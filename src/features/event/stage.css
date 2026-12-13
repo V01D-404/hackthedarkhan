@@ -106,3 +106,42 @@
     width: 2rem;
   }
 }
+
+/* Use the same printed backdrop when the venue board replaces the round page. */
+.venue-board {
+  position: relative;
+  isolation: isolate;
+  overflow-wrap: anywhere;
+  background: var(--color-charcoal);
+  color: var(--color-paper);
+}
+.venue-board::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: url('/brand/mark_transparent_derived.webp') no-repeat right -6vw top -14vw / 49vw auto;
+  opacity: 0.12;
+}
+.venue-board h1 {
+  margin-top: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: -0.015em;
+}
+.venue-board [data-award] {
+  border-radius: 0;
+  border-width: 0;
+  border-top: 4px solid var(--color-orange);
+}
+.venue-board [data-award='grand'] {
+  background: var(--color-orange);
+  color: var(--color-charcoal);
+}
+.venue-board [data-award='grand'] p {
+  color: inherit;
+  opacity: 1;
+}
+.venue-board footer {
+  border-top: 1px solid var(--color-muted);
+  padding-top: 1rem;
+}
