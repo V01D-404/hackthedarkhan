@@ -15,7 +15,11 @@ async function main() {
   try {
     assert.equal((await db.query("select count(*) from pg_tables where schemaname='public'")).rows[0].count, '0');
     const files = readMigrationFiles({ migrationsFolder: 'drizzle' });
-    await db.query(`create role anon; create role authenticated; create role service_role; create role htd_runtime;
+    // Roles are cluster-wide: tolerate a disposable cluster that already ran another suite.
+    await db.query(`do $$ declare r text; begin
+        foreach r in array array['anon','authenticated','service_role','htd_runtime'] loop
+          if not exists (select 1 from pg_roles where rolname = r) then execute format('create role %I', r); end if;
+        end loop; end $$;
       create schema storage; create table storage.buckets(id text primary key, name text, public boolean,
       file_size_limit bigint, allowed_mime_types text[]);
       create schema drizzle; create table drizzle.__drizzle_migrations(id serial primary key, hash text not null, created_at bigint)`);
