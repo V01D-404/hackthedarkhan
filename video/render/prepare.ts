@@ -6,7 +6,7 @@ import { buildPlan, type PlanResult } from '../lib/plan';
 import { assertTimeline, clipToVideo, shiftTimeline } from '../lib/timeline';
 import type { FontFace, NarrationFile, RenderProps, SceneAudio, Timeline } from '../lib/types';
 import { theme } from '../remotion/theme';
-import { findSyncFrameMs, normaliseRecording, probeDurationMs, probeVideo } from './media';
+import { extractStill, findSyncFrameMs, normaliseRecording, probeDurationMs, probeVideo } from './media';
 
 export const VIDEO_ROOT = path.resolve(__dirname, '..');
 export const REPO_ROOT = path.resolve(VIDEO_ROOT, '..');
@@ -126,6 +126,16 @@ export async function prepare(o: PrepareOptions): Promise<Prepared> {
   const audio = stageAudio(audioDir, stage);
   const fonts = stageFonts(stage);
   const plan = buildPlan({ timeline, config, narration, audio, videoSrc: 'screen.mp4', cards: o.cards ?? (await cardsFor(t)), fonts });
+  if (o.normalise) {
+    // Freeze frames as exact stills (seeking a paused video inside a Sequence is not frame-exact).
+    mkdirSync(path.join(stage, 'holds'), { recursive: true });
+    plan.props.segments.forEach((seg, i) => {
+      if (seg.kind !== 'hold') return;
+      const file = `holds/hold-${i}.png`;
+      extractStill(path.join(stage, 'screen.mp4'), seg.srcAt, path.join(stage, file));
+      seg.image = file;
+    });
+  }
   writeFileSync(path.join(stage, 'props.json'), JSON.stringify(plan.props, null, 1) + '\n');
   return { ...plan, stage, timeline, syncOffsetMs };
 }

@@ -9,6 +9,7 @@ import { parseArgs } from 'node:util';
 import type { PresetName } from '../lib/types';
 import { Recorder, defaultChromium } from '../record/recorder';
 import { ffmpeg, probeDurationMs, probeVideo } from '../render/media';
+import type { RenderProps } from '../lib/types';
 import { OUT, VIDEO_ROOT } from '../render/prepare';
 import { renderTutorial } from '../render/render';
 
@@ -102,6 +103,7 @@ async function main() {
       outro: { title: 'Дууслаа', subtitle: '/tutorials', notes: [] },
     },
   });
+  const alignment = checkAlignment(result.props, path.join(OUT, 'stage', tutorial, 'screen.mp4'), result.out);
   const rawMeta = probeVideo(recorded.video);
   const summary = {
     raw: { file: path.relative(VIDEO_ROOT, recorded.video), bytes: statSync(recorded.video).size, ...rawMeta },
@@ -109,10 +111,33 @@ async function main() {
     mp4: { file: path.relative(VIDEO_ROOT, result.out), bytes: result.bytes, width: result.width, height: result.height, durationMs: result.durationMs, codec: result.codec },
     plannedMs: Math.round((result.props.durationInFrames / result.props.fps) * 1000),
     scenes: result.props.scenes.map((s) => ({ id: s.id, outMs: Math.round(s.outEnd - s.outStart), srcMs: s.srcEnd - s.srcStart })),
+    alignment,
     warnings: result.warnings,
   };
+  if (Math.abs(alignment.bestOffsetMs) > 100) throw new Error('rendered frames are not aligned with the timeline: ' + JSON.stringify(alignment));
   writeFileSync(path.join(OUT, tutorial + '.smoke.json'), JSON.stringify(summary, null, 2) + '\n');
   console.log(JSON.stringify(summary, null, 2));
+}
+
+/** 32×18 grey thumbnail of one frame. */
+function thumb(file: string, ms: number): Buffer {
+  return ffmpeg(['-ss', (Math.max(0, ms) / 1000).toFixed(3), '-i', file, '-frames:v', '1', '-vf', 'scale=32:18:flags=area,format=gray', '-f', 'rawvideo', 'pipe:1'], { capture: true });
+}
+const diff = (a: Buffer, b: Buffer) => a.reduce((n, v, i) => n + Math.abs(v - (b[i] ?? 0)), 0) / a.length;
+
+/**
+ * Timing check on an un-zoomed played segment (the scroll scene, where the picture changes every frame): the
+ * rendered frame must match the source frame the plan maps it to better than frames ±100…600 ms away.
+ */
+function checkAlignment(props: RenderProps, screen: string, mp4: string) {
+  const seg = props.segments.find((s) => s.kind === 'play' && props.scenes.find((x) => x.id === 'scroll' && s.outStart >= x.outStart && s.outEnd <= x.outEnd));
+  if (!seg || seg.kind !== 'play') return { bestOffsetMs: 0, note: 'no scroll segment' };
+  const out = seg.outStart + (seg.outEnd - seg.outStart) * 0.45;
+  const src = seg.srcStart + (out - seg.outStart) * seg.rate;
+  const rendered = thumb(mp4, out);
+  const scores = [-600, -400, -200, -100, 0, 100, 200, 400, 600].map((d) => ({ d, score: diff(rendered, thumb(screen, src + d)) }));
+  const best = scores.reduce((a, b) => (b.score < a.score ? b : a));
+  return { outMs: Math.round(out), srcMs: Math.round(src), bestOffsetMs: best.d, scores: scores.map((x) => `${x.d}:${x.score.toFixed(2)}`).join(' ') };
 }
 
 main().catch((e) => {

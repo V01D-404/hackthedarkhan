@@ -75,3 +75,8 @@ export function findSyncFrameMs(file: string, fps: number, searchSeconds = 10): 
   }
   return null;
 }
+
+/** One exact frame at `ms` as PNG. */
+export function extractStill(video: string, ms: number, out: string) {
+  ffmpeg(['-y', '-ss', (ms / 1000).toFixed(3), '-i', video, '-frames:v', '1', out]);
+}

@@ -1,5 +1,5 @@
 import React from 'react';
-import { AbsoluteFill, Audio, Freeze, interpolate, OffthreadVideo, Sequence, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, Audio, continueRender, delayRender, Freeze, Img, interpolate, OffthreadVideo, Sequence, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
 import { cursorAt, pressScale, ripplesAt } from '../lib/cursor';
 import { outToSrc } from '../lib/segments';
 import { project, zoomAt } from '../lib/zoom';
@@ -9,14 +9,20 @@ import { theme } from './theme';
 const ms = (frame: number, fps: number) => (frame / fps) * 1000;
 const frames = (t: number, fps: number) => Math.round((t / 1000) * fps);
 
-function FontFaces({ fonts }: { fonts: RenderProps['fonts'] }) {
-  const css = fonts
-    .map(
-      (f) =>
-        `@font-face{font-family:'${f.family}';src:url('${staticFile(f.src)}') format('woff2');font-weight:${f.weight};font-style:normal;font-display:block;${f.unicodeRange ? `unicode-range:${f.unicodeRange};` : ''}}`,
+/** Load the staged font files before any frame is captured (otherwise early frames use a fallback font). */
+function useFonts(fonts: RenderProps['fonts']) {
+  const [handle] = React.useState(() => (fonts.length ? delayRender('Loading fonts') : null));
+  React.useEffect(() => {
+    if (handle === null) return;
+    Promise.all(
+      fonts.map(async (f) => {
+        const face = new FontFace(f.family, `url('${staticFile(f.src)}') format('woff2')`, { weight: f.weight, unicodeRange: f.unicodeRange });
+        document.fonts.add(await face.load());
+      }),
     )
-    .join('\n');
-  return <style>{css}</style>;
+      .catch((e) => console.warn('font load failed', e))
+      .finally(() => continueRender(handle));
+  }, [fonts, handle]);
 }
 
 function Screen({ p }: { p: RenderProps }) {
@@ -33,6 +39,8 @@ function Screen({ p }: { p: RenderProps }) {
           <Sequence key={i} from={from} durationInFrames={duration} layout="none">
             {s.kind === 'play' ? (
               <OffthreadVideo src={video} trimBefore={frames(s.srcStart, fps)} playbackRate={s.rate} muted style={style} />
+            ) : s.image ? (
+              <Img src={staticFile(s.image)} style={style} />
             ) : (
               <Freeze frame={frames(s.srcAt, fps)}>
                 <OffthreadVideo src={video} muted style={style} />
@@ -165,10 +173,10 @@ export const Tutorial: React.FC<RenderProps> = (p) => {
   const t = ms(frame, fps);
   const src = outToSrc(p.segments, t);
   const z = zoomAt(p.zooms, t);
+  useFonts(p.fonts);
   const cards = p.segments.filter((s): s is Extract<RenderProps['segments'][number], { kind: 'card' }> => s.kind === 'card');
   return (
     <AbsoluteFill style={{ background: theme.stage.background }}>
-      <FontFaces fonts={p.fonts} />
       <AbsoluteFill style={{ transformOrigin: '0 0', transform: `scale(${z.scale}) translate(${-z.left}px, ${-z.top}px)` }}>
         <Screen p={p} />
       </AbsoluteFill>

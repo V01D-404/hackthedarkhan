@@ -123,7 +123,8 @@ export interface TutorialConfig {
 export type Segment =
   | { kind: 'card'; which: 'intro' | 'outro'; outStart: number; outEnd: number }
   | { kind: 'play'; outStart: number; outEnd: number; srcStart: number; srcEnd: number; rate: number }
-  | { kind: 'hold'; outStart: number; outEnd: number; srcAt: number };
+  /** `image`: a still extracted at srcAt by the render CLI (exact freeze frame); without it the composition uses <Freeze>. */
+  | { kind: 'hold'; outStart: number; outEnd: number; srcAt: number; image?: string };
 
 export interface PlannedScene {
   id: string;
