@@ -1,6 +1,6 @@
 # HTD tutorial edit project
 
-The seven short Mongolian walkthroughs combine recorded actions and still frames from the local event build with synthetic sessions. The edit cuts between real screens and omits sign-in, private codes and sensitive fields. The longer interactive text covers additional steps and exceptions. Review the short cuts after the feature branch lands. Keep the public enrollment gate closed.
+The seven short Mongolian walkthroughs combine recorded actions and still frames from the local event build with synthetic sessions. The edit cuts between real screens and omits sign-in, private codes and sensitive fields. The longer interactive text covers additional steps and exceptions. The short cuts follow the integrated feature branch. The MCP clip covers personal tokens. The interactive guide also covers OAuth. Keep the public enrollment gate closed.
 
 The downloadable source package contains the matching ElevenLabs audio stems and approved input frames. Use Node 24, FFmpeg with libx264, ffprobe and DejaVu Sans. In a separate local editing directory, place the scripts and narration file beside the stems. Install the render dependency there, outside the application.
 
