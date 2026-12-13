@@ -36,7 +36,7 @@
   font-weight: 600;
   margin: 0.85rem 0;
 }
-.event :where(input:not([type='checkbox']), select, textarea) {
+.event :where(input:not([type='checkbox'], [type='radio'], [type='range']), select, textarea) {
   display: block;
   border: 1px solid currentColor;
   background: var(--color-paper);

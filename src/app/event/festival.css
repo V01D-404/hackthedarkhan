@@ -216,14 +216,14 @@
 .desk-main > .notice {
   background: var(--color-paper);
 }
-.desk-main [role='status']:not(:empty) {
+.desk-main > [role='status']:not(:empty) {
   padding: 0.8rem 1rem;
   background: var(--color-charcoal);
   color: var(--color-paper);
   border-left: 0.4rem solid var(--color-orange);
   margin: 0.75rem 0;
 }
-.desk-main :is(input:not([type='checkbox']), select, textarea),
+.desk-main :is(input:not([type='checkbox'], [type='radio'], [type='range']), select, textarea),
 .entry-body input {
   background: var(--color-paper);
   border: 1px solid var(--color-line-strong);
@@ -271,33 +271,33 @@
   border-color: var(--color-charcoal);
   color: var(--color-charcoal);
 }
-.desk-main dl.grid {
+.desk-main dl.grid:is(.grid-cols-2, .grid-cols-3) {
   gap: 0;
   border-block: 2px solid var(--color-charcoal);
   margin: 0 0 1.75rem;
 }
-.desk-main dl.grid > div {
+.desk-main dl.grid:is(.grid-cols-2, .grid-cols-3) > div {
   display: flex;
   flex-direction: column-reverse;
   justify-content: end;
   border: 0;
   padding: 1rem 0.65rem;
 }
-.desk-main dl.grid > div:first-child {
+.desk-main dl.grid:is(.grid-cols-2, .grid-cols-3) > div:first-child {
   background: var(--role);
 }
-[data-role='sponsor'] dl.grid > div:first-child {
+:is([data-role='sponsor'], [data-role='judge']) dl.grid:is(.grid-cols-2, .grid-cols-3) > div:first-child {
   color: var(--color-paper);
 }
-.desk-main dl.grid dt {
+.desk-main dl.grid:is(.grid-cols-2, .grid-cols-3) dt {
   font-weight: 600;
 }
-.desk-main dl.grid dd {
+.desk-main dl.grid:is(.grid-cols-2, .grid-cols-3) dd {
   font-size: clamp(2.25rem, 3.3vw, 3.35rem);
   line-height: 1;
   margin-bottom: 0.4rem;
 }
-.desk-main dl.grid > div:nth-child(n + 5) {
+.desk-main dl.grid:is(.grid-cols-2, .grid-cols-3) > div:nth-child(n + 5) {
   border-top: 1px solid var(--color-line);
 }
 .desk-steps ol {
@@ -600,4 +600,82 @@
 }
 [data-role='admin'] .desk-main details:not([open]) {
   padding-block: 0.4rem;
+}
+
+/* Let native controls retain their own dimensions on touch screens. */
+.desk-main input[type='radio'] {
+  width: 1.25rem;
+  height: 1.25rem;
+  accent-color: var(--color-cobalt);
+}
+.desk-main input[type='range'] {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin: 0.25rem 0;
+  accent-color: var(--color-cobalt);
+  cursor: pointer;
+}
+.desk-main form[aria-labelledby='apply-step'] fieldset label:has(input:checked) {
+  background: var(--color-cobalt-soft);
+  border-color: var(--color-cobalt);
+  color: var(--color-cobalt-ink);
+}
+.desk-main nav:has(progress) {
+  margin-block: 1.5rem;
+}
+.desk-main nav progress {
+  height: 0.375rem;
+  width: 100%;
+  accent-color: var(--color-orange);
+}
+.desk-main nav [aria-current='step'] {
+  background: var(--color-charcoal);
+  color: var(--color-paper);
+  font-weight: 700;
+}
+.desk-main [aria-labelledby='team-tools'] article[aria-label],
+.desk-main [aria-labelledby='mentor-channels'] article[aria-label] {
+  padding-block: 1.25rem;
+  border-top: 2px solid var(--color-charcoal);
+}
+.desk-main [aria-labelledby='team-tools'] h4 {
+  font: 800 2rem/1 var(--font-display);
+}
+.desk-main [aria-labelledby='task-board'] [aria-pressed='true'] {
+  color: var(--color-paper);
+  background: var(--color-charcoal);
+}
+[data-role='judge'] .desk-main fieldset:has(> input[type='range']) legend {
+  padding-inline-end: 1rem;
+}
+[data-role='judge'] .desk-main fieldset:has(> input[type='range']) button {
+  width: 3rem;
+  height: 3rem;
+  padding: 0;
+  font-size: 1.5rem;
+}
+[data-role='judge'] .desk-main form > p.sticky {
+  color: var(--color-paper);
+  background: var(--color-charcoal);
+  padding: 0.75rem 1rem;
+  border-left: 0.5rem solid var(--color-orange);
+}
+.desk > section[aria-labelledby='workspace-title'] {
+  max-width: 65rem;
+  margin-inline: auto;
+}
+.desk > section[aria-labelledby='workspace-title'] ul {
+  margin-block: 2rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+}
+.desk > section[aria-labelledby='workspace-title'] li a {
+  height: 100%;
+  padding: 1.5rem;
+  border-width: 1px;
+  border-top: 0.5rem solid var(--color-orange);
+}
+.desk > section[aria-labelledby='workspace-title'] li a span:first-child {
+  font-size: 2rem;
+  line-height: 1.1;
 }
