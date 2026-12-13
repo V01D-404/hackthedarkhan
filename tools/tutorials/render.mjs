@@ -1,6 +1,6 @@
 // Run outside the web bundle. See README.md for the local-only edit project.
 import { createCanvas, loadImage } from '@napi-rs/canvas';
-import { writeFileSync, unlinkSync } from 'node:fs';
+import { writeFileSync, unlinkSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawn, execFileSync } from 'node:child_process';
 import { once } from 'node:events';
@@ -63,7 +63,14 @@ async function film(slug, parts) {
     files.push({ file, offset });
     for (let j = 0; j < frames.length; j++) {
       const [time, name, x, y, zoom, label] = frames[j];
-      const source = await loadImage(join(base, 'source', name + '-1440.png'));
+      const folder = join(base, 'source');
+      const takes = readdirSync(folder)
+        .filter((file) => file.startsWith(name + '-') && /^\d{3}\.png$/.test(file.slice(name.length + 1)))
+        .sort();
+      // Alternate wide views and recorded actions without repeating the same typing on nearby shots.
+      const useTake = (name !== 'mcp' || j === 1) && (name !== 'scanner' || !j) && (name !== 'project' || j === 2);
+      const sequence = useTake && takes.length ? takes : [name + '-1440.png'];
+      const source = await Promise.all(sequence.map((file) => loadImage(join(folder, file))));
       shots.push({
         start: offset + time / tempo,
         end: offset + (frames[j + 1]?.[0] ?? seconds) / tempo,
@@ -210,7 +217,10 @@ async function film(slug, parts) {
       c.rect(left, top, w, h);
       c.clip();
       c.translate(left + dx, top + dy);
-      c.drawImage(s.source, 0, 0, 1440 * scale, 900 * scale);
+      const duration = s.end - s.start;
+      const action = clamp((dt - 0.32) / Math.min(1.65, duration * 0.52));
+      const take = Math.round(action * (s.source.length - 1));
+      c.drawImage(s.source[take], 0, 0, 1440 * scale, 900 * scale);
       const x = s.x * scale + (1 - ease(dt / 0.52)) * 86,
         y = s.y * scale + (1 - ease(dt / 0.52)) * 93;
       c.translate(x, y);
