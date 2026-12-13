@@ -127,6 +127,11 @@ test('V2 canonical redirects preserve account routes and the management-only ref
       .toBe('https://org.hackthedarkhan.xyz/organizer');
     expect(proxy(request('org.hackthedarkhan.xyz', '/')).headers.get('location')).toBe('https://org.hackthedarkhan.xyz/event');
     expect(proxy(request('org.hackthedarkhan.xyz', '/register')).status).toBe(404);
+    // Role hosts never answer the legacy global-role APIs; the public read model stays reachable.
+    expect(proxy(request(judge, '/api/ops/organizer')).status).toBe(404);
+    expect(proxy(request('checkin.hackthedarkhan.xyz', '/api/export/registrations')).status).toBe(404);
+    expect(proxy(request(judge, '/api/ops/public')).headers.get('x-middleware-next')).toBe('1');
+    expect(proxy(request(judge, '/api/v2/events/darkhan-os-2027/judge-work')).headers.get('x-middleware-next')).toBe('1');
     expect(proxy(request('www.hackthedarkhan.xyz', '/verify?token=synthetic')).headers.get('location'))
       .toBe('https://login.hackthedarkhan.xyz/verify?token=synthetic');
     expect(proxy(request('status.hackthedarkhan.xyz', '/incidents')).headers.get('x-middleware-rewrite'))

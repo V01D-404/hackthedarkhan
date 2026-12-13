@@ -19,6 +19,8 @@ import { can, darkhanAdmin } from '../src/server/os-access';
 import type { Actor } from '../src/server/os-access';
 import { createRound, transitionRound, assignJudge, recuse, score, publicResults } from '../src/server/os-judging';
 
+// Official §9 submission fields (synthetic); the full rule set is covered by scripts/test-hardware.ts.
+const fixtureDetails = { problem: 'Туршилт', solution: 'Туршилт', evidence: 'Туршилт', contributions: 'Туршилт', mentorHelp: 'Аваагүй', prior: 'Байхгүй', ai: 'Ашиглаагүй', sources: 'Туршилт', future: 'Туршилт', codeUrl: 'https://example.org/fixture' };
 // Drizzle wraps driver errors; the database rule message is on the cause.
 const dbRule = (re: RegExp) => (e: unknown) => {
   const err = e as { message?: string; cause?: { message?: string } };
@@ -292,7 +294,7 @@ async function main() {
     'ticket_checked_in,ticket_checked_out,ticket_reentered',
   );
   const draft = (expectedRevision: number) =>
-    run((tx) => saveProject(tx, one, id, { title: 'Сар', summary: 'Төсөл', category: 'digital', expectedRevision }));
+    run((tx) => saveProject(tx, one, id, { title: 'Сар', summary: 'Төсөл', category: 'digital', details: fixtureDetails, expectedRevision }));
   await draft(0);
   const send = (r: number) => run((tx) => submitProject(tx, one, id, r));
   const [a, b] = await Promise.all([send(1), send(1)]);
@@ -427,7 +429,7 @@ async function main() {
   for (const [i, a] of entrants.entries()) {
     await run((tx) => saveProject(tx, a, id, { title: 'Төсөл ' + (i + 1), summary: 'Туршилт', expectedRevision: 0 }));
     await assert.rejects(run((tx) => submitProject(tx, a, id, 1)), { code: 'category_required' });
-    await run((tx) => saveProject(tx, a, id, { title: 'Төсөл ' + (i + 1), summary: 'Туршилт', category: cats[i], expectedRevision: 1 }));
+    await run((tx) => saveProject(tx, a, id, { title: 'Төсөл ' + (i + 1), summary: 'Туршилт', category: cats[i], details: fixtureDetails, expectedRevision: 1 }));
     await run((tx) => submitProject(tx, a, id, 2));
   }
   const expo = await run((tx) => createRound(tx, owner, id, { name: 'EXPO', minimumJudges: 3, criteria: rubric }));

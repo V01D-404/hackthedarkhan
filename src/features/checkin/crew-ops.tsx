@@ -31,11 +31,8 @@ function Body() {
         <div className="space-y-5">
           <p className="flex flex-wrap items-center gap-2 text-sm">{t('Оноогдсон үүрэг', 'Assigned duties')}: {d.duties.length ? d.duties.map((x: string) => <StatusTag key={x} tone="info">{x}</StatusTag>) : <span className="text-muted">{t('Алга — зохион байгуулагч оноох хүртэл зөвхөн check-in, тусламжийн хүсэлтийг ашиглана.', 'None — until an organizer assigns one, use check-in and help requests.')}</span>}</p>
           <Panel title={t('Тохиолдол мэдээлэх', 'Report an incident')} eyebrow={t('Шууд аюултай бол эхлээд 103/105-д залгана', 'If there is immediate danger, call emergency services first')}><IncidentForm run={run} /></Panel>
-          {d.meals && (
+          {d.allergies && (
             <div className="grid gap-5 lg:grid-cols-2">
-              <Panel title={t('Хоолны тоо', 'Meal counts')}>
-                <Table head={[t('Сонголт', 'Preference'), t('Тоо', 'Count')]} empty={t('Бүртгэл алга.', 'No registrations.')} rows={d.meals.map((m: any) => [m.pref, <span key="n" className="font-mono font-bold">{m.n}</span>])} />
-              </Panel>
               <Panel title={t('Харшил, хоолны хязгаарлалт', 'Allergies & dietary needs')} eyebrow={<span className="inline-flex items-center gap-1"><Lock className="size-3" aria-hidden />{t('Хязгаарлагдсан', 'Restricted')}</span>}>
                 <Table head={[t('Нэр', 'Name'), t('Харшил', 'Allergies'), t('Хязгаарлалт', 'Dietary')]} empty={t('Мэдүүлсэн харшил алга.', 'No allergies declared.')} rows={d.allergies.map((a: any) => [a.name, <span key="a" className="font-semibold text-danger">{a.allergies}</span>, a.dietary])} />
               </Panel>
@@ -44,7 +41,6 @@ function Body() {
           {d.sizes && (
             <div className="grid gap-5 lg:grid-cols-2">
               <Panel title={t('Футболкийн хэмжээ', 'T-shirt sizes')}><Table head={[t('Хэмжээ', 'Size'), t('Тоо', 'Count')]} empty="—" rows={d.sizes.map((x: any) => [x.size || '—', <span key="n" className="font-mono font-bold">{x.n}</span>])} /></Panel>
-              <Panel title={t('Merch нөөц', 'Merch stock')}><Table head={[t('Зүйл', 'Item'), t('Олгосон', 'Given'), t('Нөөц', 'Stock')]} empty="—" rows={d.stock.map((x: any) => [x.name, x.given, x.total || '∞'])} /></Panel>
             </div>
           )}
           {d.handover && (

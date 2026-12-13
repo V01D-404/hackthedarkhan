@@ -33,7 +33,6 @@ const SHOTS = [
   { who: 'organizer', path: '/organizer/control', name: 'control-judging', tab: 2, full: true },
   { who: 'organizer', path: '/organizer/control', name: 'control-ops', tab: 3 },
   { who: 'organizer', path: '/organizer/control', name: 'control-partners', tab: 4 },
-  { who: 'organizer', path: '/organizer/control', name: 'control-finance', tab: 5 },
   { who: 'organizer', path: '/organizer/control', name: 'control-settings', tab: 7, full: true },
   { who: 'new', path: '/apply', name: 'apply', full: true },
 ];

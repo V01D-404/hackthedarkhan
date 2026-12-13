@@ -107,7 +107,11 @@ const coverageOutput = z.object({
   asOf: z.string(),
 });
 
-export type McpContext = { bearer: string | null };
+/**
+ * bearer: a staff `htdmcp_` token (public endpoint). staff: an alternative per-call authority check, used by the
+ * authenticated staff endpoint for OAuth access tokens; it is re-run on every protected tool call.
+ */
+export type McpContext = { bearer: string | null; staff?: () => Promise<boolean> };
 
 export function createHtdMcpServer(ctx: McpContext) {
   const server = new McpServer(
@@ -117,7 +121,7 @@ export function createHtdMcpServer(ctx: McpContext) {
         'HACK THE DARKHAN 2027 арга хэмжээний нийтийн мэдээлэл ба ажилтны нэгтгэсэн тоо. Read-only public event facts and staff-only aggregates. Never infer that registration is open unless get_event_info says status "open".',
     },
   );
-  const isStaff = async () => !!(await verifyMcpToken(ctx.bearer));
+  const isStaff = ctx.staff ?? (async () => !!(await verifyMcpToken(ctx.bearer)));
 
   server.registerTool(
     'get_event_info',

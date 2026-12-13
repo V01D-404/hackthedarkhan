@@ -1,5 +1,6 @@
 import { and, eq, isNull, isNotNull } from 'drizzle-orm';
-import { DARKHAN as id, skills, type Operation } from '@/lib/darkhan';
+import { DARKHAN as id, type Operation } from '@/lib/darkhan';
+import { applyMentorPlan } from './darkhan-mentor-plan';
 import { schema as s, type Tx } from './db/client';
 import type { Actor } from './os-access';
 import { forbidden, HttpError } from './http';
@@ -90,71 +91,7 @@ export const maxLoad = 2;
 export const loadError = () =>
   new HttpError(409, l('Ментор хамгийн ихдээ 2 багт зөвлөнө.', 'A mentor can support at most two teams.'), 'mentor_limit');
 
+/** Automatic assignment after a team or mentor is admitted: same deterministic planner as the organizer preview/apply. */
 export async function balance(tx: Tx) {
-  const mentors = await tx
-    .select({ id: intake.userId, expertise: s.osMentors.expertise })
-    .from(intake)
-    .innerJoin(
-      s.scopedRoleGrants,
-      and(
-        eq(s.scopedRoleGrants.userId, intake.userId),
-        eq(s.scopedRoleGrants.eventId, id),
-        eq(s.scopedRoleGrants.role, 'mentor'),
-      ),
-    )
-    .innerJoin(s.osMentors, and(eq(s.osMentors.mentorId, intake.userId), eq(s.osMentors.eventId, id)))
-    .innerJoin(s.users, eq(s.users.id, intake.userId))
-    .where(
-      and(
-        eq(intake.eventId, id),
-        isNotNull(intake.seat),
-        isNull(s.users.disabledAt),
-        isNotNull(s.users.totpEnabledAt),
-        isNotNull(s.users.emailVerifiedAt),
-      ),
-    )
-    .orderBy(intake.seat);
-  if (!mentors.length) return;
-  const teams = await tx
-    .select({
-      team: s.osTeams.id,
-      skill: s.osTeams.skill,
-      mentor: s.osGuidance.mentorId,
-      manual: s.osGuidance.manual,
-      note: s.osGuidance.note,
-    })
-    .from(s.osTeams)
-    .leftJoin(s.osGuidance, eq(s.osTeams.id, s.osGuidance.teamId))
-    .where(and(eq(s.osTeams.eventId, id), isNotNull(s.osTeams.captainId)))
-    .orderBy(s.osTeams.createdAt, s.osTeams.id);
-  const [config] = await tx
-    .select({ order: s.eventSettings.skillOrder })
-    .from(s.eventSettings)
-    .where(eq(s.eventSettings.eventId, id));
-  const pinned = (t: (typeof teams)[number]) => !!t.manual || !!t.note;
-  const load = new Map(mentors.map((m) => [m.id, teams.filter((t) => t.mentor === m.id && pinned(t)).length]));
-  for (const team of teams) {
-    if (pinned(team)) continue;
-    const rank = (m: (typeof mentors)[number]) => {
-      const n = load.get(m.id)!;
-      const index = skills.findIndex((v) => v === team.skill);
-      const related = config.order?.[index];
-      return (
-        10 * n -
-        (team.skill && m.expertise.includes(team.skill)
-          ? 12
-          : related !== undefined && m.expertise.includes(skills[related])
-            ? 1
-            : 0)
-      );
-    };
-    const best = mentors.filter((m) => load.get(m.id)! < maxLoad).sort((a, b) => rank(a) - rank(b))[0];
-    if (!best) break;
-    load.set(best.id, load.get(best.id)! + 1);
-    if (team.mentor !== best.id)
-      await tx
-        .insert(s.osGuidance)
-        .values({ eventId: id, teamId: team.team, mentorId: best.id })
-        .onConflictDoUpdate({ target: s.osGuidance.teamId, set: { mentorId: best.id } });
-  }
+  await applyMentorPlan(tx);
 }

@@ -1,6 +1,7 @@
 'use client';
 // Organizer MCP access tokens: list own tokens, create one (shown once), revoke. Styled by the .event portal CSS.
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { McpConnect } from './mcp-oauth';
 
 type Token = {
   id: string;
@@ -113,10 +114,12 @@ export function McpTokens() {
   }
 
   return (
+    <>
+    <McpConnect />
     <section aria-labelledby="mcp-tokens-title">
       <h2 id="mcp-tokens-title">
         MCP хандалтын түлхүүр
-        <Secondary>MCP access tokens</Secondary>
+        <Secondary>Personal MCP access tokens (Bearer header for Claude Code, Inspector or /api/mcp)</Secondary>
       </h2>
       <p>
         Зөвхөн нэгтгэсэн тоо (ирц, баг, шүүлтийн хамрах хүрээ) уншина. Хувийн мэдээлэл, оноо, нууц өгөгдөл дамжуулахгүй.
@@ -204,6 +207,7 @@ export function McpTokens() {
         </ul>
       )}
     </section>
+    </>
   );
 }
 

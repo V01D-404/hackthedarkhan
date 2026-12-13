@@ -5,6 +5,7 @@ import type { SessionUser } from './auth/session';
 import { isOwnerEmail, staffAllowed } from './access-policy';
 import { schema as s, type Tx } from './db/client';
 import { forbidden, notFound, unauthorized } from './http';
+import { FOUNDER_SPACES, SPACE_GRANT_ROLES, SPACE_PERMISSIONS, type HostSpace } from './access-spaces';
 
 const permissions = {
   founder: ['org.create', 'org.read', 'event.create', 'event.read', 'event.manage', 'role.manage', 'judging.manage', 'judging.score', 'mentor.manage', 'mentor.book', 'enrollment.manage', 'enrollment.apply', 'live.manage'],
@@ -34,6 +35,8 @@ export type Actor = {
   founder: boolean;
   mfa: boolean;
   grants: (typeof s.scopedRoleGrants.$inferSelect)[];
+  /** Host isolation (see access-spaces.ts): undefined = none, null = routed host without a space. */
+  space?: HostSpace;
 };
 
 export async function lockAccounts(tx: Tx, ids: string[], exclusive: boolean) {
@@ -59,7 +62,7 @@ export async function loadActor(tx: Tx, user: SessionUser): Promise<Actor> {
     founder = !!legacyAdmin && (legacyAdmin.admitted || staffAllowed(fresh.email));
   }
   const grants = await tx.select().from(s.scopedRoleGrants).where(eq(s.scopedRoleGrants.userId, user.id));
-  return { id: user.id, founder, mfa, grants,adminApproved:darkhanAdmin(fresh.email) };
+  return { id: user.id, founder, mfa, grants,adminApproved:darkhanAdmin(fresh.email), space: user.space };
 }
 
 export async function resolveScope(tx: Tx, scope: Scope): Promise<ResolvedScope> {
@@ -74,11 +77,22 @@ export async function resolveScope(tx: Tx, scope: Scope): Promise<ResolvedScope>
   return row;
 }
 
+const DARKHAN_ADMIN_PERMISSIONS: readonly Permission[] = ['org.read', 'event.read', 'role.manage'];
 export function can(actor: Actor, permission: Permission, scope: ResolvedScope) {
+  if (actor.space) {
+    // Host isolation: on a role host only that space, its grants and its permissions count. The identity host
+    // (space null) keeps account-level checks (e.g. MCP consent); its space APIs are refused per route instead.
+    const space = actor.space;
+    if (!SPACE_PERMISSIONS[space].includes(permission)) return false;
+    actor = { ...actor, space: undefined, founder: actor.founder && FOUNDER_SPACES.includes(space),
+      grants: actor.grants.filter((g) => SPACE_GRANT_ROLES[space].includes(g.role)) };
+  }
   if(scope.eventId===DARKHAN && permission==='judging.score')return actor.mfa&&actor.grants.some(g=>g.eventId===DARKHAN&&g.role==='judge');
   if (actor.founder) return permissionSet('founder').includes(permission);
   return actor.grants.some(grant => {
     if(scope.eventId===DARKHAN && (grant.role==='admin'||grant.role==='super_admin')&&!actor.adminApproved)return false;
+    // Darkhan admin space = role management and result publication only; operations need an organizer grant (orgops).
+    if(scope.eventId===DARKHAN && (grant.role==='admin'||grant.role==='super_admin')&&!DARKHAN_ADMIN_PERMISSIONS.includes(permission))return false;
     if(scope.eventId===DARKHAN && grant.role==='sponsor')return false;
     if (grant.role !== 'participant' && !actor.mfa) return false;
     const matches = grant.eventId ? grant.eventId === scope.eventId

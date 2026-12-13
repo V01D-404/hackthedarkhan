@@ -205,7 +205,6 @@ function Dashboard() {
             <p className="flex items-center gap-2 text-sm font-semibold">
               <Shirt className="size-4 text-muted" aria-hidden /> {t('Футболк, бэйж, стикер', 'T-shirt, badge, stickers')}
             </p>
-            <StatusTag tone={me.checkIn.merch ? 'success' : 'neutral'}>{me.checkIn.merch ? t('Авсан', 'Received') : t('Check-in үед', 'At check-in')}</StatusTag>
           </div>
         </Panel>
         {LIVE && <NotificationList />}

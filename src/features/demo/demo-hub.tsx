@@ -39,7 +39,7 @@ const ROLES = [
   { href: '/', icon: Globe, title: l('Олон нийт', 'Public'), text: l('Брэнд, чиглэл, хуваарь, merch, FAQ, төслийн галерей.', 'Brand, tracks, schedule, merch, FAQ, project gallery.') },
   { href: '/apply', icon: UserPlus, title: l('Өргөдөл гаргагч', 'Applicant'), text: l('Бэлэн зохиомол профайлаар 4 алхамт бүртгэлийн загвар.', 'A 4-step application mock-up with a preset fictional profile.') },
   { href: '/builder', icon: Users, title: l('Builder', 'Builder'), text: l('QR тасалбар, баг бүрдүүлэх, төсөл илгээх.', 'QR ticket, team building, project submission.') },
-  { href: '/crew/check-in', icon: QrCode, title: l('Crew', 'Crew'), text: l('QR check-in, давхар оролт, merch, хоол, тоног төхөөрөмж.', 'QR check-in, duplicate entries, merch, meals, equipment.') },
+  { href: '/crew/check-in', icon: QrCode, title: l('Crew', 'Crew'), text: l('QR check-in, давхар оролт, check-out, тоног төхөөрөмж.', 'QR check-in, duplicate entries, check-out, equipment.') },
   { href: '/judge', icon: Gavel, title: l('Шүүгч', 'Judge'), text: l('5 шалгуурт хүний үнэлгээ, татгалзах, түгжих.', 'Human scoring on 5 criteria, recusal, locking.') },
   { href: '/organizer', icon: LayoutDashboard, title: l('Зохион байгуулагч', 'Organizer'), text: l('Нэг төлөвөөс гаргасан тоо, батлах шат, аудит.', 'Numbers from one state, approval gates, audit.') },
 ];

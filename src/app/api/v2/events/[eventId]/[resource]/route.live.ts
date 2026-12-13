@@ -14,6 +14,7 @@ import { addSlot, availability, mentorProfiles, mentorQueue, requestBooking, sav
 import { answerInvite, createTeam, incomingInvites, invite, readProject, saveProject, saveTask, submissionSettings, submissions, submitProject, tasks, teams } from '@/server/os-projects';
 import { withActor } from '@/server/os-management';
 import { rateLimit } from '@/server/rate-limit';
+import { requireResourceSpace } from '@/server/darkhan-host-guard';
 
 export const dynamic = 'force-dynamic';
 type Context = { params: Promise<{ eventId: string; resource: string }> };
@@ -52,6 +53,7 @@ export const GET = handle(async (req: Request, { params }: Context) => {
     return json({ ok: true, ...await verifyCertificate(eventId, code) });
   }
   const user = await requireUser();
+  requireResourceSpace(user, req.method, resource);
   await rateLimit('os-event-read:' + user.id, 120, 60);
   if (resource === 'form') return json({ ok: true, item: await withActor(user, (tx, actor) => readForm(tx, actor, eventId)) });
   if (resource === 'application') return json({ ok: true, item: await withActor(user, (tx, actor) => ownApplication(tx, actor, eventId)) });
@@ -96,6 +98,7 @@ export const GET = handle(async (req: Request, { params }: Context) => {
 export const PUT = handle(async (req: Request, { params }: Context) => {
   const { eventId, resource } = await route(params);
   const user = await requireUser();
+  requireResourceSpace(user, req.method, resource);
   await rateLimit('os-event-write:' + user.id, 60, 60);
   if(resource==='operations' && eventId===DARKHAN){
     const data=await readJson(req,operation);
@@ -166,6 +169,7 @@ export const PUT = handle(async (req: Request, { params }: Context) => {
 export const POST = handle(async (req: Request, { params }: Context) => {
   const { eventId, resource } = await route(params);
   const user = await requireUser();
+  requireResourceSpace(user, req.method, resource);
   await rateLimit('os-event-write:' + user.id, 60, 60);
   if (resource === 'teams') {
     const data = await readJson(req, teamInput);

@@ -7,6 +7,8 @@ import type { PublishedRank, assignmentInput, conflictInput, correctionInput, ev
 import { EVENT_ID, getDb, schema as s, type Tx } from './db/client';
 import { bad, forbidden, HttpError, notFound } from './http';
 import { can, requirePermission, resolveScope, type Actor, type ResolvedScope } from './os-access';
+import { recordedConflict } from './judging-conflicts';
+import { blockingTies, rankTallies, scoreOf, tally } from './judging-rank';
 
 const busy = (code: string, mn: string, en: string) => new HttpError(409, l(mn, en), code);
 const invalidState = () => busy('round_state', 'Шүүгчийн шатны төлөв тохирохгүй байна.', 'The operation is unavailable in this round state.');
@@ -105,7 +107,8 @@ export async function createRound(tx: Tx, actor: Actor, eventId: string, input: 
       throw busy('expo_pending', 'EXPO шатны дүн нийтлэгдээгүй байна.', 'Publish the EXPO round before the final.');
     }
   }
-  const [row] = await tx.insert(s.osRounds).values({ ...input, stage: input.stage ?? 'expo', eventId }).returning();
+  // HTD 2027 rounds store rubric points (0..weight) per criterion; other events keep the 0–10 scale.
+  const [row] = await tx.insert(s.osRounds).values({ ...input, stage: input.stage ?? 'expo', eventId, scoreScale: eventId === DARKHAN ? 'points' : 'ten' }).returning();
   await record(tx, actor, scope, 'judging_round_created', row.id);
   return row;
 }
@@ -133,6 +136,9 @@ export async function assignJudge(tx: Tx, actor: Actor, eventId: string, input: 
     .where(and(eq(s.osTeamMembers.eventId, eventId), eq(s.osTeamMembers.teamId, work.teamId), eq(s.osTeamMembers.userId, input.judgeId)));
   const [mentor]=await tx.select({id:s.osGuidance.teamId}).from(s.osGuidance).where(and(eq(s.osGuidance.teamId,work.teamId),eq(s.osGuidance.mentorId,input.judgeId)));
   if (!judge || member || mentor) throw forbidden();
+  if (eventId === DARKHAN && await recordedConflict(tx, eventId, input.judgeId, work.teamId)) {
+    throw busy('conflict', 'Энэ шүүгч тухайн багтай ашиг сонирхлын зөрчилтэй.', 'The judge has a recorded conflict with this team.');
+  }
   const [previous] = await tx.select({ submissionId: s.osAssignments.submissionId }).from(s.osAssignments)
     .where(and(eq(s.osAssignments.roundId, round.id), eq(s.osAssignments.projectId, work.projectId))).limit(1);
   if (eventId === DARKHAN && round.stage === 'final' && !(await finalists(tx, eventId))?.some(f => f.projectId === work.projectId)) {
@@ -171,6 +177,7 @@ export async function judgeWork(tx: Tx, actor: Actor, eventId: string, roundId: 
   requirePermission(actor, 'judging.score', await eventScope(tx, eventId));
   const work = await tx.select({
     booth:s.osProjects.booth,team:s.osTeams.name,assignmentId: s.osAssignments.id, roundId: s.osRounds.id, state: s.osRounds.state, criteria: s.osRounds.criteria,
+    scale: s.osRounds.scoreScale,
     projectId: s.osAssignments.projectId, submission: s.osSubmissions.snapshot, values: s.osAssignments.values,
     note: s.osAssignments.note, lockedAt: s.osAssignments.lockedAt, recusal: s.osAssignments.recusal,
   }).from(s.osAssignments).innerJoin(s.osRounds, eq(s.osAssignments.roundId, s.osRounds.id))
@@ -191,7 +198,9 @@ export async function score(tx: Tx, actor: Actor, eventId: string, input: z.infe
     .where(and(eq(s.osAssignments.id, assignment.id), notExists(memberConflict(tx, actor.id, eventId))));
   if (!eligible) throw forbidden();
   if (round.state !== 'open' || assignment.lockedAt || assignment.recusal) throw invalidState();
+  // Each value stays within its criterion: rubric points (0..weight) for HTD 2027 rounds, else 0–10.
   if (Object.keys(input.values).some(key => !round.criteria.some(c => c.key === key))
+    || round.criteria.some(c => (input.values[c.key] ?? 0) > (round.scoreScale === 'points' ? c.weight : 10))
     || (input.finalize && round.criteria.some(c => !Object.hasOwn(input.values, c.key)))) {
     throw bad(l('Үнэлгээний шалгуураа шалгана уу.', 'Check the evaluation criteria.'), 'invalid_scores');
   }
@@ -228,7 +237,8 @@ export function rank(scores: Omit<PublishedRank, 'rank'>[]): PublishedRank[] {
 
 export async function transitionRound(tx: Tx, actor: Actor, eventId: string, input: z.infer<typeof roundStateInput>) {
   const scope = await eventScope(tx, eventId);
-  requirePermission(actor, 'judging.manage', scope);
+  // Publication is an admin-space action (role.manage, rechecked below); opening a round is an organizer one.
+  requirePermission(actor, input.state === 'published' ? 'role.manage' : 'judging.manage', scope);
   await eventLock(tx, eventId);
   const round = await lockRound(tx, eventId, input.roundId);
   if (round.state === input.state) return round;
@@ -266,14 +276,26 @@ export async function transitionRound(tx: Tx, actor: Actor, eventId: string, inp
     if (eventId === DARKHAN && new Set([...panels.values()].flat().map(r => r.assignment.judgeId)).size > 5) {
       throw busy('judge_limit', 'Идэвхтэй шүүгчийн тоог шалгана уу.', 'Review the active panel before publishing.');
     }
-    published = rank(all.map(({ projectId,team,category }) => {
+    // A draft never counts and is never read as zero: it must be confirmed or excluded by an organizer first.
+    const tallies = all.map(({ projectId,team,category }) => {
       const panel = panels.get(projectId) ?? [];
       if (panel.length < round.minimumJudges || panel.some(({ assignment }) => !assignment.lockedAt || !assignment.values)) throw pending();
-      const total = panel.reduce((sum, { assignment }) => sum + round.criteria.reduce(
-        (value, c) => value + assignment.values![c.key] * c.weight, 0,
-      ), 0);
-      return { ...(eventId===DARKHAN?{team,category:category as ProjectCategory|null}:{}), projectId, title: panel[0].snapshot.title, score: Math.round(total * 10 / panel.length), evaluations: panel.length };
-    }));
+      return tally({ ...(eventId===DARKHAN?{team,category:category as ProjectCategory|null}:{}), projectId, title: panel[0].snapshot.title },
+        round.scoreScale, round.criteria, panel.map(({ assignment }) => assignment.values!));
+    });
+    if (eventId === DARKHAN) {
+      // Official §11.1: mean, then student contribution, then functionality, then a recorded reasoned decision.
+      const decisions = await tx.select({ groupKey: s.osTieDecisions.groupKey, ordered: s.osTieDecisions.ordered })
+        .from(s.osTieDecisions).where(eq(s.osTieDecisions.roundId, round.id));
+      const { ranks, unresolved } = rankTallies(tallies, decisions);
+      const picked = round.stage === 'final' ? pickAwards(ranks) : pickFinalists(ranks);
+      if (blockingTies(unresolved, ranks, round.stage, picked).length) {
+        throw busy('tie_unresolved', 'Шалгарах байр эсвэл шагналд нөлөөлөх тэнцээ шийдвэрлэгдээгүй байна.', 'A tie that affects finalists or awards needs a recorded decision.');
+      }
+      published = ranks;
+    } else {
+      published = rank(tallies.map(t => ({ projectId: t.projectId, title: t.title, score: scoreOf(t), evaluations: t.n })));
+    }
   }
   const awards = published && eventId === DARKHAN && round.stage === 'final' ? pickAwards(published) : null;
   const [row] = await tx.update(s.osRounds).set({ state: input.state, published, awards, publishedAt: published ? new Date() : null })

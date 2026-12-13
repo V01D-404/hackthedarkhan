@@ -1,6 +1,6 @@
 'use client';
 
-// Incidents (restricted), venue tables and seating, merchandise stock, run-of-show schedule.
+// Incidents (restricted), venue tables and seating, run-of-show schedule. (Merch stock screen removed — orgops.)
 import { Plus, Trash2 } from 'lucide-react';
 import { useDemo } from '@/lib/demo/store';
 import { Panel, StatusTag } from '@/components/ui/primitives';
@@ -69,21 +69,6 @@ export function OperationsTab({ d, run }: { d: any; run: Run }) {
           <p className="mt-2 text-xs text-muted">{t('Эвентийн өдрийн баг бүрдэхэд сул ширээ автоматаар оноогдоно.', 'Event-day teams get a free table automatically.')}</p>
         </Panel>
 
-        <Panel title={t('Merch нөөц', 'Merch stock')}>
-          <ul className="space-y-2">
-            {(d.merch as any[]).map((m) => (
-              <li key={m.id} className="flex flex-wrap items-center gap-2 text-sm">
-                <span className="min-w-40 font-semibold">{m.name}</span>
-                <span className="font-mono text-xs text-muted">{t('Олгосон', 'Given')} {m.given}</span>
-                <form className="ml-auto flex gap-1" onSubmit={(e) => { e.preventDefault(); void run('setMerchTotal', { itemId: m.id, total: Number(new FormData(e.currentTarget).get('n')) }); }}>
-                  <input name="n" type="number" min={0} max={5000} defaultValue={m.total} aria-label={`${m.name} ${t('нөөц', 'stock')}`} className="input min-h-9 w-24 py-1" />
-                  <button className="btn btn-sm btn-outline">{t('Хадгалах', 'Save')}</button>
-                </form>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-2 text-xs text-muted">{t('0 = хязгааргүй. Бодит тоо худалдан авалт батлагдсаны дараа.', '0 = unlimited. Enter real counts once purchases are approved.')}</p>
-        </Panel>
       </div>
 
       <Panel title={t('Эвентийн хуваарь', 'Run of show')} eyebrow={t('Тайзны дэлгэц, оролцогчийн самбарт харагдана', 'Shown on the stage display and dashboards')}>

@@ -130,26 +130,37 @@ async function main() {
     await p.locator('[name=name]').fill('Сурагч');
     await p.locator('[name=school]').selectOption('Сургууль');
     // Adults are refused as builders before anything is sent.
-    await p.locator('[name=age]').selectOption('18 ба түүнээс дээш');
+    // Seven steps: basics → skill → intro → team → T-shirt → rules → review (no category at registration).
+    await p.getByRole('radio', { name: '18 ба түүнээс дээш', exact: true }).check();
     await p.getByText('Дараах', { exact: true }).press('Enter');
     await expect(p.getByRole('status').first()).toContainText('18 нас хүрээгүй');
-    await p.locator('[name=age]').selectOption('18 хүрээгүй');
-    await p.locator('[name=size]').selectOption('M');
-    await p.locator('[name=discord]').fill('fixture.handle');
-    await expect(p.getByText('Discord-д нэгдэх')).toHaveAttribute('href', 'https://discord.gg/Eb2s3yFuVZ');
+    await p.getByRole('radio', { name: '18 хүрээгүй', exact: true }).check();
     await p.getByText('Дараах', { exact: true }).press('Enter');
-    await p.locator('[name=skill]').selectOption('Код');
+    await p.getByRole('radio', { name: 'Код', exact: true }).check();
+    await click(p, 'Дараах');
     const intro = 'Би роботын код бичдэг.';
     await p.locator('textarea').fill(intro);
     await fit(p);
     await click(p, 'Дараах');
-    await p.locator('[name=plan]').selectOption({ index: 2 });
+    await p.locator('[name=plan]').nth(2).check();
     await click(p, 'Буцах');
     await expect(p.locator('textarea')).toHaveValue(intro);
-    await expect(p.locator('[name=skill]')).toHaveValue('Код');
+    await click(p, 'Буцах');
+    await expect(p.getByRole('radio', { name: 'Код', exact: true })).toBeChecked();
     await click(p, 'Дараах');
     await click(p, 'Дараах');
-    await p.locator('input[type=checkbox]').check();
+    await expect(p.locator('[name=plan]').nth(2)).toBeChecked();
+    await click(p, 'Дараах');
+    await p.getByRole('radio', { name: 'M', exact: true }).check();
+    await p.locator('[name=discord]').fill('fixture.handle');
+    await expect(p.getByText('Discord-д нэгдэх')).toHaveAttribute('href', 'https://discord.gg/Eb2s3yFuVZ');
+    await fit(p);
+    await click(p, 'Дараах');
+    await p.locator('[name=rules]').check();
+    await p.locator('[name=guardian]').check();
+    await click(p, 'Дараах');
+    await expect(p.locator('#apply-step')).toContainText('7/7');
+    await fit(p);
     await save(p, 'Хүсэлт илгээх');
     await expect(p.getByText(/Хүсэлтийг хүлээн авлаа/)).toBeVisible();
     const app = (await db.select().from(s.osApplications))[0];
@@ -228,8 +239,8 @@ async function main() {
     await mentor.locator('[name=note]').fill('Туршилт');
     await save(mentor, 'Хадгалах');
     await click(org, 'Тоног төхөөрөмж');
-    await org.locator('[name=total]').first().fill('1');
-    await save(org, 'Хадгалах');
+    await org.locator('[name=name]').first().fill('Arduino иж бүрдэл');
+    await save(org, 'Нэмэх');
     await click(org, 'Ажлын жагсаалт');
     await save(org, 'Бүртгэл хаах');
     await save(org, 'Эхлүүлэх');
@@ -265,7 +276,10 @@ async function main() {
     await p.locator('[name=title]').fill('Нарны гэрэл');
     await p.locator('[name=summary]').fill('Туршилтын гэрэл');
     await p.locator('[name=category]').selectOption('engineering');
-    await p.locator('form button[type=submit]').click();
+    for (const field of ['problem', 'solution', 'evidence', 'contributions', 'mentorHelp', 'prior', 'ai', 'sources', 'future'])
+      await p.locator(`[name=${field}]`).fill('Туршилт');
+    await p.locator('[name=codeUrl]').fill('https://example.org/fixture');
+    await p.getByRole('button', { name: 'Төсөл илгээх' }).click();
     await expect(p.getByText('booth-1')).toBeVisible();
     await fit(p);
     console.log('review, QR, team, mentor, stock, scan twice, project → booth-1');
@@ -312,11 +326,11 @@ async function main() {
     const png = await sharp({ create: { width: 50, height: 50, channels: 3, background: 'red' } })
       .png()
       .toBuffer();
+    await click(org, 'Түншийн өмнөөс лого оруулах');
     await org.locator('input[type=file]').setInputFiles({ name: 'fixture.png', mimeType: 'image/png', buffer: png });
     await org.locator('[name=alt]').first().fill('Туршилт');
-    await save(org, 'Зураг нэмэх');
-    await org.locator('[name=approved]').check();
-    await save(org, 'Хадгалах');
+    await save(org, 'Лого илгээх');
+    await save(org, 'Батлах, нийтлэх');
     await p.goto(origin);
     await expect(p.locator('img[src^="/api/v2/logos/"]').first()).toBeAttached();
     console.log('organizer logo published', errors);

@@ -30,6 +30,8 @@ export const GET = handle(async (request, context: { params: Promise<{ step: str
     const origin = 'https://' + LOGIN_HOST;
     const user = await currentUser();
     if (!user?.sessionId) return redirect(new URL('/login', origin));
+    // Event portal: the login selector lists only the entitled workspaces and forwards a single one directly.
+    if (portal) return redirect(new URL('/event', origin));
     const hosts = Object.keys(WORKSPACES).filter(workspaceHost);
     const preferred = [hosts.find((name) => name.startsWith('admin.')), ...hosts];
     let destination: string | undefined;

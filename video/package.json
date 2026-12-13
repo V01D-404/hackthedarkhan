@@ -1,0 +1,19 @@
+{
+  "name": "htd-video",
+  "private": true,
+  "version": "0.1.0",
+  "description": "HACK THE DARKHAN tutorial production pipeline (recording, narration, subtitles, Remotion render). Separate from the app build.",
+  "scripts": {},
+  "dependencies": {
+    "@remotion/bundler": "^4.0.549",
+    "@remotion/cli": "^4.0.549",
+    "@remotion/media-utils": "^4.0.549",
+    "@remotion/renderer": "^4.0.549",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "remotion": "^4.0.549"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.15"
+  }
+}

@@ -6,9 +6,13 @@ import { type Actor, requirePermission, resolveScope } from './os-access';
 import { forbidden, notFound, HttpError } from './http';
 import { eventNotice } from './os-notifications';
 import { activeMentor, applyMentor, maxLoad, loadError } from './darkhan-mentors';
+import { setMentorHold } from './darkhan-mentor-plan';
 import { rolesFor } from './darkhan-access';
+import { requireOperationSpace } from './darkhan-host-guard';
 import { myTeam, participant, invite } from './os-projects';
 import { schoolKey } from './os-enrollment';
+import { taskOperation } from './darkhan-tasks';
+import { legacyLogo } from './darkhan-sponsors';
 
 export const settingsKey = eq(s.eventSettings.eventId, eventId);
 export const staffQuery = (tx: Tx, role: 'mentor' | 'judge') =>
@@ -42,6 +46,7 @@ export async function stock(tx: Tx, teamId?: string) {
 }
 
 export async function operate(tx: Tx, actor: Actor, input: Operation) {
+  requireOperationSpace(actor, input.action);
   const scope = await resolveScope(tx, { kind: 'event', id: eventId });
   const [cfg] = await tx.select().from(s.eventSettings).where(settingsKey).for('update');
   if (!cfg) throw notFound();
@@ -122,6 +127,8 @@ export async function operate(tx: Tx, actor: Actor, input: Operation) {
     }
   } else {
     requirePermission(actor, 'event.manage', scope);
+    // Operations belong to the organizer space; an admin grant alone does not open them (orgops).
+    if (!(await rolesFor(tx, actor)).includes('org')) throw forbidden();
     switch (input.action) {
       case 'briefing': {
         const [post] = await tx
@@ -164,6 +171,8 @@ export async function operate(tx: Tx, actor: Actor, input: Operation) {
           .from(s.osTeams)
           .where(and(eq(s.osTeams.eventId, eventId), eq(s.osTeams.id, teamId)));
         if (!team) throw notFound();
+        // Manual override: an unassign keeps the team out of automatic assignment until released.
+        await setMentorHold(tx, teamId, !mentorId);
         if (!mentorId) await tx.delete(s.osGuidance).where(eq(s.osGuidance.teamId, teamId));
         else {
           if (!(await staffQuery(tx, 'mentor')).some((m) => m.id === mentorId)) throw forbidden();
@@ -179,7 +188,7 @@ export async function operate(tx: Tx, actor: Actor, input: Operation) {
         break;
       }
       case 'task':
-        await tx.insert(s.osChecklist).values({ eventId, title: input.title });
+        subject = await taskOperation(tx, actor, { op: 'task-create', title: input.title, description: '', assigneeId: null, priority: 4, due: null });
         break;
       case 'school': {
         // Approved eligible local general-education schools; application answers must match one entry.
@@ -205,25 +214,13 @@ export async function operate(tx: Tx, actor: Actor, input: Operation) {
         break;
       }
       case 'toggle':
-        await tx
-          .update(s.osChecklist)
-          .set({ done: input.done })
-          .where(and(eq(s.osChecklist.eventId, eventId), eq(s.osChecklist.id, input.id)));
+        await taskOperation(tx, actor, { op: 'task-complete', id: input.id, done: input.done });
         break;
       case 'notice':
         await tx.update(s.eventSettings).set({ stageMessage: input.text }).where(settingsKey);
         break;
       case 'logo':
-        if (
-          !(
-            await tx
-              .update(s.osLogos)
-              .set({ details: input })
-              .where(and(eq(s.osLogos.eventId, eventId), eq(s.osLogos.asset, input.asset)))
-              .returning({ asset: s.osLogos.asset })
-          ).length
-        )
-          throw notFound();
+        await legacyLogo(tx, actor, input);
         subject = input.asset;
         break;
     }

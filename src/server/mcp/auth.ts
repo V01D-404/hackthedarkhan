@@ -46,7 +46,7 @@ export function mcpStaff(actor: Actor, scope: { organizationId: string | null; e
   return can({ ...actor, grants: qualifying }, 'event.manage', scope);
 }
 
-const darkhanScope = (tx: Tx) => resolveScope(tx, { kind: 'event', id: DARKHAN });
+export const darkhanScope = (tx: Tx) => resolveScope(tx, { kind: 'event', id: DARKHAN });
 
 /**
  * Verifies a raw token. Returns the user id of a currently authorised staff member, or null.
@@ -79,22 +79,33 @@ export async function verifyMcpToken(raw: string | null): Promise<{ userId: stri
           gt(s.osMcpTokens.expiresAt, now),
         ),
       );
-    if (!row || !row.verified || row.disabled || !row.totp || row.totp > row.createdAt) return null;
-    let founder = false;
-    if (isOwnerEmail(row.email)) {
-      const [legacyAdmin] = await tx
-        .select({ admitted: s.userRoles.staffAuthorized })
-        .from(s.userRoles)
-        .where(and(eq(s.userRoles.userId, row.userId), eq(s.userRoles.role, 'admin')));
-      founder = !!legacyAdmin && (legacyAdmin.admitted || staffAllowed(row.email));
-    }
-    const grants = await tx.select().from(s.scopedRoleGrants).where(eq(s.scopedRoleGrants.userId, row.userId));
-    const actor: Actor = { id: row.userId, founder, mfa: true, grants, adminApproved: darkhanAdmin(row.email) };
-    if (!mcpStaff(actor, await darkhanScope(tx))) return null;
+    if (!row || !(await staffAuthority(tx, { ...row, id: row.userId }, row.createdAt))) return null;
     await tx.update(s.osMcpTokens).set({ lastUsedAt: now }).where(eq(s.osMcpTokens.id, row.id));
     return row.userId;
   });
   return userId ? { userId } : null;
+}
+
+type AccountState = { id: string; email: string; verified: Date | null; disabled: Date | null; totp: Date | null };
+
+/**
+ * Current authority of an account for the protected tools, re-read from the database for every credential
+ * check (staff tokens and OAuth grants alike). `issuedAt` is when the credential was issued: a TOTP
+ * re-enrolment after it invalidates the credential.
+ */
+export async function staffAuthority(tx: Tx, account: AccountState, issuedAt: Date) {
+  if (!account.verified || account.disabled || !account.totp || account.totp > issuedAt) return false;
+  let founder = false;
+  if (isOwnerEmail(account.email)) {
+    const [legacyAdmin] = await tx
+      .select({ admitted: s.userRoles.staffAuthorized })
+      .from(s.userRoles)
+      .where(and(eq(s.userRoles.userId, account.id), eq(s.userRoles.role, 'admin')));
+    founder = !!legacyAdmin && (legacyAdmin.admitted || staffAllowed(account.email));
+  }
+  const grants = await tx.select().from(s.scopedRoleGrants).where(eq(s.scopedRoleGrants.userId, account.id));
+  const actor: Actor = { id: account.id, founder, mfa: true, grants, adminApproved: darkhanAdmin(account.email) };
+  return mcpStaff(actor, await darkhanScope(tx));
 }
 
 const tokenColumns = {

@@ -1,4 +1,5 @@
 import { discord,skills } from "./darkhan";
+import { projectDetails } from './darkhan-hardware';
 import { z } from 'zod';
 
 export const scopedRoles = ['founder', 'super_admin', 'admin', 'organizer', 'judge', 'mentor', 'participant', 'moderator', 'volunteer', 'sponsor'] as const;
@@ -45,6 +46,7 @@ export type ProjectCategory = (typeof projectCategories)[number];
 export const projectInput = z.object({
   title: z.string().trim().min(2).max(100), summary: z.string().trim().min(1).max(4000),
   category: z.enum(projectCategories).optional(),
+  details: projectDetails.optional(), // HTD 2027 official submission fields (rules §9)
 }).strict();
 export type ProjectDraft = z.infer<typeof projectInput>;
 export const projectUpdate = projectInput.extend({ expectedRevision: z.number().int().min(0) }).strict();
@@ -70,7 +72,8 @@ export const roundInput = z.object({
 }).strict();
 export const assignmentInput = z.object({ roundId: itemId, submissionId: itemId, judgeId: itemId }).strict();
 export const evaluationInput = z.object({
-  assignmentId: itemId, values: z.record(z.string(), z.number().int().min(0).max(10)),
+  // Upper bound per criterion (rubric points or 0–10) is checked by the server against the round's scale.
+  assignmentId: itemId, values: z.record(z.string(), z.number().int().min(0).max(100)),
   note: z.string().trim().max(4000), finalize: z.boolean(),
 }).strict();
 export const conflictInput = z.object({ assignmentId: itemId, reason: z.string().trim().min(1).max(1000) }).strict();

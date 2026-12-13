@@ -2,7 +2,7 @@
 
 import { CameraScanner } from './camera-scanner';
 import { LIVE } from '@/lib/app-mode';
-import { CircleAlert, CircleCheck, CircleX, LogOut, ScanLine, Search, Shirt } from 'lucide-react';
+import { CircleAlert, CircleCheck, CircleX, LogOut, ScanLine, Search } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { PageHeader } from '@/components/layout/platform-shell';
 import { Button, cx, DemoTag, EmptyState, Metric, Panel, StatusTag } from '@/components/ui/primitives';
@@ -71,17 +71,16 @@ function Desk() {
   };
 
   const rows = state.applicants.filter((a) => a.status === 'accepted' && (!query || a.displayName.toLowerCase().includes(query.toLowerCase()) || a.ticketToken.includes(query.toUpperCase())));
-  const recent = state.log.filter((x) => ['checkin', 'duplicate', 'invalid', 'checkout', 'merch'].includes(x.kind)).slice(0, 7);
+  const recent = state.log.filter((x) => ['checkin', 'duplicate', 'invalid', 'checkout'].includes(x.kind)).slice(0, 7);
   const resultApplicant = result?.applicantId ? byId(state.applicants, result.applicantId) : null;
 
   return (
     <div className="space-y-6">
       {/* Counters derive from the same store as /organizer */}
-      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line md:grid-cols-4">
+      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line md:grid-cols-3">
         {[
           { l: t('Check-in', 'Checked in'), v: c.checkedIn, s: t(`${c.accepted} хүлээн авснаас`, `of ${c.accepted} accepted`) },
           { l: t('Танхимд', 'On site'), v: c.onSite, s: t(`${c.checkedOut} гарсан`, `${c.checkedOut} left`) },
-          { l: t('Merch олгосон', 'Merch given'), v: c.merch, s: t('Футболк + бэйж', 'T-shirt + badge') },
           { l: t('Хүлээгдэж буй', 'Waiting'), v: c.accepted - c.checkedIn, s: t('Ирээгүй', 'Not arrived') },
         ].map((m) => (
           <div key={m.l} className="bg-paper p-4">
@@ -197,7 +196,6 @@ function Desk() {
                       <th scope="col" className="px-4 py-2 font-semibold">{t('Оролцогч', 'Participant')}</th>
                       <th scope="col" className="px-4 py-2 font-semibold">{t('Токен', 'Token')}</th>
                       <th scope="col" className="px-4 py-2 font-semibold">{t('Төлөв', 'Status')}</th>
-                      <th scope="col" className="px-4 py-2 font-semibold">Merch</th>
                       <th scope="col" className="px-4 py-2 font-semibold">
                         <span className="sr-only">{t('Үйлдэл', 'Action')}</span>
                       </th>
@@ -213,7 +211,6 @@ function Desk() {
                           <td className="px-4 py-2.5">
                             <StatusTag tone={ci.tone}>{t(ci.label)}</StatusTag>
                           </td>
-                          <td className="px-4 py-2.5">{a.checkIn.merch ? <StatusTag tone="success">{t('Авсан', 'Given')}</StatusTag> : <span className="text-muted">—</span>}</td>
                           <td className="px-4 py-2.5 text-right">
                             {a.checkIn.checkedInAt && !a.checkIn.checkedOutAt ? (
                               <button type="button" className="btn btn-sm btn-ghost" onClick={() => act(A.checkOut(a.id))}>
@@ -252,7 +249,6 @@ function Desk() {
                         x.kind === 'duplicate' && 'bg-warning',
                         x.kind === 'invalid' && 'bg-danger',
                         x.kind === 'checkout' && 'bg-cobalt',
-                        x.kind === 'merch' && 'bg-orange',
                       )}
                     />
                     <span className="leading-5">{t(x.message)}</span>
@@ -277,12 +273,8 @@ function Desk() {
 
 function AttendeeActions({ a }: { a: Applicant }) {
   const { act } = useToast();
-  const { t } = useLang();
   return (
     <div className="mt-4 flex flex-wrap gap-2 border-t border-current/20 pt-3">
-      <Button size="sm" variant={a.checkIn.merch ? 'outline' : 'dark'} onClick={() => act(A.setFulfillment(a.id, 'merch', !a.checkIn.merch))} aria-pressed={a.checkIn.merch}>
-        <Shirt className="size-4" aria-hidden /> {a.checkIn.merch ? t('Merch олгосон ✓', 'Merch given ✓') : t('Merch олгох', 'Give merch')}
-      </Button>
       {!a.checkIn.checkedOutAt && (
         <Button size="sm" variant="ghost" onClick={() => act(A.checkOut(a.id))}>
           <LogOut className="size-4" aria-hidden /> Check-out

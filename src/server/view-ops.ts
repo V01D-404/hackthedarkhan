@@ -1,7 +1,6 @@
 // Role-scoped read models for event operations. Same rule as view.ts: nothing outside the caller's scope is
 // serialised. Restricted participant data (health, dietary, emergency, minor arrangements) is only returned
 // to organizers and to crew holding the specific duty, and only the fields that duty needs.
-import { DARKHAN,operation } from '@/lib/darkhan';
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import { aiConfigured, aiUsageToday, MODEL } from './ai';
 import { RUBRIC_VERSION } from './ai-review';
@@ -9,6 +8,7 @@ import { hasRole, type SessionUser } from './auth/session';
 import { EVENT_ID, getDb, schema as s } from './db/client';
 import { policyVersion } from './enrollment';
 import { fmtTime } from './view';
+import { publicLogos } from './darkhan-sponsors';
 
 type Db = Awaited<ReturnType<typeof getDb>>;
 const rows = <T>(r: unknown) => (r as { rows: T[] }).rows;
@@ -41,10 +41,8 @@ export async function publicOps() {
     stage: { message: st.stageMessage, countdownTo: st.countdownTo?.toISOString() ?? null, announcements: ann.map((a) => ({ id: a.id, title: a.title, body: a.body, at: fmtTime(a.publishedAt) })) },
     schedulePublished: st.schedulePublished,
     schedule: (st.schedulePublished ? schedule : []).map((x) => ({ id: x.id, startsAt: x.startsAt, titleMn: x.titleMn, titleEn: x.titleEn })),
-    logos:(await db.select({details:s.osLogos.details}).from(s.osLogos).where(eq(s.osLogos.eventId,DARKHAN))).flatMap(({details})=>{
-      const result=operation.safeParse(details);
-      return result.success&&result.data.action==='logo'&&result.data.approved?[result.data]:[];
-    }).sort((a,b)=>a.position-b.position),
+    // Approved sponsor logos only (status column, orgops review), in the organizer's display order.
+    logos: await publicLogos(db),
     sponsors,
     qa,
     results: st.resultsPublished ? await awardsView(db) : [],
@@ -137,15 +135,13 @@ export async function crewOps(user: SessionUser) {
   const has = (d: string) => duties.includes(d);
   const out: Record<string, unknown> = { duties };
   if (has('food') || has('safety')) {
-    out.meals = rows<{ pref: string; n: number }>(await db.execute(sql`select food_preference as pref, count(*)::int as n from applications where event_id = ${EVENT_ID} and status = 'accepted' group by 1 order by 1`));
+    // Restricted allergy/dietary list stays (safety); meal counting and distribution screens were removed (orgops).
     out.allergies = rows<{ name: string; allergies: string; dietary: string }>(await db.execute(sql`
       select coalesce(up.display_name, '—') as name, ps.allergies, ps.dietary from participant_sensitive ps join applications a on a.id = ps.application_id
       left join user_profiles up on up.user_id = a.user_id where a.status = 'accepted' and (ps.allergies <> '' or ps.dietary <> '') order by 1`));
   }
   if (has('merch')) {
     out.sizes = rows<{ size: string; n: number }>(await db.execute(sql`select tshirt_size as size, count(*)::int as n from applications where event_id = ${EVENT_ID} and status = 'accepted' group by 1 order by 1`));
-    out.stock = rows<{ id: string; name: string; total: number; given: number }>(await db.execute(sql`select i.id, i.name, i.total, (select count(*)::int from merchandise_distributions d where d.item_id = i.id) as given from merchandise_inventory i order by i.id`));
-    out.merchGiven = rows<{ item: string; app: string }>(await db.execute(sql`select item_id as item, application_id as app from merchandise_distributions`));
   }
   if (has('safety')) {
     out.incidents = (await db.select().from(s.incidents).orderBy(desc(s.incidents.createdAt)).limit(100)).map((i) => ({ id: i.id, severity: i.severity, category: i.category, summary: i.summary, detail: i.detail, status: i.status, resolution: i.resolution, at: fmtTime(i.createdAt) }));
@@ -173,13 +169,11 @@ export async function organizerOps(user: SessionUser) {
   const st = await settings(db);
   const isAdmin = user.roles.includes('admin');
   const stat = async (col: string) => rows<{ k: string; n: number }>(await db.execute(sql.raw(`select coalesce(nullif(${col}, ''), '—') as k, count(*)::int as n from applications where event_id = '${EVENT_ID}' and status <> 'withdrawn' group by 1 order by 2 desc limit 40`)));
-  const [schools, sponsors, deliverables, budget, expenses, funding, incidents, qa, reports, requests, policies, duties, tables, schedule, certs, merch] = await Promise.all([
+  // Budget, expense, funding and merchandise screens were removed (orgops); their tables are kept but not read here.
+  const [schools, sponsors, deliverables, incidents, qa, reports, requests, policies, duties, tables, schedule, certs] = await Promise.all([
     db.select().from(s.schoolInvitations).orderBy(asc(s.schoolInvitations.name)),
     db.select().from(s.sponsors).orderBy(asc(s.sponsors.name)),
     db.select().from(s.sponsorDeliverables),
-    db.select().from(s.budgetLines).orderBy(asc(s.budgetLines.department)),
-    db.select().from(s.expenses).orderBy(desc(s.expenses.createdAt)),
-    db.select().from(s.funding).orderBy(desc(s.funding.createdAt)),
     db.select().from(s.incidents).orderBy(desc(s.incidents.createdAt)).limit(100),
     db.select().from(s.qaPosts).orderBy(desc(s.qaPosts.createdAt)).limit(100),
     db.select().from(s.contentReports).where(eq(s.contentReports.status, 'open')),
@@ -189,7 +183,6 @@ export async function organizerOps(user: SessionUser) {
     db.select().from(s.venueTables).orderBy(asc(s.venueTables.label)),
     db.select().from(s.scheduleItems).orderBy(asc(s.scheduleItems.position), asc(s.scheduleItems.startsAt)),
     db.select().from(s.certificates).orderBy(desc(s.certificates.createdAt)).limit(400),
-    rows<{ id: string; name: string; total: number; given: number }>(await db.execute(sql`select i.id, i.name, i.total, (select count(*)::int from merchandise_distributions d where d.item_id = i.id) as given from merchandise_inventory i order by i.id`)),
   ]);
   const tableTeams = rows<{ id: string; team: string | null }>(await db.execute(sql`select v.id, t.name as team from venue_tables v left join teams t on t.table_id = v.id`));
   // Team formation: latest session with proposals, the current pool and who is left over.
@@ -238,14 +231,14 @@ export async function organizerOps(user: SessionUser) {
     },
     projects, awards: await db.select().from(s.awards).where(eq(s.awards.eventId, EVENT_ID)),
     certificates: certs.map((c) => ({ id: c.id, code: c.code, kind: c.kind, holder: c.holderName, project: c.projectTitle, revoked: !!c.revokedAt })),
-    schools, sponsors, deliverables, budget, expenses, funding,
+    schools, sponsors, deliverables,
     incidents: incidents.map((i) => ({ ...i, at: fmtTime(i.createdAt) })),
     qa: qa.map((q) => ({ id: q.id, question: q.question, answer: q.answer, status: q.status, reports: reports.filter((r) => r.postId === q.id).map((r) => r.reason) })),
     dataRequests: requests.map((r) => ({ id: r.id, kind: r.kind, detail: r.detail, status: r.status, resolution: r.resolution, at: fmtTime(r.createdAt) })),
     policies: policies.map((p) => ({ id: p.id, kind: p.kind, version: p.version, titleMn: p.titleMn, titleEn: p.titleEn, bodyMn: p.bodyMn, bodyEn: p.bodyEn, status: p.status })),
     categories: await db.select().from(s.tracks).where(eq(s.tracks.eventId, EVENT_ID)).orderBy(asc(s.tracks.position), asc(s.tracks.id)),
     evidence: isAdmin ? await db.select({ id: s.submissionAssets.id, name: s.submissionAssets.fileName, mime: s.submissionAssets.contentType, status: s.submissionAssets.safetyStatus, project: s.projects.title }).from(s.submissionAssets).innerJoin(s.projects, eq(s.projects.id, s.submissionAssets.projectId)).orderBy(desc(s.submissionAssets.createdAt)).limit(150) : [],
-    duties, tables: tables.map((tb) => ({ ...tb, team: tableTeams.find((x) => x.id === tb.id)?.team ?? null })), schedule, merch, invites,
+    duties, tables: tables.map((tb) => ({ ...tb, team: tableTeams.find((x) => x.id === tb.id)?.team ?? null })), schedule, invites,
   };
 }
 

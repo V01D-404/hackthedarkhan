@@ -27,8 +27,8 @@ export function OrganizerDashboard() {
 }
 
 function exportCsv(s: DemoState, lang: Lang) {
-  const rows = [['display_name', 'age_band', 'category', 'affiliation', 'status', 'team', 'checked_in', 'merch', 'origin']];
-  for (const a of s.applicants) rows.push([a.displayName, a.ageBand, a.category, a.affiliation, a.status, pick(byId(s.teams, a.teamId)?.name, lang), a.checkIn.checkedInAt ?? '', String(a.checkIn.merch), a.origin]);
+  const rows = [['display_name', 'age_band', 'category', 'affiliation', 'status', 'team', 'checked_in', 'origin']];
+  for (const a of s.applicants) rows.push([a.displayName, a.ageBand, a.category, a.affiliation, a.status, pick(byId(s.teams, a.teamId)?.name, lang), a.checkIn.checkedInAt ?? '', a.origin]);
   const safeCell = (value: string) => {
     const sanitized = /^[\s\uFEFF]*[=+@-]|^[\t\r\n]/.test(value) ? "'" + value : value;
     return '"' + sanitized.replaceAll('"', '""') + '"';
@@ -192,15 +192,7 @@ function Dashboard() {
         </Panel>
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-3">
-        <Panel id="fulfil" title={t('Хоол ба merch', 'Meals and merch')} eyebrow={t('Танхимд байгаа хүмүүсээс', 'From people on site')}>
-          <div className="grid grid-cols-3 gap-3">
-            <Metric label="Merch" value={c.merch} sub={`${c.checkedIn} check-in`} />
-            <Metric label={t('Өдөр', 'Lunch')} value={c.lunch} />
-            <Metric label={t('Орой', 'Dinner')} value={c.dinner} />
-          </div>
-          <ProgressBar value={c.merch} max={Math.max(c.checkedIn, 1)} label={t('Merch олголт', 'Merch handed out')} tone="orange" className="mt-4" />
-        </Panel>
+      <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <Panel id="equipment" title={t('Тоног төхөөрөмж', 'Equipment')} eyebrow={t(`${loansOut} зээлд`, `${loansOut} on loan`)}>
           <ul className="space-y-2 text-sm">
             {stock.slice(0, 4).map((e) => (
