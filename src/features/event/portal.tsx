@@ -229,6 +229,22 @@ function Briefings({ d, a }: { d: Data<'sponsor' | 'org' | 'admin'>; a: Actions 
           <button type="submit">Мэдээ нийтлэх</button>
         </form>
       )}
+      {d.role === 'sponsor' && (
+        <dl className="grid grid-cols-2 gap-3 md:grid-cols-4" aria-label="Эвентийн нийт тоо">
+          {[
+            ['Батлагдсан оролцогч', d.stats.admitted],
+            ['Баг', d.stats.teams],
+            ['Сургууль', d.stats.schools],
+            ['EXPO лангуу', d.stats.booths],
+          ].map(([k, v]) => (
+            <div key={k} className="border p-3">
+              <dt className="text-sm">{k}</dt>
+              <dd className="font-display text-3xl font-black">{v}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {d.role === 'sponsor' && <p>Зөвхөн нийт тоо. Хүүхдийн нэр, сургууль, холбоо барих мэдээлэл харуулахгүй.</p>}
       {!d.briefings.length && <p>Нийтэлсэн мэдээ алга.</p>}
       {d.briefings.map((b) => (
         <article key={b.id} className="whitespace-pre-line">

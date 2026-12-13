@@ -156,6 +156,7 @@ async function main() {
   await Promise.all([post(), post()]);
   const view = await run((tx) => desk(tx, sponsors[0], 'sponsor'));
   assert(view.role === 'sponsor' && view.briefings.length === 1 && !('accounts' in view) && !('roster' in view));
+  assert.deepEqual(Object.keys(view.stats).sort(), ['admitted', 'booths', 'schools', 'teams']);
   const coach = (a: Actor) =>
     run((tx) =>
       operate(tx, a, {

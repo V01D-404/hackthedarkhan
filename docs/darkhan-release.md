@@ -25,6 +25,15 @@ Branch `feat/event-platform-v2-readiness` starts at PR #6 `6d8352e28b189fdcfa055
 - Organizer closes intake, starts the event, sets actual stock and enables submissions. Close submissions before assigning judges so every panel uses one revision. Booth IDs such as `booth-12` are assigned at first submission, persist across edits and have no fixed team quota. Confirm the displayed editable criteria, three independent final evaluations per submitted team and separate publication permission before admin publication. Verify the public page contains ranks and team/project names only. Remove a logo from the homepage by unchecking its approval. Weather is an official link and a placeholder. Use the notice field for a verified near-event update in Asia/Ulaanbaatar.
 - Roll back by closing intake and stopping the worker, disabling the handover and reverting to the prior build with all registration gates closed. Preserve both ledgers, new tables and journal. Forward-fix on a restored clone, reconcile outstanding messages, approvals and stock, and rehearse again. Do not reverse by deleting rows or editing applied migrations.
 
+## Fixed event rules (migration 0025)
+
+`drizzle/0025_darkhan_event_rules.sql` is additive. It sets `school_limit` to 8 and the new `team_limit` to 40 for `darkhan-os-2027` (never higher), adds the approved school list `os_schools`, a generated normalized `school_key` on applications, check-out columns on tickets, `os_projects.category`, `os_rounds.stage`/`awards`, and the hashed `os_mcp_tokens` table. A `NOT VALID` constraint blocks any new under-18-violating builder admission without rewriting old rows. Triggers repeat the server checks for 150 seats, 8 per school, 40 teams, 4 per team and two teams per mentor under the same `event_settings` row lock; the API maps them to HTTP 409.
+
+- Hosted enrollment additionally requires a non-empty approved school list. The application school must match the list; free text is accepted only in `HTD_ENROLLMENT=local-test`.
+- Builders who answer 18+ are refused on the form and on the server; organizers cannot admit them.
+- Judging: rounds for this event must use weights 20/25/15/25/15 and at least three judges. Publish the EXPO round first (public page shows only up to two finalists per category). A `final` round accepts only those finalists; publishing it stores one grand prize and one award per category with no duplicate project.
+- After applying, run `npm run db:permissions` so `os_schools` and `os_mcp_tokens` get the backend policy.
+
 ## Synthetic checks
 
 Use Node 20.9+ and `npm ci`. Run `npm run typecheck`, `npm run lint`, `npm run build:all` and `npx playwright test --project=unit --project=api` serially with the portal flag unset for legacy tests. Then run `NEXT_PUBLIC_HTD_2027=1 npm run build` for the V2 browser checks. Use a local Chromium via `PW_EXECUTABLE_PATH`. Both additional scripts require a separate empty disposable local PostgreSQL database each time. The scripts refuse any URL other than the explicit loopback test endpoint. Never use a shared server. No real mail configuration.
@@ -33,6 +42,8 @@ Use Node 20.9+ and `npm ci`. Run `npm run typecheck`, `npm run lint`, `npm run b
 export DATABASE_URL=postgres://agent@127.0.0.1:55583/postgres
 export HTD_ENROLLMENT=local-test NEXT_PUBLIC_HTD_2027=1
 node --import tsx scripts/test-darkhan.ts
+# Start a fresh empty database for the next script
+node --import tsx scripts/test-darkhan-upgrade.ts   # 0024 with rows → 0025
 # Start a fresh empty database for the next script
 node --import tsx scripts/test-darkhan-browser.ts
 ```

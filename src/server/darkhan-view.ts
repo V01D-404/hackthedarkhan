@@ -227,6 +227,14 @@ async function attendance(tx: Tx) {
     .where(eq(s.osTickets.eventId, id));
   return { tickets: row.tickets, checkedIn: row.in, checkedOut: row.out, onSite: row.in - row.out };
 }
+/** Sponsor view: event-level totals only. No names, schools, contacts or per-team data. */
+async function sponsorStats(tx: Tx) {
+  const [admitted] = await tx.select({ n: count() }).from(app).where(and(eq(app.eventId, id), eq(app.status, 'accepted')));
+  const [teams] = await tx.select({ n: count() }).from(t).where(and(eq(t.eventId, id), isNotNull(t.captainId)));
+  const [schools] = await tx.select({ n: count() }).from(s.osSchools).where(eq(s.osSchools.eventId, id));
+  const [projects] = await tx.select({ n: count() }).from(p).where(and(eq(p.eventId, id), isNotNull(p.booth)));
+  return { admitted: admitted.n, teams: teams.n, schools: schools.n, booths: projects.n };
+}
 export async function desk(tx: Tx, actor: Actor, role: Space, roundId?: string, coach = false) {
   if (!(await rolesFor(tx, actor)).includes(role)) throw forbidden();
   const [cfg] = await tx.select().from(s.eventSettings).where(settingsKey);
@@ -241,7 +249,7 @@ export async function desk(tx: Tx, actor: Actor, role: Space, roundId?: string, 
     })
     .from(s.osBadges)
     .where(and(eq(s.osBadges.eventId, id), eq(s.osBadges.userId, actor.id)));
-  if (role === 'sponsor') return { role, badge, briefings: await briefings(tx), notice: '' } as const;
+  if (role === 'sponsor') return { role, badge, briefings: await briefings(tx), notice: '', stats: await sponsorStats(tx) } as const;
   const common = {
     badge,
     phase: cfg.lifecycle,
