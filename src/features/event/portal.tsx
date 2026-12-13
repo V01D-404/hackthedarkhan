@@ -9,6 +9,7 @@ import { Issue } from './invite';
 import { McpTokens } from './mcp-tokens';
 import { Upload } from 'lucide-react';
 import Image from 'next/image';
+import Link from 'next/link';
 
 const base = '/api/v2/events/' + DARKHAN + '/';
 type Data<R extends Desk['role']> = Extract<Desk, { role: R }>;
@@ -1012,7 +1013,7 @@ function Organizer({ d, a, tab }: { d: Data<'org'>; a: Actions; tab: string }) {
       <>
         <p>
           AI туслахаас зөвхөн нийт тоо, ажлын явцыг уншина. Хүүхдийн нэр, холбоо барих мэдээлэл, асран хамгаалагчийн
-          маягт, төслийн агуулга дамжихгүй. Дэлгэрэнгүй: <a className="link-underline" href="/tutorials/mcp">заавар</a>.
+          маягт, төслийн агуулга дамжихгүй. Дэлгэрэнгүй: <Link className="link-underline" href="/tutorials/mcp">заавар</Link>.
         </p>
         <McpTokens />
       </>
