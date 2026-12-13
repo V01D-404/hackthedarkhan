@@ -183,6 +183,55 @@
       "when": 1797103000000,
       "tag": "0025_darkhan_event_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1797104000000,
+      "tag": "0026_teams_mentors",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1797105000000,
+      "tag": "0027_hardware_booths",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1797106000000,
+      "tag": "0028_judging_stage",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1797107000000,
+      "tag": "0029_org_ops",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1797108000000,
+      "tag": "0030_builder_access",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1797109000000,
+      "tag": "0031_mcp_oauth",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1797110000000,
+      "tag": "0032_content",
+      "breakpoints": true
     }
   ]
 }
