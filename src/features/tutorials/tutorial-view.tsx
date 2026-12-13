@@ -40,7 +40,7 @@ function RoutedTutorial({ tutorial }: { tutorial: Tutorial }) {
     if (step == null) return;
     const el = document.getElementById(`step-${step}`);
     el?.focus({ preventScroll: true });
-    el?.scrollIntoView({ block: 'start' });
+    (document.getElementById('step-toolbar') ?? el)?.scrollIntoView({ block: 'start' });
   }, [step]);
 
   useEffect(() => {
@@ -146,7 +146,7 @@ function TutorialLayout({ tutorial: tu, step, go }: { tutorial: Tutorial; step: 
           </div>
 
           {go && step != null && (
-            <div className="sticky top-2 z-10 mt-4 border border-charcoal bg-paper p-3 sm:p-4">
+            <div id="step-toolbar" className="mt-4 scroll-mt-32 border border-charcoal bg-paper p-3 sm:p-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="font-display text-2xl leading-none font-extrabold tabular-nums" aria-live="polite">
                   {t('Алхам', 'Step')} {step} / {total}
