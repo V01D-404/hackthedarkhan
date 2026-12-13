@@ -4,11 +4,12 @@
 //   npm run db:admin              create the first administrator from ADMIN_EMAIL / ADMIN_PASSWORD
 //   npm run db:seed               load FICTIONAL fixtures (needs FIXTURE_PASSWORD; refused once registration opened)
 import path from 'node:path';
+import { MigrationMismatch, preflight } from './migration-preflight';
 import { readFile } from 'node:fs/promises';
 
 async function main() {
   const cmd = process.argv[2];
-  const schemaOperation = cmd === 'migrate' || cmd === 'permissions';
+  const schemaOperation = cmd === 'preflight' || cmd === 'migrate' || cmd === 'permissions';
   const migrationUrl = process.env.DATABASE_MIGRATION_URL;
   if (!(schemaOperation ? migrationUrl : process.env.DATABASE_URL)) throw new Error(schemaOperation ? 'DATABASE_MIGRATION_URL is required.' : 'DATABASE_URL is required for the db CLI.');
   if (schemaOperation) {
@@ -19,9 +20,25 @@ async function main() {
     const { verifiedPostgres } = await import('../src/server/db/connection');
     const pool = new Pool({ ...verifiedPostgres(migrationUrl!), connectionTimeoutMillis: 8_000 });
     try {
-      if (cmd === 'migrate') await migrate(drizzle(pool), { migrationsFolder: path.join(process.cwd(), 'drizzle') });
-      else await pool.query('BEGIN;\n' + await readFile(path.join(process.cwd(), 'ops', 'supabase-private.sql'), 'utf8') + '\nCOMMIT;');
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+        const status = await preflight(client);
+        await client.query('COMMIT');
+        console.log('Journal and legacy catalog checked.', status);
+        if (cmd === 'preflight') return;
+        if (cmd === 'migrate') {
+          await migrate(drizzle(client), { migrationsFolder: path.join(process.cwd(), 'drizzle') });
+          if ((await preflight(client)).pending) throw new MigrationMismatch('Migration journal is incomplete.');
+        } else {
+          if (status.pending) throw new MigrationMismatch('Apply pending migrations before granting runtime access.');
+          await client.query('BEGIN;\n' + await readFile(path.join(process.cwd(), 'ops', 'supabase-private.sql'), 'utf8') + '\nCOMMIT;');
+        }
+      } finally {
+        client.release(true);
+      }
     } catch (error) {
+      if (error instanceof MigrationMismatch) throw error;
       const cause = (error as { code?: string; cause?: { code?: string } }).cause;
       const code = cause?.code ?? (error as { code?: string }).code;
       throw new Error(`Database schema operation failed${code && /^[A-Z0-9_]{3,60}$/.test(code) ? ` (${code})` : ''}.`);

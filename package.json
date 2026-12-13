@@ -19,6 +19,7 @@
     "build:all": "npm run build && npm run build:demo",
     "start:demo": "node scripts/start-demo.mjs",
     "db:generate": "node --import tsx scripts/db-generate.mjs",
+    "db:preflight": "tsx scripts/db.ts preflight",
     "db:migrate": "tsx scripts/db.ts migrate",
     "db:permissions": "tsx scripts/db.ts permissions",
     "db:seed": "tsx scripts/db.ts seed",
