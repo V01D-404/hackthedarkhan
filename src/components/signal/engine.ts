@@ -153,6 +153,8 @@ export class SignalEngine {
   private b: Target = { p: new THREE.Vector3(), q: new THREE.Quaternion(), s: 1, c: new THREE.Color() };
   private coarse = false;
   private shown = false;
+  private lost = false;
+  private bank = 0;
 
   /** anchored: the sculpture only shows next to its stages (pages whose middle sections cover the canvas). */
   constructor(
@@ -191,7 +193,7 @@ export class SignalEngine {
     sc.near = 0.5;
     sc.far = 40;
     this.key.shadow.radius = 9;
-    this.key.shadow.blurSamples = 16;
+    this.key.shadow.blurSamples = this.coarse ? 8 : 16;
     this.key.shadow.bias = -0.0004;
     this.scene.add(this.key, this.key.target);
     const fill = new THREE.DirectionalLight(0xffe2cf, 0.7);
@@ -239,6 +241,7 @@ export class SignalEngine {
     document.addEventListener('pointerleave', this.onLeave);
     document.addEventListener('visibilitychange', this.wake);
     canvas.addEventListener('webglcontextlost', this.onLost);
+    canvas.addEventListener('webglcontextrestored', this.onRestored);
     this.wake();
     if (process.env.NODE_ENV !== 'production') (window as unknown as { __signal?: unknown }).__signal = this;
   }
@@ -246,8 +249,13 @@ export class SignalEngine {
   private onLost = (e: Event) => {
     e.preventDefault();
     document.documentElement.classList.remove('signal-on');
+    this.lost = true;
     this.running = false;
     cancelAnimationFrame(this.raf);
+  };
+  private onRestored = () => {
+    this.lost = false;
+    this.wake();
   };
   private onPointer = (e: PointerEvent) => {
     if (e.pointerType !== 'mouse') return;
@@ -271,7 +279,7 @@ export class SignalEngine {
   }
 
   wake = () => {
-    if (this.running || this.disposed || document.hidden) return;
+    if (this.running || this.lost || this.disposed || document.hidden) return;
     this.running = true;
     this.last = performance.now();
     this.raf = requestAnimationFrame(this.frame);
@@ -281,10 +289,19 @@ export class SignalEngine {
     if (this.disposed) return;
     const raw = Math.max(0, (now - this.last) / 1000);
     this.last = now;
-    const dt = Math.min(raw, 1 / 30);
+    // A slow GPU must not stretch the entrance into a long blank hero.
+    const dt = Math.min(raw, 0.25);
     this.time += dt;
     if (this.opening !== Infinity) {
-      this.opening += dt;
+      this.opening += raw;
+      if (raw > 0.4) {
+        this.first = true;
+        this.opening = Infinity;
+        for (const ray of this.rays) {
+          ray.v.setScalar(0);
+          ray.sv = 0;
+        }
+      }
       if (this.opening > 2.4) this.opening = Infinity;
     }
     const visible = this.update(dt);
@@ -308,9 +325,9 @@ export class SignalEngine {
     signalBus.stats.frames++;
     signalBus.stats.fps = Math.round(1000 / this.ema);
     signalBus.stats.dpr = this.dpr;
-    if (this.time < 2.5) return;
+    if (this.time < 2.5 && this.ema < 80) return;
     this.slow = this.ema > 24 ? this.slow + 1 : 0;
-    if (this.slow > 45) {
+    if (this.slow > (this.ema > 80 ? 6 : 45)) {
       this.slow = 0;
       if (this.dpr > 1) {
         this.dpr = Math.max(1, this.dpr - 0.5);
@@ -363,7 +380,12 @@ export class SignalEngine {
     const amb = this.coarse ? 1.5 : 1;
     this.group.rotation.y = this.px * 0.2 + Math.sin(this.time * 0.43) * 0.05 * amb;
     this.group.rotation.x = this.py * 0.13 + Math.sin(this.time * 0.31 + 1.3) * 0.028 * amb;
-    this.key.position.set(-4.5 + this.px * 1.6, 6 - this.py * 1.1, 8);
+    // Arc through the handoff between two anchors. Settle back into the original
+    // silhouettes at either end and sweep the reflection across the leading edge.
+    const arc = 4 * tt * (1 - tt);
+    this.bank += (arc * (B.x < A.x ? -1 : 1) - this.bank) * (1 - Math.exp(-dt * 6));
+    this.group.rotation.z = this.bank * 0.095;
+    this.key.position.set(-4.5 + this.px * 1.6 + this.bank * 3, 6 - this.py * 1.1, 8);
 
     const poseA = this.stages[ia].dataset.signal as Pose;
     const poseB = this.stages[ib].dataset.signal as Pose;
@@ -378,6 +400,8 @@ export class SignalEngine {
       if (ti > 0) {
         poseTarget(poseB, i, B.w, B.h, signalBus.active, this.b);
         this.a.p.lerp(this.b.p, ti);
+        // Staggered depth keeps the crossing rays visually separated.
+        this.a.p.z += (3 - i) * 0.13 * Math.sin(ti * Math.PI);
         this.a.q.slerp(this.b.q, ti);
         this.a.s += (this.b.s - this.a.s) * ti;
         // colour switches at the midpoint and is eased in time (below), never held on a mixed hue
@@ -396,7 +420,7 @@ export class SignalEngine {
         continue;
       }
       if (opening && this.opening < 0.12 + i * 0.11) continue; // staggered release
-      const steps = 2;
+      const steps = Math.max(2, Math.ceil(dt * 60));
       const h = dt / steps;
       for (let sI = 0; sI < steps; sI++) {
         const kx = stiff * 1.5;
@@ -436,6 +460,7 @@ export class SignalEngine {
     document.removeEventListener('pointerleave', this.onLeave);
     document.removeEventListener('visibilitychange', this.wake);
     this.canvas.removeEventListener('webglcontextlost', this.onLost);
+    this.canvas.removeEventListener('webglcontextrestored', this.onRestored);
     document.documentElement.classList.remove('signal-on');
     this.geo.dispose();
     this.rays.forEach((r) => r.mesh.material.dispose());

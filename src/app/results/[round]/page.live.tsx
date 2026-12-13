@@ -1,3 +1,4 @@
+import { StageScreen } from '@/features/event/stage-screen';
 import { notFound } from 'next/navigation';
 import { publicResults } from '@/server/os-judging';
 import { DARKHAN, portal, display, categoryLabels, awardLabels } from '@/lib/darkhan';
@@ -16,8 +17,7 @@ export default async function Results({ params }: { params: Promise<{ round: str
   });
   if (!('stage' in data) || !data.results?.length || !data.results.every(safe)) notFound();
   return (
-    <main id="main" className="min-h-screen bg-charcoal p-6 text-paper md:p-16">
-      <p className="eyebrow">HACK THE DARKHAN 2027</p>
+    <StageScreen edition={data.stage === 'expo' ? 'EXPO / 01' : 'FINAL / 02'}>
       {data.stage === 'expo' ? (
         <>
           <h1 className="my-10 font-display text-5xl font-black md:text-6xl">EXPO шатны финалчид</h1>
@@ -37,10 +37,10 @@ export default async function Results({ params }: { params: Promise<{ round: str
           <h1 className="my-10 font-display text-5xl font-black md:text-6xl">Албан ёсны дүн</h1>
           {!!data.awards?.length && (
             <section aria-labelledby="awards" className="mb-12">
-              <h2 id="awards" className="mb-4 font-display text-3xl font-black">Шагнал</h2>
+              <h2 id="awards" className="sr-only">Шагнал</h2>
               <ul>
                 {(data.awards ?? []).filter(safe).map((row) => (
-                  <li key={row.award} className="flex flex-wrap items-baseline gap-6 border-t py-5 text-2xl md:text-4xl">
+                  <li data-award={row.award} key={row.award} className="flex flex-wrap items-baseline gap-6 border-t py-5 text-2xl md:text-4xl">
                     <strong className="text-orange">{awardLabels[row.award]}</strong>
                     <b>{row.team}</b>
                     <span>{row.title}</span>
@@ -65,6 +65,6 @@ export default async function Results({ params }: { params: Promise<{ round: str
           </ol>
         </>
       )}
-    </main>
+    </StageScreen>
   );
 }

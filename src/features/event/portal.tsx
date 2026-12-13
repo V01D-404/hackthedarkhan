@@ -7,6 +7,9 @@ import { QrCode } from '@/features/ticket/ticket-card';
 import { CameraScanner } from '@/features/checkin/camera-scanner';
 import { Issue } from './invite';
 import { McpTokens } from './mcp-tokens';
+import { sound } from '@/components/motion/sound';
+import { Identity, Places, Steps, TabIcon } from './visuals';
+import { ScoreStrip } from './score-strip';
 import { Upload } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -72,16 +75,18 @@ function useActions() {
   const [message, set] = useState('');
   const [busy, lock] = useState(false);
   const router = useRouter();
-  async function run(job: () => Promise<string | void>, to?: string) {
+  async function run(job: () => Promise<string | void>, to?: string, cue: () => 'saved' | 'repeat' = () => 'saved') {
     if (busy) return;
     lock(true);
     set('');
     try {
       const text = await job();
       set(text || 'Хадгаллаа.');
+      sound(cue());
       if (to) router.push(to);
       router.refresh();
     } catch (e) {
+      sound('error');
       set(e instanceof Error ? e.message : 'Дахин оролдоно уу.');
     } finally {
       lock(false);
@@ -105,18 +110,24 @@ export function Portal({ data: d, title, tab }: { data: Desk; title: string; tab
   const list: Record<string, string> = d.role === 'app' && !d.receipt ? menu : { ...menu, profile: 'Миний мэдээлэл' };
   const key = tab && Object.hasOwn(list, tab) ? tab : 'home';
   return (
-    <div className="grid gap-6 md:grid-cols-[14rem_minmax(0,1fr)] md:gap-14">
-      <aside className="pt-6">
-        <p className="eyebrow">{title}</p>
-        <nav aria-label="Цэс" className="flex flex-wrap gap-1 font-semibold md:flex-col">
+    <div className="desk-grid" data-role={d.role} data-tab={key}>
+      <aside>
+        <Identity role={d.role === 'app' && d.coach ? 'mentor' : d.role} title={title} />
+        <nav aria-label="Цэс" ref={nav => {
+          const active = nav?.querySelector<HTMLElement>('[aria-current]');
+          if (nav && active && nav.scrollWidth > nav.clientWidth) {
+            nav.scrollLeft += active.getBoundingClientRect().left - nav.getBoundingClientRect().left - 12;
+          }
+        }} className="flex flex-wrap gap-1 font-semibold md:flex-col">
           {Object.entries(list).map(([id, label]) => (
             <a key={id} aria-current={id === key ? 'page' : undefined} href={'?role=' + d.role + '&tab=' + id}>
-              {label}
+              <TabIcon id={id} />{label}
             </a>
           ))}
         </nav>
       </aside>
-      <section className="min-w-0 max-w-3xl">
+      <section className="desk-main min-w-0">
+        <p className="desk-kicker eyebrow">{title}</p>
         <h1>{list[key]}</h1>
         {d.notice && <p className="notice">{d.notice}</p>}
         <div role="status" className="sticky top-1 z-10 bg-paper font-semibold empty:hidden">
@@ -263,6 +274,7 @@ function Apply({ form, a }: { form: NonNullable<Data<'app'>['form']>; a: Actions
 
   const move = (n: number) => {
     a.set('');
+    sound(n > step ? 'next' : 'back');
     go(n);
     requestAnimationFrame(() => document.getElementById('apply-step')?.focus());
   };
@@ -270,11 +282,9 @@ function Apply({ form, a }: { form: NonNullable<Data<'app'>['form']>; a: Actions
   const { age, discord, ...profile } = answers;
   return (
     <>
-      <progress aria-label="Бүртгэлийн явц" className="h-1.5 w-full accent-orange" max={4} value={step + 1} />
-      <h2 id="apply-step" tabIndex={-1}>
-        {step + 1}/4 · {labels[step]}
-      </h2>
+      <Steps step={step} labels={labels} />
       <form
+        className="desk-entry"
         key={step}
         onSubmit={submit((f) => {
           if (step === 3) {
@@ -484,7 +494,7 @@ function Intake({ d, a }: { d: Data<'app'>; a: Actions }) {
               Энгэрийн үнэмлэх дээр хэвлэх нэр
               <input name="name" required defaultValue={d.badge?.printName} />
             </label>
-            <fieldset>
+            <fieldset className="desk-expertise">
               <legend>Зөвлөх ур чадвар</legend>
               {skills.map((s) => (
                 <label key={s}>
@@ -655,15 +665,20 @@ function Participant({ d, tab, a }: { d: Data<'app'>; tab: string; a: Actions })
           Баг хайх
           <input type="search" onChange={(e) => search(e.target.value)} />
         </label>
-        <p>Ур чадвар, сул орон тоогоор эрэмбэлэв.</p>
+        <p className="text-muted">Ур чадвар, сул орон тоогоор эрэмбэлэв.</p>
+        {!!team.teams?.length && !team.teams.some(t => t.name.toLowerCase().includes(q.toLowerCase())) && (
+          <p className="notice">Ийм нэртэй баг олдсонгүй. Нэрийн эхний үсгээр хайгаарай.</p>
+        )}
         {!team.teams?.length && <p>Нээлттэй баг алга.</p>}
         {team.teams
           ?.filter((i) => i.name.toLowerCase().includes(q.toLowerCase()))
           .map((i) => (
-            <article key={i.id}>
-              <h3>{i.name}</h3>
-              {i.skill} {i.match ? '· Тохирно' : ''} · {i.left} сул байр
-              <br />
+            <article key={i.id} className="desk-team">
+              <div>
+                <h3>{i.name}</h3>
+                {i.skill || 'Бүх ур чадвар'} {i.match && <strong>✓ Тохирно</strong>}
+              </div>
+              <Places left={i.left} />
               <button disabled={i.requested} onClick={() => a.op({ action: 'request', teamId: i.id })}>
                 {i.requested ? 'Хүсэлт илгээсэн' : 'Нэгдэх хүсэлт'}
               </button>
@@ -762,12 +777,15 @@ function Participant({ d, tab, a }: { d: Data<'app'>; tab: string; a: Actions })
 }
 function Checkin({ d, a }: { d: Data<'checkin'>; a: Actions }) {
   const [direction, turn] = useState<'in' | 'out'>('in');
-  const scan = (token: string) =>
-    a.run(async () => {
+  const scan = (token: string) => {
+    let repeated = false;
+    return a.run(async () => {
       const res = await request('check-in', { token: token.toUpperCase(), direction }, 'POST');
+      repeated = !res.changed;
       if (direction === 'out') return res.changed ? 'Гарсныг бүртгэлээ.' : 'Гарсныг өмнө бүртгэсэн.';
       return res.changed ? 'Ирц бүртгэлээ.' : 'Ирц өмнө бүртгэгдсэн.';
-    });
+    }, undefined, () => repeated ? 'repeat' : 'saved');
+  };
   return d.live ? (
     <>
       <div role="radiogroup" aria-label="Бүртгэлийн төрөл" className="flex flex-wrap gap-2">
@@ -830,6 +848,7 @@ function Mentor({ d, a }: { d: Data<'mentor'>; a: Actions }) {
 }
 function Judge({ d, a }: { d: Data<'judge'>; a: Actions }) {
   const [q, search] = useState('');
+  const matches = d.work.filter(w => [w.team, w.submission?.title, w.booth && booth(w.booth)].join(' ').toLowerCase().includes(q.trim()));
   return (
     <>
       <p>
@@ -842,9 +861,10 @@ function Judge({ d, a }: { d: Data<'judge'>; a: Actions }) {
         <input type="search" onChange={(e) => search(e.target.value.toLowerCase())} />
       </label>
 
-      {d.work
-        .filter((w) => [w.team, w.submission?.title, w.booth && booth(w.booth)].join(' ').toLowerCase().includes(q))
-        .map((w) => (
+      {!!d.work.length && !matches.length && (
+        <p className="notice">Тохирох төсөл олдсонгүй.</p>
+      )}
+      {matches.map((w) => (
           <article key={w.assignmentId}>
             <h2>
               {w.booth && booth(w.booth)} · {w.team}
@@ -895,20 +915,7 @@ function Judge({ d, a }: { d: Data<'judge'>; a: Actions }) {
                         });
                       }}
                     >
-                      {w.criteria.map((c) => (
-                        <label key={c.key}>
-                          {c.label} · {c.weight}%
-                          <input
-                            type="number"
-                            inputMode="numeric"
-                            min={0}
-                            max={10}
-                            placeholder="0–10"
-                            name={'score-' + c.key}
-                            defaultValue={w.values?.[c.key]}
-                          />
-                        </label>
-                      ))}
+                      <ScoreStrip criteria={w.criteria} values={w.values} />
                       <label>
                         Санал (заавал биш)
                         <textarea name="note" defaultValue={w.note ?? ''} />

@@ -121,7 +121,7 @@ export default function HomePage() {
           </Reveal>
 
           <div className="relative mt-[52vw] md:mt-6">
-            <SignalStage pose="mark" fallback={<MarkFallback />} className="absolute -top-[60vw] -right-[9vw] aspect-square w-[70vw] md:top-[1%] md:right-[-2vw] md:w-[min(37vw,66svh)]" />
+            <SignalStage pose="mark" fallback={<MarkFallback />} className="absolute -top-[53vw] right-[1vw] aspect-square w-[53vw] md:top-[1%] md:right-[-2vw] md:w-[min(37vw,66svh)]" />
             <h1 id="hero-title" aria-label="Hack the Darkhan" className="display-xl text-[min(21.5vw,39svh)] leading-[0.8] text-charcoal md:text-[min(19vw,31svh)]">
               {/* line 1 lies under the canvas: the rays pass in front of it */}
               <span className="drift block" style={{ '--drift': '-9vw' } as CSSProperties}>

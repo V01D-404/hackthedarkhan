@@ -13,7 +13,12 @@ import { rolesFor, hostFor, spaces, type Space } from '@/server/darkhan-access';
 import { desk } from '@/server/darkhan-view';
 import { CodeEntry } from '@/features/event/invite';
 import { Portal } from '@/features/event/portal';
+import Link from 'next/link';
+import Image from 'next/image';
+import { Wordmark } from '@/features/event/visuals';
+import { SoundSwitch } from '@/components/motion/sound';
 import './event.css';
+import './festival.css';
 
 export const dynamic = 'force-dynamic';
 export default async function Event({
@@ -42,8 +47,17 @@ export default async function Event({
       : [];
     const signup = intakeOpen && accountCreationEnabled(settings?.approved) && (!hosted() || emailTransport() !== 'none');
     return (
-      <main id="main" className="event mx-auto max-w-xl px-5 py-20">
-        <p className="eyebrow">HACK THE DARKHAN 2027</p>
+      <main id="main" className="event entry-shell">
+        <section className="entry-print" data-choice={choice}>
+          <Link href={routed ? 'https://' + PUBLIC_HOST : '/'}><Wordmark /></Link>
+          <div>
+            <span className="eyebrow">ДАРХАН · МОНГОЛ</span>
+            <strong>{choice === 'mentor' ? 'MENTOR' : 'BUILDER'}</strong>
+            <p>{choice === 'mentor' ? 'Туршлагаа хуваалц. Багийг чиглүүл.' : 'Багаа ол. Санаагаа бодит болго.'}</p>
+          </div>
+          <Image priority unoptimized width={320} height={460} src="/brand/mascot_transparent_derived.webp" alt="" />
+        </section>
+        <section className="entry-body">
         <h1>Бүртгэл</h1>
         <nav className="flex flex-wrap gap-2 font-bold">
           <a href="?apply=builder" aria-current={choice === 'builder' ? 'page' : undefined}>
@@ -63,9 +77,6 @@ export default async function Event({
             ? 'Ур чадвар, зөвлөх туршлагаа танилцуулна уу. Менторын эрхийг зөвхөн баталгаажсан ажилтан авна.'
             : 'Өөрийгөө танилцуулж, багийн сонголтоо хийнэ үү.'}
         </p>}
-        <p>Шүүгч, зохион байгуулагч бол урилга авсан хаягаараа нэвтэрч хоёр алхамт баталгаажуулалтаа хийнэ үү.</p>
-        <CodeEntry />
-        <p><a className="underline" href={legacyReference}>Өмнөх хүсэлтийн лавлах кодтой бол</a></p>
         {user ? (
           <>
             <p>Имэйлээ баталгаажуулсны дараа үргэлжлүүлнэ үү.</p>
@@ -83,6 +94,13 @@ export default async function Event({
             </a>}
           </>
         )}
+        <details>
+          <summary>Ажилтны урилгатай юу?</summary>
+          <p>Шүүгч, зохион байгуулагч бол урилга авсан хаягаараа нэвтэрч хоёр алхамт баталгаажуулалтаа хийнэ үү.</p>
+          <CodeEntry />
+        </details>
+        <p><a className="underline" href={legacyReference}>Өмнөх хүсэлтийн лавлах кодтой бол</a></p>
+        </section>
       </main>
     );
   }
@@ -100,11 +118,12 @@ export default async function Event({
   if (role === 'checkin' && query.role !== 'checkin') redirect('/event?role=checkin');
   const data = role ? await withActor(user, (tx, a) => desk(tx, a, role, query.round, choice === 'mentor')) : null;
   return (
-    <main id="main" className="event mx-auto max-w-6xl px-4 pb-24 sm:px-8">
+    <main id="main" className="event desk mx-auto px-4 pb-24 sm:px-8">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-charcoal py-5">
         <a className="font-display text-2xl font-black" href={routed ? 'https://' + PUBLIC_HOST : '/'}>
-          HACK THE DARKHAN <span className="text-orange">2027</span>
+          <Wordmark />
         </a>
+        <SoundSwitch />
         <nav className="flex flex-wrap gap-3 text-sm font-bold">
           {roles.length > 1 &&
             roles.map((r) => (

@@ -1,0 +1,12 @@
+.desk-wordmark {
+  display: inline-flex;
+  gap: 0.55rem;
+  align-items: center;
+  font: 900 1.5rem/0.83 var(--font-display);
+  vertical-align: middle;
+}
+.desk-wordmark .eyebrow {
+  align-self: start;
+  padding: 0.125rem 0.35rem;
+  border: 1px solid;
+}
