@@ -27,7 +27,7 @@ export const dynamic = 'force-dynamic';
 export default async function Event({
   searchParams,
 }: {
-  searchParams: Promise<{ apply?: string; role?: string; round?: string; tab?: string }>;
+  searchParams: Promise<{ apply?: string; role?: string; round?: string; tab?: string; notice?: string }>;
 }) {
   if (!portal) notFound();
   const host = (await headers()).get('host')?.toLowerCase() ?? '';
@@ -114,9 +114,10 @@ export default async function Event({
     choices: await workspaceChoices(tx, a, { routed, mentorIntent: choice === 'mentor' }),
   }));
   const hostSpace = workspace ? spaceForHost(host) : null;
+  const denied = routed && host === LOGIN_HOST && query.notice === 'workspace-denied';
   const role = workspace
     ? roles.find((r) => r === hostSpace)
-    : (roles.find((r) => r === query.role) ?? (roles.length === 1 ? roles[0] : undefined));
+    : denied ? undefined : (roles.find((r) => r === query.role) ?? (roles.length === 1 ? roles[0] : undefined));
   const href = (r: Space) => workspaceHref(r, routed, choice === 'mentor');
   if (!workspace && routed && role) redirect(href(role));
   if (workspace && (!role || hostFor(role) !== host)) notFound();
@@ -144,6 +145,7 @@ export default async function Event({
         <Portal data={data} title={spaces[role]} tab={query.tab} />
       ) : (
         <WorkspaceSelector
+          denied={denied}
           choices={{ ...choices, mfaPending: choices.mfaPending || user.mfa.staffPending }}
           accountHref={routed ? 'https://' + LOGIN_HOST + '/account' : '/account'}
           applyHref={'/tutorials/' + choice}

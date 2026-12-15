@@ -28,7 +28,7 @@ import { useLang } from '@/lib/i18n/lang';
 
 
 const PLAN = [
-  { v: '150', l: l('Builder', 'Builders'), t: l('Санал', 'Proposed') },
+  { v: '100', l: l('Builder', 'Builders'), t: l('Батлагдсан', 'Approved') },
   { v: '≤ 4', l: l('Хүнтэй баг', 'Per team'), t: l('Шийдсэн', 'Decided') },
   { v: '12', l: l('Цаг · нэг өдөр', 'Hours · one day'), t: l('Санал', 'Proposed') },
   { v: '3', l: l('Бүтээлийн чиглэл', 'Tracks'), t: l('Санал', 'Proposed') },

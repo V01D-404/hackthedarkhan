@@ -112,7 +112,7 @@ export async function dbDiagnosis(): Promise<{ ok: boolean; reason?: string }> {
         left join os_projects on false
         left join os_rounds on false
         left join os_tickets on false
-        where event_settings.event_id = ${DARKHAN} and capacity = 150
+        where event_settings.event_id = ${DARKHAN} and capacity = 100
           and team_limit between 1 and 40 and school_limit between 1 and 8
         limit 1`);
       if (!(result as { rows: unknown[] }).rows.length) return { ok: false, reason: 'schema' };

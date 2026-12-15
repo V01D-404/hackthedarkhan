@@ -38,8 +38,8 @@ async function main() {
 
   for (let i = 0; i < 2; i++) await migrate(drizzle(pool), { migrationsFolder: 'drizzle' });
   assert.equal((await pool.query('select count(*) from drizzle.__drizzle_migrations')).rows[0].count, String(readMigrationFiles({ migrationsFolder: 'drizzle' }).length));
-  const after = (await pool.query(`select school_limit, team_limit, capacity from event_settings where event_id='darkhan-os-2027'`)).rows[0];
-  assert.deepEqual(after, { school_limit: 8, team_limit: 40, capacity: 150 });
+  const after = (await pool.query(`select school_limit, team_limit, capacity, venue_confirmed from event_settings where event_id='darkhan-os-2027'`)).rows[0];
+  assert.deepEqual(after, { school_limit: 8, team_limit: 40, capacity: 100, venue_confirmed: true });
   const apps = (await pool.query(`select user_id, status, adult, school_key from os_applications order by user_id`)).rows;
   assert.deepEqual(apps, [
     { user_id: 'u1', status: 'accepted', adult: true, school_key: 'жишээ' },

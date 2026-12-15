@@ -1,8 +1,8 @@
 // Fixed, owner-approved public facts for the HTD MCP tools. Plain data only: no database, no participant data.
-// Every fact carries its approval status. Nothing here may be presented as confirmed funding, venue or schedule.
+// Every fact carries its approval status. Nothing here may be presented as confirmed funding or schedule.
 import { z } from 'zod';
 
-export const factStatus = z.enum(['organizer_selected', 'pending_written_approval', 'planned']);
+export const factStatus = z.enum(['approved', 'organizer_selected', 'pending_written_approval', 'planned']);
 export type FactStatus = z.infer<typeof factStatus>;
 export const bilingual = z.object({ mn: z.string(), en: z.string() });
 type Bi = z.infer<typeof bilingual>;
@@ -39,16 +39,16 @@ export const EVENT_FACTS: { key: string; label: Bi; value: Bi; status: FactStatu
     key: 'venue',
     label: bi('Байр', 'Venue'),
     value: bi(
-      'Дархан-Уул, 31 дүгээр ерөнхий боловсролын сургууль — байрны бичгэн зөвшөөрөл хүлээгдэж байна',
-      'General Education School No. 31, Darkhan-Uul — written venue permission pending',
+      'Дархан-Уул, 31 дүгээр ерөнхий боловсролын сургууль — байршил батлагдсан',
+      'General Education School No. 31, Darkhan-Uul — venue approved',
     ),
-    status: 'pending_written_approval',
+    status: 'approved',
   },
   {
     key: 'student_seats',
     label: bi('Сурагчийн суудал', 'Student seats'),
-    value: bi('150 сурагч', '150 students'),
-    status: 'planned',
+    value: bi('100 сурагч', '100 students'),
+    status: 'approved',
   },
   {
     key: 'mentor_slots',
@@ -61,7 +61,7 @@ export const EVENT_FACTS: { key: string; label: Bi; value: Bi; status: FactStatu
   {
     key: 'core_attendees',
     label: bi('Үндсэн оролцогчид', 'Core attendees'),
-    value: bi('ойролцоогоор 200 үндсэн оролцогч', 'about 200 core attendees'),
+    value: bi('ойролцоогоор 150 үндсэн оролцогч', 'about 150 core attendees'),
     status: 'planned',
   },
   {
@@ -127,7 +127,7 @@ export const GUIDES: Record<GuideRole, { title: Bi; steps: Bi[] }> = {
     steps: [
       bi('«Mentor · Ментор»-ыг сонгож, цахим шуудангаа баталгаажуулна. Ментор нь насанд хүрсэн (18+) байна.', 'Choose “Mentor” and verify your email. Mentors must be adults (18+).'),
       bi('«Менторын хүсэлт»-д энгэрийн үнэмлэхийн нэр, зөвлөх ур чадвар, туршлагаа бөглөж, насанд хүрсэн гэдгээ болон дүрмийг зөвшөөрнө.', 'In the mentor request, enter your badge name, skills and experience, and confirm you are an adult and accept the rules.'),
-      bi('Менторын 20 суудал сурагчийн 150 суудлаас тусдаа. Хүсэлт хүлээн авсан нь эрх нээгдсэн гэсэн үг биш; зохион байгуулагч нас, тохироо, хамгааллын нөхцөлийг шалгана.', 'The 20 mentor slots are separate from the 150 student seats. A received request is not access; organizers check age, fit and safeguarding.'),
+      bi('Менторын 20 суудал сурагчийн 100 суудлаас тусдаа. Хүсэлт хүлээн авсан нь эрх нээгдсэн гэсэн үг биш; зохион байгуулагч нас, тохироо, хамгааллын нөхцөлийг шалгана.', 'The 20 mentor slots are separate from the 100 student seats. A received request is not access; organizers check age, fit and safeguarding.'),
       bi('Эрх бүхий ажилтнаас хувийн урилга авсны дараа хоёр алхамт баталгаажуулалтаа идэвхжүүлж урилгаа зөвшөөрнө.', 'After a personal invitation from authorised staff, enable two-step verification and accept it.'),
       bi('Нэг ментор хамгийн ихдээ 2 багт зөвлөнө. Өөрийн зөвлөсөн багийг шүүхгүй.', 'A mentor supports at most two teams and never judges a team they mentored.'),
       bi('Хүүхдийн мэдээлэл шаардахгүй, зөвшөөрөлгүй хувийн холбоо үүсгэхгүй. Тэмдэглэлд хүүхдийн нууц мэдээлэл оруулахгүй.', 'Do not request children’s data or create unapproved private contact. Keep children’s private data out of notes.'),

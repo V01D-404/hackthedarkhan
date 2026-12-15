@@ -1,12 +1,15 @@
 // Login workspace selector. Server-rendered list of links only (no client state): the entries come from
 // `workspaceChoices` on the server, so an account never sees a workspace it cannot open.
+import { DEFAULT_LANG, l, pick } from '@/lib/i18n/core';
 import type { WorkspaceChoices } from '@/server/darkhan-workspaces';
 
 export function WorkspaceSelector({
+  denied,
   choices,
   accountHref,
   applyHref,
 }: {
+  denied?: boolean;
   choices: WorkspaceChoices;
   accountHref: string;
   applyHref: string;
@@ -15,6 +18,11 @@ export function WorkspaceSelector({
   return (
     <section aria-labelledby="workspace-title" className="max-w-2xl">
       <h1 id="workspace-title">{items.length ? 'Ажлын хэсгээ сонгоно уу' : 'Нээлттэй ажлын хэсэг алга'}</h1>
+      {denied && (
+        <p role="status" className="notice">
+          {pick(l('Танд энэ ажлын талбарт нэвтрэх эрх байхгүй.', 'Your account does not have access to that workspace.'), DEFAULT_LANG)}
+        </p>
+      )}
       {items.length > 0 && (
         <>
           <p>

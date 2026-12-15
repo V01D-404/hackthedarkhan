@@ -658,7 +658,7 @@ function Organizer({ d, a, tab }: { d: Data<'org'>; a: Actions; tab: string }) {
       <>
         <p>
           Зөвхөн баталгаажсан ерөнхий боловсролын сургуулиас бүртгүүлнэ. Нэг сургуулиас {d.limits.schools} хүртэл сурагчийн
-          эрх батлагдана. 150 суудалд дор хаяж 19 сургууль шаардлагатай.
+          эрх батлагдана. 100 суудалд дор хаяж 13 сургууль шаардлагатай.
         </p>
         <form onSubmit={submit((f) => a.op({ action: 'school', name: value(f, 'name') }))}>
           <label>

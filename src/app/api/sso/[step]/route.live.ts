@@ -67,7 +67,13 @@ export const GET = handle(async (request, context: { params: Promise<{ step: str
       login.searchParams.set('next', '/sso/continue?' + new URLSearchParams({ workspace, challenge }));
       return redirect(login);
     }
-    if (!user.emailVerified || user.mfa.staffPending || !await admits(user,workspace)) throw forbidden();
+    if (!user.emailVerified || user.mfa.staffPending) throw forbidden();
+    if (!await admits(user, workspace)) {
+      if (portal && req.headers.get('sec-fetch-mode') === 'navigate' && req.headers.get('sec-fetch-dest') === 'document') {
+        return redirect(new URL('/event?notice=workspace-denied', 'https://' + LOGIN_HOST));
+      }
+      throw forbidden();
+    }
     await rateLimit('workspace-handoff:' + user.id, 20, 60);
     const code = await issueHandoff(user.sessionId, workspace, challenge);
     if (!code) throw forbidden();

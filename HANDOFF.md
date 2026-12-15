@@ -1,5 +1,16 @@
 # HACK THE DARKHAN — engineering handoff
 
+## 2026-12-15 14:56 ULAT — venue, student capacity and workspace access
+
+Local branch `v2/venue-cap-workspace-feedback` starts at `1e632046366f9b15f66aefae8226b140c32a8999`. The commit containing this entry is the implementation endpoint. Use `git show --stat HEAD` for the complete file list.
+
+Migration 0033 replaces the Darkhan capacity checks from 0022 and 0025, sets 100 seats and records the approved School No. 31 venue. School eligibility and enrollment gates remain independent. Updated readiness, public and tutorial text, and MCP facts. The login host returns denied document navigation to the workspace selector with localized feedback. Authorized navigation still issues its normal handoff.
+
+The synthetic in-memory suite passed the 100th/101st boundary, readiness, school eligibility, concurrency and admission checks. The synthetic SSO handler and selector rendering test passed for allowed and denied roles, restricted API calls, invalid challenges, email and MFA. TypeScript and whitespace checks passed. No screenshot was taken.
+
+Local only. GitHub reports release checks active, its push filter excludes this branch, and backend operations use schedule/manual triggers. Vercel Git context identifies the linked project and reports no custom environment for the branch. The exact branch is disabled in vercel.json. The connector omitted the current production branch and project root, and the desktop CLI requires sign-in. Verify those live settings before pushing. No hosted migration, deployment or production configuration change.
+
+
 ## 2026-12-13 21:11 ULAT · Integrated feature completion · PR #16
 
 This entry supersedes the WIP and missing video notes below. The branch `codex/htd-production-polish` started at `74a40a3`. Merge `caa964f` has that first parent and Claude's exact `838e5dd46b4db2d4a7a15d10ec0baf16e9b4a3ea` as second parent. Code and media pushed through `321a947067bb7840c80cd499d3d84fe1aed5b9f9`. This handoff follows. Main remained `5c393c1`.

@@ -197,7 +197,7 @@ async function operations(tx: Tx) {
     badges: await badges(tx),
     briefings: await briefings(tx),
     schools: await schoolRoster(tx),
-    limits: { schools: SCHOOL_LIMIT, teams: TEAM_LIMIT, mentorTeams: 2, seats: 150 },
+    limits: { schools: SCHOOL_LIMIT, teams: TEAM_LIMIT, mentorTeams: 2, seats: 100 },
     attendance: await attendance(tx),
     applications: await tx
       .select({ id: app.userId, queue: app.queueNo, adult: app.adult, status: app.status, answers: app.answers })

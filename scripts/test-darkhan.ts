@@ -6,7 +6,7 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { Pool } from 'pg';
 import { DARKHAN as id } from '../src/lib/darkhan';
-import { getDb, schema as s, type Tx } from '../src/server/db/client';
+import { dbDiagnosis, getDb, schema as s, type Tx } from '../src/server/db/client';
 import { submitApplication, reviewApplication, updateForm } from '../src/server/os-enrollment';
 import { myTicket, scanTicket } from '../src/server/os-live';
 import { createTeam, invite, answerInvite, saveProject, submitProject } from '../src/server/os-projects';
@@ -27,21 +27,26 @@ const dbRule = (re: RegExp) => (e: unknown) => {
   return re.test(String(err.cause?.message ?? '') + ' ' + String(err.message ?? ''));
 };
 async function main() {
-  assert.equal(process.env.DATABASE_URL, 'postgres://agent@127.0.0.1:55583/postgres');
+  const memory = !process.env.DATABASE_URL && process.env.PGLITE_DIR === 'memory://';
+  if (!memory) assert.equal(process.env.DATABASE_URL, 'postgres://agent@127.0.0.1:55583/postgres');
   assert.equal(process.env.HTD_ENROLLMENT, 'local-test');
   assert(validOrder([1, 2, 3, 4, 5, 0]) && !validOrder([0, 2, 3, 4, 5, 0]) && !validOrder([20]));
-  const pool = new Pool({ connectionString: process.env.DATABASE_URL });
-  assert.equal((await pool.query("select count(*) from pg_tables where schemaname='public'")).rows[0].count, '0');
-  const migration = drizzle(pool);
-  await migrate(migration, { migrationsFolder: 'drizzle' });
-  await migrate(migration, { migrationsFolder: 'drizzle' });
-  await pool.end();
+  if (!memory) {
+    const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+    assert.equal((await pool.query("select count(*) from pg_tables where schemaname='public'")).rows[0].count, '0');
+    const migration = drizzle(pool);
+    await migrate(migration, { migrationsFolder: 'drizzle' });
+    await migrate(migration, { migrationsFolder: 'drizzle' });
+    await pool.end();
+  }
   const db = await getDb();
+  assert.deepEqual(await dbDiagnosis(), { ok: true });
+  assert.equal((await db.select().from(s.osSchools).where(eq(s.osSchools.eventId, id))).length, 0);
   const run = <T>(f: (tx: Tx) => Promise<T>) => db.transaction(f);
   const users = await db
     .insert(s.users)
     .values(
-      Array.from({ length: 185 }, (_, i) => ({
+      Array.from({ length: 135 }, (_, i) => ({
         email: 'fixture' + i + '@htd.test',
         passwordHash: 'fixture',
         emailVerifiedAt: new Date(),
@@ -50,11 +55,11 @@ async function main() {
     )
     .returning();
   const [owner, ...others]: Actor[] = users.map((u, i) => ({ id: u.id, founder: i === 0, mfa: true, grants: [] }));
-  const students = others.slice(0, 152);
-  const judges = others.slice(152, 157);
-  const sponsors = others.slice(157, 159);
-  const coaches = others.slice(159, 180),
-    staff = others.slice(180);
+  const students = others.slice(0, 102);
+  const judges = others.slice(102, 107);
+  const sponsors = others.slice(107, 109);
+  const coaches = others.slice(109, 130),
+    staff = others.slice(130);
   await db.insert(s.userRoles).values({ userId: owner.id, role: 'admin', staffAuthorized: true });
   process.env.HTD_EDUCATION_ADMIN = 'edu@fixture.test,second@fixture.test';
   assert(!darkhanAdmin('edu@fixture.test'));
@@ -109,16 +114,16 @@ async function main() {
       expectedRevision: 0,
     }),
   );
-  // 19 approved schools × 8 = 152 places in the queue; capacity 150 leaves two on the waitlist.
+  // 102 synthetic applicants from 13 approved schools in the queue; capacity 100 leaves two on the waitlist.
   const schoolName = (i: number) => 'Жишээ сургууль ' + (i + 1);
   await assert.rejects(
     run((tx) => operate(tx, students[0], { action: 'school', name: schoolName(0) })),
     { status: 403 },
   );
-  for (let i = 0; i < 19; i++) await run((tx) => operate(tx, owner, { action: 'school', name: schoolName(i) }));
+  for (let i = 0; i < 13; i++) await run((tx) => operate(tx, owner, { action: 'school', name: schoolName(i) }));
   await run((tx) => operate(tx, owner, { action: 'school', name: '  жишээ   СУРГУУЛЬ 1 ' }));
-  assert.equal((await db.select().from(s.osSchools)).length, 19);
-  const schoolOf = new Map(students.map((a, i) => [a.id, schoolName(i % 19)]));
+  assert.equal((await db.select().from(s.osSchools)).length, 13);
+  const schoolOf = new Map(students.map((a, i) => [a.id, schoolName(i % 13)]));
   const apply = (a: Actor, school = schoolOf.get(a.id) ?? schoolName(0), adult = false) =>
     run((tx) =>
       submitApplication(tx, a, id, {
@@ -185,13 +190,15 @@ async function main() {
   assert.equal((await db.select().from(s.osMentorIntake)).filter((r) => r.seat).length, 20);
   console.log('21 authorized mentors → 20 seats, one full, public interest isolated');
   const rows = await Promise.all(students.map((a) => apply(a)));
-  assert.equal(rows.filter((r) => r.status === 'submitted').length, 150);
+  assert.equal(rows.find((row) => row.queueNo === 100)?.status, 'submitted');
+  assert.equal(rows.find((row) => row.queueNo === 101)?.status, 'waitlist');
+  assert.equal(rows.filter((r) => r.status === 'submitted').length, 100);
   assert.deepEqual(
     rows
       .filter((r) => r.status === 'waitlist')
       .map((r) => r.queueNo)
       .sort(),
-    [151, 152],
+    [101, 102],
   );
   assert.equal((await apply(students[0])).queueNo, rows[0].queueNo);
   assert.equal((await deliverNotifications('none')).processed, 0);
@@ -207,7 +214,7 @@ async function main() {
     throw Error('mail queue did not drain');
   }
   await drain();
-  assert.equal(sent.length, 153);
+  assert.equal(sent.length, 103);
   assert.equal(sent.filter((m) => m.text.includes('Түншийн')).length, 1);
   assert.equal(sent.filter((m) => m.text.includes('Хүлээлгийн')).length, 2);
   assert.equal(sent.filter((m) => m.text.includes('эрх баталгаажлаа')).length, 0);
@@ -215,25 +222,25 @@ async function main() {
     .slice()
     .sort((a, b) => rows.find((r) => r.userId === a.id)!.queueNo! - rows.find((r) => r.userId === b.id)!.queueNo!);
   await assert.rejects(
-    run((tx) => myTicket(tx, ordered[150], id, true)),
+    run((tx) => myTicket(tx, ordered[100], id, true)),
     { status: 403 },
   );
   const admit = (a: Actor, verified?: true) =>
     run((tx) => reviewApplication(tx, owner, id, { userId: a.id, status: 'accepted', verified }));
   await assert.rejects(admit(ordered[0]), { status: 403 });
-  await assert.rejects(admit(ordered[150], true), { code: 'capacity_full' });
+  await assert.rejects(admit(ordered[100], true), { code: 'capacity_full' });
   await Promise.all(ordered.slice(0, 6).map((a) => admit(a, true)));
-  console.log('152 concurrent applications, repeat, waitlist, consent passed');
-  await run((tx) => reviewApplication(tx, owner, id, { userId: ordered[149].id, status: 'rejected' }));
-  await Promise.all([admit(ordered[150], true), admit(ordered[150], true)]);
+  console.log('102 concurrent applications, repeat, waitlist, consent passed');
+  await run((tx) => reviewApplication(tx, owner, id, { userId: ordered[99].id, status: 'rejected' }));
+  await Promise.all([admit(ordered[100], true), admit(ordered[100], true)]);
   await drain();
   assert.equal(sent.filter((m) => m.text.includes('эрх баталгаажлаа')).length, 7);
-  assert.equal(sent.filter((m) => m.to === users.find((u) => u.id === ordered[150].id)!.email).length, 2);
+  assert.equal(sent.filter((m) => m.to === users.find((u) => u.id === ordered[100].id)!.email).length, 2);
   console.log('fake email, no provider, sponsor isolation, opt-in, deduplication and waitlist promotion passed');
   // A 9th student from one school: waitlisted in the queue and refused at admission by the server and the database.
   const ninthRow = await apply(ninth, schoolName(0));
   assert.equal(ninthRow.status, 'waitlist');
-  const fromFirst = ordered.filter((a) => schoolOf.get(a.id) === schoolName(0) && a.id !== ordered[149].id);
+  const fromFirst = ordered.filter((a) => schoolOf.get(a.id) === schoolName(0) && a.id !== ordered[99].id);
   for (const a of fromFirst) {
     const [row] = await db.select().from(s.osApplications).where(eq(s.osApplications.userId, a.id));
     if (row.status !== 'accepted') await admit(a, true);
@@ -377,7 +384,7 @@ async function main() {
   const captains: Actor[] = [];
   // Admission happens before the event day; rewind the synthetic phase for this fixture only.
   await db.update(s.eventSettings).set({ lifecycle: 'REGISTRATION_CLOSED' }).where(eq(s.eventSettings.eventId, id));
-  for (const a of ordered.slice(6, 149)) {
+  for (const a of ordered.slice(6, 99)) {
     if (captains.length >= 39) break;
     const [row] = await db.select().from(s.osApplications).where(eq(s.osApplications.userId, a.id));
     if (row.status === 'accepted' && (await db.select().from(s.osTeamMembers).where(eq(s.osTeamMembers.userId, a.id))).length) continue;

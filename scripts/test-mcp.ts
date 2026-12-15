@@ -254,7 +254,7 @@ async function main() {
     const info = await call(anonymous, 'get_event_info');
     const sc = info.structuredContent as { registration: { status: string }; facts: { key: string; status: string }[]; awards: { status: string }[] };
     assert.equal(sc.registration.status, 'closed');
-    assert.equal(sc.facts.find((f) => f.key === 'venue')?.status, 'pending_written_approval');
+    assert.equal(sc.facts.find((f) => f.key === 'venue')?.status, 'approved');
     assert.equal(sc.facts.find((f) => f.key === 'date')?.status, 'organizer_selected');
     assert(sc.awards.length === 4 && sc.awards.every((a) => a.status === 'planned'));
     const mentorGuide = await call(anonymous, 'get_registration_guide', { role: 'mentor' });
@@ -282,7 +282,7 @@ async function main() {
   await check('capacity summary aggregates', async () => {
     const r = (await call(anonymous, 'get_capacity_summary')).structuredContent;
     assert.deepEqual({ ...r, asOf: undefined }, {
-      seats: { total: 150, accepted: 3, awaitingReview: 1, waitlist: 1, remaining: 147 },
+      seats: { total: 100, accepted: 3, awaitingReview: 1, waitlist: 1, remaining: 97 },
       teams: { formed: 2, limit: 40 },
       mentors: { seatsFilled: 2, seatsTotal: 20 },
       schools: { approved: 2, perSchoolLimit: 8 },

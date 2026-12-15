@@ -22,8 +22,8 @@ export const OFFICIAL_RULES: GuideSection[] = [
     id: 'event',
     title: l('Арга хэмжээ', 'The event'),
     items: [
-      l('2027 оны 3-р сарын 13, 07:00–22:00 (15 цаг), Дархан-Уул аймгийн ЕБС-ийн 31 дүгээр сургууль. Байрны бичгээр өгөх зөвшөөрөл хүлээгдэж байна. Хонолтгүй.', '13 March 2027, 07:00–22:00 (15 hours), General Education School No. 31, Darkhan-Uul. Written venue permission is pending. No overnight stay.'),
-      l('150 сурагчийн суудал, тусдаа 20 ментор, 5 шүүгч. Нийт 40 хүртэл баг.', '150 student seats, 20 separate mentors, 5 judges. At most 40 teams.'),
+      l('2027 оны 3-р сарын 13, 07:00–22:00 (15 цаг), Дархан-Уул аймгийн ЕБС-ийн 31 дүгээр сургууль. Байршил батлагдсан. Хонолтгүй.', '13 March 2027, 07:00–22:00 (15 hours), General Education School No. 31, Darkhan-Uul. Venue approved. No overnight stay.'),
+      l('100 сурагчийн суудал, тусдаа 20 ментор, 5 шүүгч. Нийт 40 хүртэл баг.', '100 student seats, 20 separate mentors, 5 judges. At most 40 teams.'),
     ],
   },
   {

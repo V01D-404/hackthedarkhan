@@ -232,6 +232,13 @@
       "when": 1797110000000,
       "tag": "0032_content",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1797111000000,
+      "tag": "0033_darkhan_capacity_venue",
+      "breakpoints": true
     }
   ]
 }

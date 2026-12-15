@@ -7,8 +7,9 @@ Read this first, then `HANDOFF.md` (current factual state). Do not repeat a broa
 - Proposed: Darkhan, January 2027 winter break, one day (~12 h), fully onsite, no overnight, no online competition.
 - Categories: Digital & AI · Invention & Engineering · Open Innovation (one winner each) + one Grand Prize. Teams ≤ 4.
 - Founding team (public): Nero / Э.Баярбаясгалан (Founder & Executive Lead), Хүслэн (Technology Lead), Бат-Очир (Marketing Lead).
-- Nothing is confirmed: date, venue (School No.31 arts hall is *potential*), sponsors (Unitel is *potential*), budgets
-  (50/80/120 participants → 7.16/10.3/15.03m ₮ *proposals*), prizes, capacity, policies. Never present them as confirmed.
+- The approved venue is Darkhan-Uul School No. 31. The approved cap is 100 student seats. School eligibility requires a separate decision.
+- Unconfirmed items include sponsors (Unitel is *potential*), budgets
+  (50/80/120 participants → 7.16/10.3/15.03m ₮ *proposals*), prizes and policies. Never present them as confirmed.
   Never invent sponsors, endorsements or approvals. Legal/consent texts stay DRAFT until the owner records approval.
 - User-facing language: natural Mongolian first, English second (`useLang().t(mn, en)`; server messages `{ mn, en }`).
 

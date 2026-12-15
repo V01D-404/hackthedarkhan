@@ -46,8 +46,8 @@ export function AboutContent() {
         eyebrow={t('Тухай', 'About')}
         title={t('Дарханаас эхлэх бүтээгчдийн хөдөлгөөн.', 'A makers’ movement that starts in Darkhan.')}
         lede={t(
-          `HACK THE DARKHAN бол ${EVENT.organizer}-ийн санаачилсан, Монгол даяар нээлттэй, 100% танхимын нэг өдрийн инновацын хакатон. 150 оролцогч хүлээн авахаар төлөвлөж байна.`,
-          `HACK THE DARKHAN is a one-day, 100% onsite innovation hackathon initiated by ${EVENT.organizer} and open to all of Mongolia. We plan to welcome 150 participants.`,
+          `HACK THE DARKHAN бол ${EVENT.organizer}-ийн санаачилсан, Монгол даяар нээлттэй, 100% танхимын нэг өдрийн инновацын хакатон. Дархан-Уул аймгийн ЕБС-ийн 31 дүгээр сургуульд сурагчдад зориулсан 100 суудалтай.`,
+          `HACK THE DARKHAN is a one-day, 100% onsite innovation hackathon initiated by ${EVENT.organizer} and open to all of Mongolia. There are 100 student seats at Darkhan-Uul School No. 31.`,
         )}
         size="text-[14vw] md:text-[clamp(3rem,min(8.6vw,17svh),8.75rem)]"
         stage={<SignalStage pose="mark" fallback={<MarkFallback />} className="absolute top-12 -right-[6vw] aspect-square w-[58vw] md:top-[9%] md:right-0 md:w-[min(30vw,54svh)]" />}

@@ -122,11 +122,11 @@ export const STATES: { key: string; name: L; ui: string; tone: ExampleTone; body
   },
 ];
 
-/** Fixed event facts. Date is organizer-selected; venue written permission is pending; awards are planned. */
+/** Fixed event facts. The organizers selected the date and approved the venue. Awards are planned. */
 export const FACTS: { label: L; value: L; note?: L }[] = [
   { label: l('Огноо', 'Date'), value: l('2027.03.13 · 07:00–22:00 (15 цаг)', '13 Mar 2027 · 07:00–22:00 (15 hours)'), note: l('Зохион байгуулагчийн сонгосон огноо', 'Organizer-selected date') },
-  { label: l('Байр', 'Venue'), value: l('Дархан-Уул, ЕБС-ийн 31 дүгээр сургууль', 'School No. 31, Darkhan-Uul'), note: l('Бичгээр өгөх зөвшөөрөл хүлээгдэж байна', 'Written permission pending') },
-  { label: l('Суудал', 'Seats'), value: l('150 сурагч · тусдаа 20 ментор · 5 шүүгч · ~25 ажилтан', '150 students · 20 separate mentors · 5 judges · ~25 staff'), note: l('Нийт ~200 үндсэн оролцогч', '~200 core attendees') },
+  { label: l('Байр', 'Venue'), value: l('Дархан-Уул, ЕБС-ийн 31 дүгээр сургууль', 'School No. 31, Darkhan-Uul'), note: l('Байршил батлагдсан', 'Venue approved') },
+  { label: l('Суудал', 'Seats'), value: l('100 сурагч · тусдаа 20 ментор · 5 шүүгч · ~25 ажилтан', '100 students · 20 separate mentors · 5 judges · ~25 staff'), note: l('Нийт ~150 үндсэн оролцогч', '~150 core attendees') },
   { label: l('Баг', 'Teams'), value: l('1–4 сурагч · дээд тал нь 40 баг', '1–4 students · at most 40 teams'), note: l('Нэг сургуулиас 8 хүртэл батлагдсан сурагч', 'Up to 8 confirmed students per school') },
   { label: l('Чиглэл', 'Categories'), value: l('Дижитал ба AI · Шинэ бүтээл ба инженерчлэл · Нээлттэй инноваци', 'Digital & AI · Invention & Engineering · Open Innovation') },
   { label: l('Шагнал', 'Awards'), value: l('Тэргүүн шагнал 800,000₮ · чиглэл бүрд 400,000₮', 'Grand prize 800,000₮ · 400,000₮ per category'), note: l('Төлөвлөсөн, баталгаагүй. Нэг төсөлд давхар мөнгөн шагнал олгохгүй.', 'Planned, not guaranteed. No project receives two cash awards.') },
@@ -240,7 +240,7 @@ export const TUTORIALS: Tutorial[] = [
     pitfalls: [
       { title: l('Насанд хүрсэн хүн Builder болохгүй', 'Adults cannot register as builders'), body: l('«18 ба түүнээс дээш» сонговол маягт үргэлжлэхгүй: «Builder-ээр зөвхөн 18 нас хүрээгүй ерөнхий боловсролын сургуулийн сурагч бүртгүүлнэ. Насанд хүрсэн бол менторын хүсэлт гаргана уу.»', 'Choosing «18 ба түүнээс дээш» stops the form; adults apply as mentors.') },
       { title: l('Сургуулийн 9 дэх сурагч', 'The 9th student from one school'), body: l('Нэг сургуулиас 8 хүртэл сурагч батлагдана. 9 дэх нь «Хүлээлгийн жагсаалтад орлоо» гэж харагдана.', 'At most 8 students per school are admitted. The 9th sees «Хүлээлгийн жагсаалтад орлоо».') },
-      { title: l('150 суудал дүүрсэн', 'All 150 seats are taken'), body: l('Шинэ хүсэлт хүлээлгийн жагсаалтад орно. Дахин бүү илгээ — дарааллын дугаар хадгалагдана.', 'New requests go to the waitlist. Do not resend — your queue number is kept.') },
+      { title: l('100 суудал дүүрсэн', 'All 100 seats are taken'), body: l('Шинэ хүсэлт хүлээлгийн жагсаалтад орно. Дахин бүү илгээ — дарааллын дугаар хадгалагдана.', 'New requests go to the waitlist. Do not resend — your queue number is kept.') },
       { title: l('Сургууль жагсаалтад алга', 'School not on the list'), body: l('Зөвхөн батлагдсан жагсаалтад буй сургуулийн сурагч оролцоно. Сургууль тань байхгүй бол хариуцсан багшаараа зохион байгуулагчаас лавлана.', 'Only students of schools on the approved list take part. If yours is missing, ask organizers through your responsible teacher.') },
       { title: l('Зөвшөөрөл шалгагдаагүй', 'Consent not yet verified'), body: l('Зөвшөөрөл шалгагдах хүртэл суудал түгжигдэхгүй, төлөв «Хүсэлтийг хүлээн авлаа» хэвээр. Зөвшөөрөлгүй бол өдөр нь нэвтрүүлэхгүй.', 'Until consent is verified no seat is held. Without consent you are not admitted on the day.') },
       { title: l('Холбоо барих мэдээлэл бичсэн', 'Contact details in text'), body: l('Нэр, танилцуулгад утас, имэйл бичвэл маягт зөвшөөрөхгүй.', 'The form refuses phone numbers or emails in your name or introduction.') },
@@ -481,8 +481,8 @@ export const TUTORIALS: Tutorial[] = [
     title: l('Ментороор хүсэлт гаргах', 'Apply as a mentor'),
     short: l('Насанд хүрсэн мэргэжилтэн хүсэлт илгээж, урилгаар менторын самбарт орон, автоматаар хуваарилсан багуудтайгаа хяналттай сувгаар ажиллах.', 'An adult expert applies, enters the mentor desk by invitation and works with automatically assigned teams in supervised channels.'),
     audience: l(
-      '18 нас хүрсэн, сурагчдад зөвлөх ур чадвартай хүн. Менторын 20 байр оролцогчийн 150 суудлаас тусдаа.',
-      'Adults with skills to guide students. The 20 mentor slots are separate from the 150 student seats.',
+      '18 нас хүрсэн, сурагчдад зөвлөх ур чадвартай хүн. Менторын 20 байр оролцогчийн 100 суудлаас тусдаа.',
+      'Adults with skills to guide students. The 20 mentor slots are separate from the 100 student seats.',
     ),
     staff: false,
     start: '/event?apply=mentor',
@@ -804,7 +804,7 @@ export const TUTORIALS: Tutorial[] = [
         title: l('Батлагдсан сургуулийн жагсаалт', 'Approved school list'),
         where: l('«Сургууль»', '«Сургууль»'),
         labels: ['Сургууль', 'Сургуулийн албан ёсны нэр', 'Жагсаалтад нэмэх', 'Батлагдсан', 'Хүлээгдэж буй'],
-        body: l('Зөвхөн Дархан-Уулын ерөнхий боловсролын сургуулийг албан ёсны нэрээр нэмнэ. Нэг сургуулиас 8 хүртэл сурагч; 150 суудалд дор хаяж 19 сургууль.', 'Add only Darkhan-Uul general-education schools by official name. Up to 8 students per school; 150 seats need at least 19 schools.'),
+        body: l('Зөвхөн Дархан-Уулын ерөнхий боловсролын сургуулийг албан ёсны нэрээр нэмнэ. Нэг сургуулиас 8 хүртэл сурагч; 100 суудалд дор хаяж 13 сургууль.', 'Add only Darkhan-Uul general-education schools by official name. Up to 8 students per school; 100 seats need at least 13 schools.'),
         expect: l('Сургууль бүрийн «Батлагдсан» (3/8) ба «Хүлээгдэж буй». Хоосон бол «Жагсаалт хоосон. Хоосон үед бүртгэл нээгдэхгүй.»', '«Батлагдсан» (e.g. 3/8) and «Хүлээгдэж буй» per school. An empty list keeps registration closed.'),
       },
       {
@@ -1136,9 +1136,9 @@ export const TUTORIALS: Tutorial[] = [
       rows: [],
       code: `→ tools/call  get_capacity_summary
 ← {
-    "seats":   { "total": 150, "accepted": 0,
+    "seats":   { "total": 100, "accepted": 0,
                  "awaitingReview": 0, "waitlist": 0,
-                 "remaining": 150 },
+                 "remaining": 100 },
     "teams":   { "formed": 0, "limit": 40 },
     "mentors": { "seatsFilled": 0, "seatsTotal": 20 },
     "schools": { "approved": 0, "perSchoolLimit": 8 },

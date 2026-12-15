@@ -34,7 +34,7 @@ export function TutorialIndex() {
         <dl className="grid grid-cols-3 border-y border-charcoal bg-cream/70">
           {[
             [t('Заавар', 'Guides'), TUTORIALS.length],
-            [t('Сурагчийн суудал', 'Student seats'), 150],
+            [t('Сурагчийн суудал', 'Student seats'), 100],
             [t('Ментор', 'Mentors'), 20],
           ].map(([label, n], i) => (
             <div key={String(label)} className={cx('px-3 py-4', i > 0 && 'border-l border-charcoal')}>
@@ -97,7 +97,7 @@ export function TutorialIndex() {
                 04 — {t('Тогтсон нөхцөл', 'Fixed conditions')}
               </h2>
               <p className="mt-3 text-base leading-7">
-                {t('Огноог зохион байгуулагч сонгосон; байрны бичгээр өгөх зөвшөөрөл, шагналын санхүүжилт баталгаажаагүй.', 'The date is organizer-selected; written venue permission and award funding are not yet confirmed.')}
+                {t('Огноог зохион байгуулагч сонгосон. Байршил батлагдсан. Шагналын санхүүжилт баталгаажаагүй.', 'The organizers selected the date and approved the venue. Award funding is pending.')}
               </p>
             </div>
             <dl className="border-t border-charcoal lg:col-span-8">
