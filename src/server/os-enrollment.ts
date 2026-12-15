@@ -43,6 +43,7 @@ async function form(tx: Tx, id: string) {
 }
 
 export async function approvedEvent(tx:Tx,version:string) {
+  if (!enrollmentEnabled()) return false;
   if (!hosted()) return process.env.HTD_ENROLLMENT==='local-test';
   // Independent, server-only release interlock. UI visibility never authorizes enrollment.
   if(process.env.HTD_DARKHAN_HANDOVER!=='approved' || process.env.HTD_ENROLLMENT!=='open')return false;

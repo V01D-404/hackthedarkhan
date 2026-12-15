@@ -19,8 +19,8 @@ export function assertAccountCreation(approved = false) {
 
 export const eventApplicationsEnabled = (s: { eventApplicationsApproved: boolean }) => !hosted() || s.eventApplicationsApproved;
 
-export const enrollmentEnabled = () =>
-  process.env.HTD_ENROLLMENT === 'open' || (!hosted() && process.env.HTD_ENROLLMENT === 'local-test');
+// The migration bridge cannot accept enrollment, regardless of deployment settings.
+export const enrollmentEnabled = () => false;
 
 export function staffAllowed(email: string) {
   if (!hosted()) return true;

@@ -1,5 +1,12 @@
 # HACK THE DARKHAN — engineering handoff
 
+## 2026-12-15 15:21 ULAT — rehearsed release bridge
+
+The independent branch `v2/venue-cap-release-bridge` starts at strict release `7c2e80420ba1ea6ef875e8a33648f184f5877cd6`. The commit containing this entry is the bridge endpoint. Use `git show --stat HEAD` for the changed files. Both worktrees and their compiled portal builds are preserved on DESKTOP-Q897868. The strict local build ID is `TFRljkNhGaeQCQg7fXqAo`; the bridge local build ID is `YLZLsLbQPuDJzQ4qtNPQl`.
+
+Lint, TypeScript and the live production build passed. The native PostgreSQL 17.12 rehearsal passed both compiled builds through 0032, 0033 and fallback traffic with the migrated database. It verified closed public intake and submission, a synthetic prior application, accurate operational capacities, database checks, and rejection of absent or weakened constraints. No production migration or deployment, Git push or screenshot. The original project's Vercel Production Branch and Root Directory still require verification. See [release sequence](docs/release-bridge-0033.md).
+
+
 ## 2026-12-15 14:56 ULAT — venue, student capacity and workspace access
 
 Local branch `v2/venue-cap-workspace-feedback` starts at `1e632046366f9b15f66aefae8226b140c32a8999`. The commit containing this entry is the implementation endpoint. Use `git show --stat HEAD` for the complete file list.

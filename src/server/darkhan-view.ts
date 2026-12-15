@@ -145,7 +145,7 @@ const briefings = (tx: Tx) =>
     .from(s.osBriefings)
     .where(eq(s.osBriefings.eventId, id))
     .orderBy(desc(s.osBriefings.createdAt));
-async function operations(tx: Tx) {
+async function operations(tx: Tx, capacity: number) {
   const teams = await tx
     .select({ id: t.id, name: t.name, skill: t.skill, mentor: g.mentorId, note: g.note, booth: p.booth, project: p.id, category: p.category })
     .from(t)
@@ -197,7 +197,7 @@ async function operations(tx: Tx) {
     badges: await badges(tx),
     briefings: await briefings(tx),
     schools: await schoolRoster(tx),
-    limits: { schools: SCHOOL_LIMIT, teams: TEAM_LIMIT, mentorTeams: 2, seats: 100 },
+    limits: { schools: SCHOOL_LIMIT, teams: TEAM_LIMIT, mentorTeams: 2, seats: capacity },
     attendance: await attendance(tx),
     applications: await tx
       .select({ id: app.userId, queue: app.queueNo, adult: app.adult, status: app.status, answers: app.answers })
@@ -340,7 +340,7 @@ export async function desk(tx: Tx, actor: Actor, role: Space, roundId?: string, 
       rounds,
       round,
       assignments: round ? await assignments(tx, actor, id, round.id) : [],
-      ...(await operations(tx)),
+      ...(await operations(tx, cfg.capacity)),
       me: actor.id,
       taskStaff: await taskStaff(tx, actor),
     } as const;

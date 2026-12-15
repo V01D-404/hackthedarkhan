@@ -103,6 +103,9 @@ export async function dbDiagnosis(): Promise<{ ok: boolean; reason?: string }> {
     await db.execute(sql`select public_signup_approved, event_applications_approved from event_settings limit 1`);
     if (portal) {
       // Verify the release's read surface and seed without touching any private records.
+      // Match the validated checks from 0022/0025 or 0033 against the actual row.
+      const legacyCheck = "CHECK (((event_id <> 'darkhan-os-2027'::text) OR (capacity = 150)))";
+      const fixedCheck = "CHECK (((event_id <> 'darkhan-os-2027'::text) OR ((capacity = %s) AND ((max_team_size >= 1) AND (max_team_size <= 4)) AND ((school_limit >= 1) AND (school_limit <= 8)) AND ((team_limit >= 1) AND (team_limit <= 40)))))";
       const result = await db.execute(sql`
         select team_limit, os_schools.key, os_mcp_tokens.expires_at, os_applications.school_key,
           os_projects.category, os_rounds.stage, os_tickets.checked_out_at from event_settings
@@ -112,7 +115,20 @@ export async function dbDiagnosis(): Promise<{ ok: boolean; reason?: string }> {
         left join os_projects on false
         left join os_rounds on false
         left join os_tickets on false
-        where event_settings.event_id = ${DARKHAN} and capacity = 100
+        left join os_oauth_clients on false
+        where event_settings.event_id = ${DARKHAN}
+          and exists (select 1 from pg_catalog.pg_constraint c
+            where c.conrelid = 'public.event_settings'::regclass and c.conname = 'darkhan_fixed_limits'
+              and c.convalidated and pg_get_constraintdef(c.oid) = format(${fixedCheck}::text, capacity))
+          and (
+            (capacity = 150 and exists (select 1 from pg_catalog.pg_constraint c
+              where c.conrelid = 'public.event_settings'::regclass and c.conname = 'darkhan_capacity'
+                and c.convalidated and pg_get_constraintdef(c.oid) = ${legacyCheck}))
+            or (capacity = 100 and venue_confirmed and venue_name = 'Дархан-Уул аймгийн ЕБС-ийн 31 дүгээр сургууль'
+              and not exists (select 1 from pg_catalog.pg_constraint c
+                where c.conrelid = 'public.event_settings'::regclass and c.conname = 'darkhan_capacity'))
+          )
+          and max_team_size between 1 and 4
           and team_limit between 1 and 40 and school_limit between 1 and 8
         limit 1`);
       if (!(result as { rows: unknown[] }).rows.length) return { ok: false, reason: 'schema' };
