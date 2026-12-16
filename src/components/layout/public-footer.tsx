@@ -72,7 +72,7 @@ export function PublicFooter() {
           </nav>
           <div className="rounded-md border border-charcoal-3 p-5 text-sm leading-6 lg:col-span-3">
             <p className="eyebrow mb-2 text-orange">{t('Төслийн төлөв', 'Project status')}</p>
-            <p className="text-on-dark-muted">{entry.status}. Огноо, байршлыг баталгаажсаны дараа зарлана.</p>
+            <p className="text-on-dark-muted">{entry.status}. {LIVE ? t('Албан ёсны цагийг «Хөтөлбөр» хэсгээс шалгана уу.', 'Check the Programme page for the official timings.') : t('Огноо, байршлыг баталгаажсаны дараа зарлана.', 'The date and venue will be announced after confirmation.')}</p>
             <Link className="mt-2 inline-flex min-h-11 items-center underline" href="/#partners">Хамтын ажиллагаа</Link>
           </div>
         </div>
