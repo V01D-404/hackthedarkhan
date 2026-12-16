@@ -238,10 +238,10 @@ export const FAQ: FaqItem[] = [
   {
     q: l('Хэзээ, хаана болох вэ?', 'When and where is it?'),
     a: l(
-      'Дархан хотод 2027 оны 3-р сарын 13-нд зохион байгуулахаар төлөвлөж байна. Өдөр, байршил албан ёсны зөвшөөрөл, танхимын баталгаажуулалтын дараа зарлагдана.',
-      'It is planned for Darkhan on 13 March 2027. The date and venue will be confirmed after official permission and venue confirmation.',
+      'Зохион байгуулагч 2027 оны 3-р сарын 13-ны өдөр, Дархан-Уул аймгийн ЕБС-ийн 31 дүгээр сургуулийг сонгосон. Цагийн хуваарийг «Хөтөлбөр» хэсгээс шалгана уу.',
+      'The organizers selected 13 March 2027 and School No. 31 in Darkhan-Uul. Check the Programme page for the official timings.',
     ),
-    status: 'pending',
+    status: 'decided',
   },
   {
     q: l('Онлайнаар оролцож болох уу?', 'Can I take part online?'),
@@ -251,8 +251,8 @@ export const FAQ: FaqItem[] = [
   {
     q: l('Хэн оролцож болох вэ?', 'Who can take part?'),
     a: l(
-      'Монгол даяарх бүх нас, бүх түвшний хүмүүст нээлттэй байх зорилготой. Насны бүлгийн дүрэм (Junior / Youth / Open), асран хамгаалагчийн зөвшөөрөл, хяналтын журам одоогоор батлагдаагүй.',
-      'The goal is to be open to all ages and levels from across Mongolia. Age-band rules (Junior / Youth / Open), guardian consent and supervision procedures are not yet approved.',
+      'Сурагчдад зориулсан арга хэмжээ. Оролцох сургуулийн жагсаалт, насны нөхцөл, асран хамгаалагчийн зөвшөөрлийн шаардлагыг эцсийн дүрэмтэй хамт нийтэлнэ.',
+      'The event is for school students. Eligible schools, age requirements and guardian consent requirements will be published with the final rules.',
     ),
     status: 'pending',
   },
@@ -277,10 +277,10 @@ export const FAQ: FaqItem[] = [
   {
     q: l('Хэдэн хүн оролцох вэ?', 'How many people will take part?'),
     a: l(
-      'Анхны дугаарт 50–80 builder-ийг зорилт болгож байна (нөөц бүрдвэл 120 хүртэл). 80 гэдэг нь төлөвлөлтийн жишиг тоо, бүртгэлийн тоо биш.',
-      'The first edition targets 50–80 builders (up to 120 if resources allow). 80 is a planning benchmark, not a registration count.',
+      'Сурагчдад 100 суудал баталсан. Энэ нь бүртгүүлсэн эсвэл оролцох эрх нь баталгаажсан сурагчдын тоо биш.',
+      'There are 100 approved student places. This is not the number of applicants or confirmed participants.',
     ),
-    status: 'proposed',
+    status: 'decided',
   },
   {
     q: l('Шагнал байх уу?', 'Will there be prizes?'),
@@ -306,8 +306,8 @@ export const FAQ: FaqItem[] = [
   {
     q: l('Хоол, хонох газар байх уу?', 'Will there be meals and accommodation?'),
     a: l(
-      'Хонох хөтөлбөр байхгүй (07:00–22:00, санал). Хоол санхүүжилтээс хамаарна. Зорчих, буудлын зардлыг тусгай санхүүжилтгүйгээр амлахгүй.',
-      'There is no overnight programme (07:00–22:00, proposed). Meals depend on funding. Travel and hotel costs will not be promised without dedicated funding.',
+      'Хонох хөтөлбөр байхгүй. Хоол санхүүжилтээс хамаарна. Зорчих, буудлын зардлыг тусгай санхүүжилтгүйгээр амлахгүй.',
+      'There is no overnight programme. Meals depend on funding. Travel and hotel costs will not be promised without dedicated funding.',
     ),
     status: 'pending',
   },

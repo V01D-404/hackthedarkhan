@@ -246,11 +246,16 @@ test('live public information does not show presentation-only copy or unpublishe
   });
   await page.goto('/schedule');
   await expect(page.getByText('Хөтөлбөр хараахан нийтлэгдээгүй байна.')).toBeVisible();
+  await expect(page.getByText('2027.03.13 · зохион байгуулагчийн сонгосон')).toBeVisible();
+  await expect(page.getByText('Дархан-Уул · 31 дүгээр сургууль')).toBeVisible();
   await expect(page.getByText('07:00 → 22:00', { exact: true })).toHaveCount(0);
   await page.goto('/about');
   await expect(page.getByText(/Ажиллаж буй demo үзэх|Интерактив demo-г хэрэгжүүлэх/)).toHaveCount(0);
   await page.goto('/faq');
   await expect(page.getByText(/DEMO загвар бөгөөд/)).toHaveCount(0);
+  await page.locator('summary').filter({ hasText: 'Хэдэн хүн оролцох вэ?' }).click();
+  await expect(page.getByText(/Сурагчдад 100 суудал баталсан/)).toBeVisible();
+  await expect(page.getByText(/50–80 builder/)).toHaveCount(0);
   await page.goto('/tracks');
   await expect(page.getByText(/Шүүгчийн demo самбар/)).toHaveCount(0);
 });

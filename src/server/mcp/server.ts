@@ -145,7 +145,7 @@ export function createHtdMcpServer(ctx: McpContext) {
         registration: { status, message: registrationText(status) },
       };
       return ok(
-        'HACK THE DARKHAN 2027 · 2027-03-13 (зохион байгуулагчийн сонгосон), 07:00–22:00. Байр: 31-р сургууль (байршил батлагдсан). Шагнал төлөвлөгөөний шатанд. ' +
+        'HACK THE DARKHAN 2027 · 2027-03-13 (зохион байгуулагчийн сонгосон). Байр: Дархан-Уулын ЕБС-ийн 31 дүгээр сургууль (батлагдсан). Сурагчдад 100 суудал. Цагийн хуваарийг get_schedule-ээр шалгана уу. Шагнал төлөвлөгөөний шатанд. ' +
           registrationText(status),
         data,
       );

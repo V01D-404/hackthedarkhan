@@ -11,6 +11,7 @@ import { cx, StatusTag } from '@/components/ui/primitives';
 import { EVENT, SCHEDULE } from '@/lib/demo/config';
 import { OpsState, useOps } from '@/features/ops/kit';
 import { LIVE } from '@/lib/app-mode';
+import { PUBLIC_EVENT_FACTS } from '@/lib/public-event-facts';
 import { useLang } from '@/lib/i18n/lang';
 
 const LONGEST = Math.max(...SCHEDULE.map((_, i) => duration(i)));
@@ -36,8 +37,7 @@ function LiveSchedule() {
         lede={t('Албан ёсны хөтөлбөрийг энд нийтэлнэ.', 'The official programme will be published here.')}
         stage={<SignalStage pose="path" className="absolute top-20 right-4 h-[26vw] w-[86vw] md:top-[3%] md:right-[3%] md:h-[24%] md:w-[52%]" />}>
         <div className="flex flex-wrap gap-2">
-          <StatusTag tone={data?.facts.dateConfirmed ? 'success' : 'pending'}>{data?.facts.dateConfirmed ? data.facts.eventDate : t('Огноо хүлээгдэж байна', 'Date pending')}</StatusTag>
-          <StatusTag tone={data?.facts.venueConfirmed ? 'success' : 'pending'}>{data?.facts.venueConfirmed ? data.facts.venueName : t('Танхим баталгаажаагүй', 'Venue pending')}</StatusTag>
+          <LiveFactTags facts={data?.facts} />
         </div>
       </PageHero>
       <section className={cx(COVER, 'bg-paper')}><div className={cx(WIDE, 'py-16 lg:py-24')}>
@@ -48,6 +48,16 @@ function LiveSchedule() {
       <NextPage href="/faq" label="FAQ" kicker="D" />
     </div>
   );
+}
+
+function LiveFactTags({ facts }: { facts?: PublishedSchedule['facts'] }) {
+  const { t } = useLang();
+  const date = facts?.dateConfirmed && facts.eventDate;
+  const venue = facts?.venueConfirmed && facts.venueName;
+  return <>
+    <StatusTag tone={date ? 'success' : 'neutral'}>{date || t(PUBLIC_EVENT_FACTS.selectedDate)}</StatusTag>
+    <StatusTag tone="success">{venue || t(PUBLIC_EVENT_FACTS.venue)}</StatusTag>
+  </>;
 }
 
 function ScheduleLayout({ approved }: { approved?: PublishedSchedule }) {
@@ -70,8 +80,10 @@ function ScheduleLayout({ approved }: { approved?: PublishedSchedule }) {
         stage={<SignalStage pose="path" className="absolute top-20 right-4 h-[26vw] w-[86vw] md:top-[3%] md:right-[3%] md:h-[24%] md:w-[52%]" />}
       >
         <div className="flex flex-wrap gap-2">
-          <StatusTag tone="pending">{approved?.facts.dateConfirmed ? approved.facts.eventDate : t('Огноо хүлээгдэж байна', 'Date pending')}</StatusTag>
-          <StatusTag tone="pending">{approved?.facts.venueConfirmed ? approved.facts.venueName : t('Танхим баталгаажаагүй', 'Venue pending')}</StatusTag>
+          {approved ? <LiveFactTags facts={approved.facts} /> : <>
+            <StatusTag tone="pending">{t('Огноо хүлээгдэж байна', 'Date pending')}</StatusTag>
+            <StatusTag tone="pending">{t('Танхим баталгаажаагүй', 'Venue pending')}</StatusTag>
+          </>}
           <StatusTag tone="neutral">{t('Хонолтгүй', 'No overnight')}</StatusTag>
         </div>
       </PageHero>

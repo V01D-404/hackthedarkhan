@@ -32,8 +32,8 @@ export const EVENT_FACTS: { key: string; label: Bi; value: Bi; status: FactStatu
   {
     key: 'hours',
     label: bi('Цаг', 'Hours'),
-    value: bi('07:00–22:00, Asia/Ulaanbaatar, 15 цаг', '07:00–22:00 Asia/Ulaanbaatar, 15 hours'),
-    status: 'organizer_selected',
+    value: bi('Албан ёсны цагийг нийтлэгдсэн хөтөлбөрөөс шалгана уу.', 'Check the published programme for the official timings.'),
+    status: 'pending_written_approval',
   },
   {
     key: 'venue',
@@ -60,8 +60,8 @@ export const EVENT_FACTS: { key: string; label: Bi; value: Bi; status: FactStatu
   { key: 'staff', label: bi('Ажилтан', 'Staff'), value: bi('ойролцоогоор 25 ажилтан', 'about 25 staff'), status: 'planned' },
   {
     key: 'core_attendees',
-    label: bi('Үндсэн оролцогчид', 'Core attendees'),
-    value: bi('ойролцоогоор 150 үндсэн оролцогч', 'about 150 core attendees'),
+    label: bi('Зохион байгуулах багийг оролцуулсан тоо', 'Attendees including the event team'),
+    value: bi('Сурагч, ментор, шүүгч, ажилтан нийлээд ойролцоогоор 150 (төлөвлөлтийн тоо)', 'About 150 including students, mentors, judges and staff (planning estimate)'),
     status: 'planned',
   },
   {

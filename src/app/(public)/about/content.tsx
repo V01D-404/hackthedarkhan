@@ -26,8 +26,8 @@ const CORE = [
 ];
 
 const INCLUSION = [
-  [l('Бүх насныханд', 'For all ages'), l('Junior (13-аас доош), Youth (13–17), Open (18+) — насны бүлгийн дүрэм батлагдана.', 'Junior (under 13), Youth (13–17), Open (18+) — age-band rules to be approved.')],
-  [l('Бусад аймгаас', 'From other provinces'), l('Дарханы сургуулиас гадна нээлттэй суудал нөөцлөх санал.', 'A proposal to reserve open seats beyond Darkhan schools.')],
+  [l('Сурагчдад', 'For school students'), l('Оролцох насны нөхцөлийг эцсийн дүрэмтэй хамт нийтэлнэ.', 'Age requirements will be published with the final rules.')],
+  [l('Оролцох сургуулиуд', 'Eligible schools'), l('Оролцох сургуулийн жагсаалтыг тусад нь нийтэлнэ. Арга хэмжээ болох сургууль нь оролцох эрхийн жагсаалт биш.', 'Eligible schools will be listed separately. The host school does not determine eligibility.')],
   [l('Анх оролцогчдод', 'For first-timers'), l('Баг бүрдүүлэх тусламж, ментор, ойлгомжтой дүрэм.', 'Help forming teams, mentors and clear rules.')],
   [l('Хүүхэд хамгаалал', 'Child safeguarding'), l('Насанд хүрсэн хариуцагч, асран хамгаалагчийн зөвшөөрөл, аюулгүй тарах журам.', 'Responsible adults, guardian consent and a safe dismissal procedure.')],
 ] as const;
@@ -46,8 +46,8 @@ export function AboutContent() {
         eyebrow={t('Тухай', 'About')}
         title={t('Дарханаас эхлэх бүтээгчдийн хөдөлгөөн.', 'A makers’ movement that starts in Darkhan.')}
         lede={t(
-          `HACK THE DARKHAN бол ${EVENT.organizer}-ийн санаачилсан, Монгол даяар нээлттэй, 100% танхимын нэг өдрийн инновацын хакатон. Дархан-Уул аймгийн ЕБС-ийн 31 дүгээр сургуульд сурагчдад зориулсан 100 суудалтай.`,
-          `HACK THE DARKHAN is a one-day, 100% onsite innovation hackathon initiated by ${EVENT.organizer} and open to all of Mongolia. There are 100 student seats at Darkhan-Uul School No. 31.`,
+          `HACK THE DARKHAN бол ${EVENT.organizer}-ийн санаачилсан, сурагчдад зориулсан, танхимаар зохион байгуулах нэг өдрийн инновацын хакатон. Дархан-Уул аймгийн ЕБС-ийн 31 дүгээр сургуульд сурагчдад зориулсан 100 суудалтай.`,
+          `HACK THE DARKHAN is a one-day, onsite innovation hackathon for school students, initiated by ${EVENT.organizer}. There are 100 student seats at Darkhan-Uul School No. 31.`,
         )}
         size="text-[14vw] md:text-[clamp(3rem,min(8.6vw,17svh),8.75rem)]"
         stage={<SignalStage pose="mark" fallback={<MarkFallback />} className="absolute top-12 -right-[6vw] aspect-square w-[58vw] md:top-[9%] md:right-0 md:w-[min(30vw,54svh)]" />}

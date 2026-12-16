@@ -116,7 +116,7 @@ export default function HomePage() {
           <Reveal eager as="p" className="eyebrow z-over flex flex-wrap items-center gap-x-3 gap-y-1 text-muted" y={0}>
             <span className="text-charcoal">{EVENT.organizer}</span>
             <span aria-hidden className="h-px w-8 bg-line-strong" />
-            {t('Үндэсний нээлттэй инновацын хакатон', 'National open innovation hackathon')}
+            {t('Сурагчдын инновацын хакатон', 'Innovation hackathon for school students')}
             <span className="ml-auto hidden font-mono text-muted sm:inline">49.48°N 105.97°E</span>
           </Reveal>
 
