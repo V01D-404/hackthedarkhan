@@ -17,7 +17,7 @@ export function useRegistrationEntry() {
   const status = !LIVE ? 'Туршилтын хувилбар' : !hydrated || offline ? 'Бүртгэл одоогоор боломжгүй'
     : full ? 'Суудал дүүрсэн' : open ? 'Бүртгэл нээлттэй' : acceptingRequests ? 'Оролцох хүсэлт нээлттэй' : 'Бүртгэл хаалттай';
   if (!LIVE) return { href: '/demo', label: 'Туршилтын аялал', status };
-  if(portal)return {href:'/event',label:user?'Миний самбар':'Бүртгэл',status:extra?.applicationsOpen?'Бүртгэл нээлттэй':'Бүртгэл хаалттай'};
+  if (portal) return { href: '/event?apply=builder', label: 'Бүртгэл', status: extra?.applicationsOpen ? 'Бүртгэл нээлттэй' : 'Бүртгэл хаалттай' };
   if (open && !full) return { href: user ? '/apply' : extra?.signupOpen ? '/register' : '/login', label: 'Бүртгүүлэх', status };
   if (acceptingRequests && hydrated && !offline) return { href: '/apply', label: 'Оролцох хүсэлт', status };
   if (!user && hydrated && !offline && extra?.signupOpen) return { href: '/register', label: 'Бүртгэл үүсгэх', status };

@@ -34,16 +34,19 @@ export default async function Event({
   const routed = portalRoutingEnabled();
   const workspace = routed && workspaceHost(host);
   const query = await searchParams;
+  const publicEntry = query.apply === 'builder' || query.apply === 'mentor';
+  const choice = query.apply === 'mentor' ? 'mentor' : 'builder';
   if (routed && !workspace && host !== LOGIN_HOST) {
-    redirect('https://' + LOGIN_HOST + '/event' + (query.apply === 'mentor' ? '?apply=mentor' : ''));
+    redirect('https://' + LOGIN_HOST + '/event' + (publicEntry ? '?apply=' + choice : ''));
   }
   const legacyReference = routed ? 'https://' + WWW_HOST + '/apply/reference' : '/apply/reference';
-  const choice = query.apply === 'mentor' ? 'mentor' : 'builder';
   const next = encodeURIComponent('/event?apply=' + choice);
   const user = await currentUser();
   if (!user && workspace) redirect('/api/sso/start');
-  if (!user || !user.emailVerified) {
-    const intakeOpen = await publicIntakeOpen(DARKHAN);
+  const intakeOpen = !user || !user.emailVerified || (publicEntry && !workspace)
+    ? await publicIntakeOpen(DARKHAN) : false;
+  // An explicit registration visit must show the closed state before choosing a workspace.
+  if (!user || !user.emailVerified || (publicEntry && !workspace && !intakeOpen)) {
     const [settings] = intakeOpen && !user
       ? await (await getDb()).select({ approved: schema.eventSettings.publicSignupApproved })
           .from(schema.eventSettings).where(eq(schema.eventSettings.eventId, EVENT_ID))
@@ -82,7 +85,8 @@ export default async function Event({
         </p>}
         {user ? (
           <>
-            <p>Имэйлээ баталгаажуулсны дараа үргэлжлүүлнэ үү.</p>
+            {!user.emailVerified && <p>Имэйлээ баталгаажуулсны дараа үргэлжлүүлнэ үү.</p>}
+            {user.emailVerified && <a className="btn btn-outline" href="/event">Ажлын хэсгүүд</a>}
             <a className="btn btn-primary" href="/account">
               Миний бүртгэл
             </a>
